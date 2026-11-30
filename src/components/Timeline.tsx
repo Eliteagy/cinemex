@@ -16,6 +16,7 @@ import { useTl } from '../tlstyle';
 import { afterEdit } from '../keys';
 import { freezeFrame } from '../actions';
 import { AeTimeline } from './AeTimeline';
+import { Tiles } from './Tiles';
 import { cleanGainKeys } from '../lib/audiofx.js';
 
 const RANK: Record<string, number> = { text: 0, video: 1, audio: 2 };
@@ -54,6 +55,12 @@ const EDITS: [EditMode, string, string, string][] = [
 ];
 
 type Menu = { x: number; y: number; trackId: string | null };
+
+/** Ruler timecode like Resolve: HH:MM:SS:FF. */
+const rulerTc = (t: number, fps: number) => {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(Math.floor(t % 60))}:${p(Math.floor((t % 1) * fps))}`;
+};
 
 /**
  * Clip gain line of the Sound page (Fairlight's volume curve): click the line to add a point, drag a
@@ -407,7 +414,7 @@ export function Timeline() {
     const isMajor = Math.abs(t / major - Math.round(t / major)) < 1e-6;
     ticks.push(
       <div key={t} className={`tick${isMajor ? ' major' : ''}`} style={{ left: t * zoom, top: isMajor ? 0 : 14 }}>
-        {isMajor && <span>{fmtTime(t, project.canvas.fps)}</span>}
+        {isMajor && <span>{rulerTc(t, project.canvas.fps)}</span>}
       </div>,
     );
   }
@@ -777,7 +784,7 @@ export function Timeline() {
                   </button>
                 </>
               )}
-              {tlStyle === 'davinci' && <b className="tcode">{codes[t.id]}</b>}
+              {tlStyle === 'davinci' && <b className={`tcode${codes[t.id] === 'V1' || codes[t.id] === 'A1' ? ' on' : ''}`} title={t.name}>{codes[t.id]}</b>}
               {tlStyle === 'capcut' && (isMain ? <span className="cc-cover" style={cover ? { backgroundImage: `url(${cover})` } : undefined} title="Capa">Capa</span> : <Icon name={ccIcon} className="icon cc-ico" />)}
               <span className="tname" onDoubleClick={() => setRenaming(t.id)}>
                 <i />
@@ -807,16 +814,16 @@ export function Timeline() {
                   <span className="tlabel" title={t.name}>{tlStyle === 'capcut' ? ccName : t.name}</span>
                 )}
               </span>
-              <button className={t.locked ? 'locked' : ''} onClick={() => st().toggleTrack(t.id, 'locked')} title={t.locked ? 'Desbloquear pista' : 'Bloquear pista: nenhuma edição lhe mexe'} aria-label="Bloquear pista" aria-pressed={Boolean(t.locked)}>
+              <button className={`h-lock${t.locked ? ' locked' : ''}`} onClick={() => st().toggleTrack(t.id, 'locked')} title={t.locked ? 'Desbloquear pista' : 'Bloquear pista: nenhuma edição lhe mexe'} aria-label="Bloquear pista" aria-pressed={Boolean(t.locked)}>
                 <Icon name={t.locked ? 'lock' : 'unlock'} />
               </button>
               {t.kind !== 'audio' && (
-                <button className={t.hidden ? 'off' : ''} onClick={() => st().toggleTrack(t.id, 'hidden')} title={t.hidden ? 'Mostrar pista' : 'Esconder pista'} aria-label="Ver pista">
+                <button className={`h-eye${t.hidden ? ' off' : ''}`} onClick={() => st().toggleTrack(t.id, 'hidden')} title={t.hidden ? 'Mostrar pista' : 'Esconder pista'} aria-label="Ver pista">
                   <Icon name={t.hidden ? 'eyeOff' : 'eye'} />
                 </button>
               )}
               {t.kind === 'audio' && (
-                <button className={t.muted ? 'off' : ''} onClick={() => st().toggleTrack(t.id, 'muted')} title={t.muted ? 'Ligar som' : 'Silenciar pista'} aria-label="Som da pista">
+                <button className={`h-eye${t.muted ? ' off' : ''}`} onClick={() => st().toggleTrack(t.id, 'muted')} title={t.muted ? 'Ligar som' : 'Silenciar pista'} aria-label="Som da pista">
                   <Icon name={t.muted ? 'mute' : 'sound'} />
                 </button>
               )}
@@ -900,7 +907,7 @@ export function Timeline() {
                       onDoubleClick={() => st().seek(c.start)}
                       title={c.text ?? m?.name ?? (gen ? GENERATORS[gen].hint : undefined)}
                     >
-                      {m?.thumb && kind === 'video' && <div className="strip" style={{ backgroundImage: `url(${m.thumb})` }} />}
+                      {m?.thumb && kind === 'video' && <Tiles thumb={m.thumb} orient={c.orient} h={tlStyle === 'capcut' && main?.id === t.id ? 62 : 40} w={w} />}
                       {m?.peaks && kind !== 'text' && !(kind === 'video' && c.silent) && (
                         <div className={`wavebox ${t.kind}`}>
                           <Wave peaks={m.peaks} clip={c} width={w} height={t.kind === 'audio' ? 40 : 18} color={t.kind !== 'audio' ? 'rgba(255,255,255,0.55)' : (WAVE[roleOf(t, tracks)] ?? WAVE.music!)} />

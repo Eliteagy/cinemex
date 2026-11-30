@@ -118,6 +118,14 @@ function deleteKeys(s: S) {
   });
   tl().setKfSel([]);
 }
+/** Premiere Ctrl+K with nothing chosen: cuts only the targeted tracks (the blue V1 / A1 buttons). */
+function splitTargets(s: S) {
+  const off = tl().untargeted;
+  const ids = s.project.tracks.filter((t) => !t.locked && !off[t.id]).flatMap((t) => t.clips.filter((c) => s.playhead > c.start + 0.05 && s.playhead < end(c) - 0.05).map((c) => c.id));
+  safe(s, () => {
+    for (const id of ids) useEditor.getState().splitAt(s.playhead, id);
+  });
+}
 function aeShow(which: 'position' | 'scale' | 'rotation' | 'opacity' | 'keyed', s: S) {
   const t = tl();
   t.setAeShow(t.aeShow === which ? 'all' : which);
@@ -186,7 +194,7 @@ export const ACTIONS: KeyAction[] = [
   { id: 'nextFrame', label: 'Frame seguinte', group: 'Reprodução', keys: ['arrowright'], skeys: { ae: ['pagedown', 'mod+arrowright'] }, run: (s) => s.seek(s.playhead + 1 / fps(s)) },
   { id: 'prevSecond', label: 'Recuar 1 segundo', group: 'Reprodução', keys: ['shift+arrowleft'], run: (s) => s.seek(s.playhead - 1) },
   { id: 'nextSecond', label: 'Avançar 1 segundo', group: 'Reprodução', keys: ['shift+arrowright'], run: (s) => s.seek(s.playhead + 1) },
-  { id: 'split', label: 'Cortar na cabeça de leitura', group: 'Timeline', keys: ['s', 'c'], skeys: { premiere: ['mod+k'], ae: ['mod+shift+d'], capcut: ['mod+b'] }, run: (s) => void s.splitAt(s.playhead, s.selected) },
+  { id: 'split', label: 'Cortar na cabeça de leitura', group: 'Timeline', keys: ['s', 'c'], skeys: { premiere: ['mod+k'], ae: ['mod+shift+d'], capcut: ['mod+b'] }, run: (s) => (tl().style === 'premiere' && !s.selected ? splitTargets(s) : void s.splitAt(s.playhead, s.selected)) },
   { id: 'delete', label: 'Apagar o clip', group: 'Timeline', keys: ['delete', 'backspace'], skeys: { capcut: [] }, run: (s) => (tl().style === 'ae' && tl().kfSel.length ? deleteKeys(s) : s.selected && s.deleteClip(s.selected, false)) },
   { id: 'rippleDelete', label: 'Apagar e fechar o espaço (com In e Out: apaga esse troço)', group: 'Timeline', keys: ['shift+delete', 'shift+backspace'], skeys: { ae: [] }, run: (s) => (s.markIn !== null && s.markOut !== null ? void s.rippleDeleteMarked() : s.selected && s.deleteClip(s.selected, true)) },
   { id: 'addText', label: 'Acrescentar texto', group: 'Timeline', keys: ['mod+t'], run: (s) => void s.addText('Texto', s.playhead, 3, 'title') },

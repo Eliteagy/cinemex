@@ -1,7 +1,7 @@
 // Editor actions that touch the PC (import, transcribe, export, save). Used by the buttons and
 // by the MCP server, so Claude and the Gui do exactly the same things.
 import { useEditor } from './store';
-import type { CaptionModel, CaptionOptions, CaptionOverride, Clip, Media, Project, Track, TranscribeOptions } from './types';
+import type { CaptionModel, CaptionOptions, CaptionOverride, Clip, Media, Project, Track, TranscribeOptions, VoiceRequest } from './types';
 import { cleanOverride } from './lib/capstyle.js';
 import { STYLES, activeClip, decodePeaks, dur, end, findClip, projectDuration, r3, speedOf, srcTime, textClips, uid } from './lib/project';
 import { detectBeats as findBeats } from './lib/fx.js';
@@ -321,7 +321,7 @@ export async function applyCaptionModel(ref: string | CaptionModel, opts: { clip
     const old = (clip.masks ?? []).find((mk) => mk.shape === 'person' && mk.mode === 'front' && mk.matte && mk.matte.in <= clip.in + 0.01 && mk.matte.out >= clip.out - 0.01);
     const matte = old?.matte ?? { file: await window.ec.matte({ file: m.path, tin: clip.in, tout: clip.out }), in: clip.in, out: clip.out, px: -1, py: -1 };
     let keywords: (number | null)[] | undefined;
-    if (model.kind === 'atras-frente' && opts.keywordAI !== false) {
+    if ((model.kind === 'atras-frente' || model.kind === 'editorial') && opts.keywordAI !== false) {
       try {
         S().setStatus('A IA está a escolher a palavra principal de cada legenda…', true);
         const blocks = groups.map((g) => (g.words ?? []).map((w) => w.w));
@@ -659,6 +659,32 @@ export async function freezeFrame(time = S().playhead, length = 1.5, clipId?: st
     const id = S().insertFreeze(clip.id, time, still.id, length);
     S().setStatus(`Imagem congelada (${length.toFixed(1)} s)`);
     return { clip_id: id };
+  } catch (e) {
+    S().setStatus((e as Error).message);
+    throw e;
+  }
+}
+
+// ------------------------------------------------------------------ voice generator
+/**
+ * Text -> voice clip on the "Voz IA" audio track at `at` (default the playhead), with captions when
+ * asked (Whisper on the new clip, the current caption settings). electron/tts.cjs checks the request.
+ */
+export async function generateVoice(req: VoiceRequest & { at?: number; captions?: boolean }) {
+  S().setStatus(req.engine === 'elevenlabs' ? 'A gerar a voz na ElevenLabs…' : 'A gerar a voz…', true);
+  try {
+    const r = await window.ec.ttsSpeak({ engine: req.engine, text: req.text, voice: req.voice, rate: req.rate, pitch: req.pitch });
+    const imp = await importPaths([r.file]);
+    const m = imp.media[0] ?? S().project.media.find((x) => x.path === r.file);
+    if (!m) throw new Error('Não consegui importar a voz gerada');
+    const voiceTrack = S().project.tracks.find((t) => t.kind === 'audio' && t.name === 'Voz IA');
+    const trackId = voiceTrack?.id ?? S().addTrack('audio', 'Voz IA');
+    const at = Math.max(0, req.at ?? S().playhead);
+    const clipId = S().addClip(m.id, { trackId, start: at });
+    S().select(clipId);
+    if (req.captions) await autoCaptions({ clipId });
+    S().setStatus(`Voz pronta: ${m.duration.toFixed(1)} s na pista Voz IA${req.captions ? ', com legendas' : ''}`);
+    return { clipId, mediaId: m.id, duration: m.duration, file: r.file, cached: r.cached };
   } catch (e) {
     S().setStatus((e as Error).message);
     throw e;

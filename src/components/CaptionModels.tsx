@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { viewerShot } from '../lib/viewerShot';
 import { mediaUrl } from '../lib/project';
 import type { CaptionModel } from '../types';
+import { BUILTIN_MODELS } from '../lib/capmodels.js';
 
 type Listed = CaptionModel & { id: string; builtin: boolean; thumb?: string };
 
@@ -17,6 +18,7 @@ const KINDS: [CaptionModel['kind'], string][] = [
   ['atras-frente', 'Atrás + frente'],
   ['gigante', 'Palavra gigante'],
   ['duas-linhas', 'Duas linhas'],
+  ['editorial', 'Editorial'],
 ];
 
 const FRONT_DEFAULT = { font: 'Inter Bold', color: '#FFFFFF', size: 0.05, drop: 2.6 };
@@ -99,7 +101,14 @@ export function CaptionModels() {
           <button key={m.id} role="option" aria-selected={m.id === pick} className={`cm-card${m.id === pick ? ' on' : ''}`} onClick={() => setPick(m.id)} title={m.label}>
             {m.thumb ? <img className="cm-thumb" src={mediaUrl(m.thumb)} alt="" /> : null}
             <span className="cm-demo" data-kind={m.kind} hidden={Boolean(m.thumb)}>
-              <b style={{ color: m.accent ? m.accent.color : m.back.color }}>{m.kind === 'duas-linhas' ? 'DUAS' : 'CASA'}</b>
+              {m.kind === 'editorial' ? (
+                <>
+                  <b className="cm-ed-sans">quanto lhe</b>
+                  <b className="cm-ed-kw" style={{ color: m.accent?.color }}>custa</b>
+                </>
+              ) : (
+                <b style={{ color: m.accent ? m.accent.color : m.back.color }}>{m.kind === 'duas-linhas' ? 'DUAS' : 'CASA'}</b>
+              )}
               {m.kind === 'duas-linhas' && <b className="cm-l2">LINHAS</b>}
               {m.kind === 'atras-frente' && <i style={{ color: m.front?.color }}>a tua nova</i>}
             </span>
@@ -118,7 +127,7 @@ export function CaptionModels() {
           <summary>Mudar este modelo</summary>
           <div className="seg sm" role="radiogroup" aria-label="Tipo">
             {KINDS.map(([k, l]) => (
-              <button key={k} className={draft.kind === k ? 'on' : ''} onClick={() => set({ kind: k, maxWords: k === 'gigante' ? 1 : k === 'duas-linhas' ? 4 : 3, ...(k === 'atras-frente' && !draft.front ? { front: FRONT_DEFAULT } : {}) })}>
+              <button key={k} className={draft.kind === k ? 'on' : ''} onClick={() => set(k === 'editorial' ? { ...BUILTIN_MODELS.editorial!, label: draft.label } : { kind: k, maxWords: k === 'gigante' ? 1 : k === 'duas-linhas' ? 4 : 3, ...(k === 'atras-frente' && !draft.front ? { front: FRONT_DEFAULT } : {}) })}>
                 {l}
               </button>
             ))}
@@ -128,11 +137,12 @@ export function CaptionModels() {
           <ColorField label="Cor" value={draft.back.color} onChange={(color) => back({ color })} />
           <Slider label="Largura" value={draft.back.width} min={0.4} max={0.98} step={0.01} onChange={(width) => back({ width })} fmt={pct} />
           <Slider label="Tamanho máx." value={draft.back.maxSize} min={0.06} max={0.32} step={0.01} onChange={(maxSize) => back({ maxSize })} fmt={pct} />
-          <Slider label="Altura (sobre a cabeça)" value={draft.back.lift} min={-1} max={2} step={0.05} onChange={(lift) => back({ lift })} />
+          <Slider label="Altura (sobre a cabeça)" value={draft.back.lift} min={-1} max={3} step={0.05} onChange={(lift) => back({ lift })} />
           {draft.kind !== 'gigante' && <Slider label="Palavras por legenda" value={draft.maxWords} min={2} max={5} step={1} onChange={(maxWords) => set({ maxWords })} />}
-          {draft.kind === 'atras-frente' && (
+          {draft.kind === 'editorial' && <Slider label="Título dourado a cada (legendas)" value={draft.every ?? 4} min={2} max={10} step={1} onChange={(every) => set({ every })} />}
+          {(draft.kind === 'atras-frente' || draft.kind === 'editorial') && (
             <>
-              <p className="panel-sub">À frente (no peito)</p>
+              <p className="panel-sub">{draft.kind === 'editorial' ? 'Palavra a palavra (serifada)' : 'À frente (no peito)'}</p>
               <FontPicker label="Fonte" value={draft.front?.font ?? FRONT_DEFAULT.font} onChange={(font) => front({ font })} />
               <ColorField label="Cor" value={draft.front?.color ?? FRONT_DEFAULT.color} onChange={(color) => front({ color })} />
               <Slider label="Tamanho" value={draft.front?.size ?? 0.05} min={0.025} max={0.1} step={0.005} onChange={(size) => front({ size })} fmt={pct} />

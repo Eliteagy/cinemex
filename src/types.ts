@@ -350,12 +350,25 @@ export interface Learned {
 }
 
 /** Caption model ("Modelos de legendas", src/lib/capmodels.js). */
+/** Voice generator request (electron/tts.cjs checks every field). */
+export interface VoiceRequest {
+  engine?: 'edge' | 'elevenlabs';
+  text: string;
+  voice?: string;
+  /** -50..100 % */
+  rate?: number;
+  /** -20..20 Hz */
+  pitch?: number;
+}
+
 export interface CaptionModel {
   id?: string;
   builtin?: boolean;
   label: string;
-  kind: 'atras-frente' | 'gigante' | 'duas-linhas';
+  kind: 'atras-frente' | 'gigante' | 'duas-linhas' | 'editorial';
   maxWords: number;
+  /** editorial: a key moment (stacked gold title) every this many caption blocks. */
+  every?: number;
   back: { font: string; color: string; width: number; maxSize: number; lift: number };
   front?: { font: string; color: string; size: number; drop: number };
   accent?: { color: string; numbers: boolean; words: string[] };
@@ -606,6 +619,9 @@ export interface EcBridge {
   findHotclips(words: Word[], opts?: { count?: number; min?: number; max?: number; chapters?: { start: number }[]; context?: string; model?: string }): Promise<Hotclip[]>;
   cancelAi(): Promise<void>;
   dubVoices(): Promise<{ id: string; name: string; labels: Record<string, string> }[]>;
+  /** Voice generator: Edge voices always, ElevenLabs ones when the key is set. */
+  ttsVoices(): Promise<{ edge: { id: string; name: string; lang: string }[]; elevenlabs: { id: string; name: string }[] }>;
+  ttsSpeak(req: VoiceRequest): Promise<{ file: string; engine: string; voice: string; cached: boolean }>;
   dub(cues: { start: number; end: number; text: string }[], opts: { total: number; voiceId?: string; maxSpeed?: number }): Promise<{ file: string; lines: number; sped: number; overflow: number }>;
   onAiProgress(cb: (p: { step: number; of: number }) => void): () => void;
   buildShorts(media: Media, clips: Hotclip[], opts?: { outDir?: string; style?: string; reframe?: 'cover' | 'fit' | 'face'; layout?: 'atras'; model?: string | CaptionModel; pack?: string; cards?: boolean; preset?: CanvasPreset; gpu?: boolean }): Promise<(Hotclip & { file: string; project: string; name: string; cover?: string | null; posts?: PublishPosts })[] | null>;

@@ -9,10 +9,18 @@
 //   atras-frente  main word big behind the head, the other words small on the chest (Vitor)
 //   gigante       one word at a time, every word big behind the head, nothing in front
 //   duas-linhas   the block in two big lines behind the person (top line bigger), magazine cover
+//   editorial     premium reels: the speech word by word in a thin serif in front of the person, and every
+//                 few blocks a key moment as a stacked title behind the head: heavy sans lines with the
+//                 keyword in a gold italic serif (styles editorial-palavra / editorial-titulo)
 // accent: words in the accent colour (numbers, money, %, a word list) - "Atrás com cor".
 import { cleanWord, metricsOf, pickKeyword } from './emphasis.js';
 
-export const MODEL_KINDS = ['atras-frente', 'gigante', 'duas-linhas'];
+export const MODEL_KINDS = ['atras-frente', 'gigante', 'duas-linhas', 'editorial'];
+export const ED_WORD_STYLE = 'editorial-palavra';
+export const ED_TITLE_STYLE = 'editorial-titulo';
+const ED_GOLD = '#EAD39A';
+const ED_SANS = 'Poppins ExtraBold';
+const ED_SERIF = 'Cormorant Garamond Medium';
 export const BACK_STYLE = 'atras-grande';
 export const FRONT_STYLE = 'frente-peito';
 
@@ -40,6 +48,15 @@ export const BUILTIN_MODELS = {
     maxWords: 1,
     back: { font: 'Inter Black', color: '#FFFFFF', width: 0.9, maxSize: 0.26, lift: 0.45 },
   },
+  editorial: {
+    label: 'Editorial (serifada + título dourado)',
+    kind: 'editorial',
+    maxWords: 4,
+    every: 4,
+    back: { font: 'Poppins ExtraBold', color: '#FFFFFF', width: 0.9, maxSize: 0.135, lift: 1.6 },
+    front: { font: 'Cormorant Garamond Medium', color: '#FFFFFF', size: 0.052, drop: 2.2 },
+    accent: { color: '#EAD39A', numbers: true, words: [] },
+  },
   'duas-linhas': {
     label: 'Duas linhas atrás',
     kind: 'duas-linhas',
@@ -65,15 +82,20 @@ export function validateModel(raw) {
   const out = {
     label,
     kind,
-    maxWords: Math.round(clamp(raw.maxWords, 1, 5, kind === 'gigante' ? 1 : kind === 'duas-linhas' ? 4 : 3)),
+    maxWords: Math.round(clamp(raw.maxWords, 1, 5, kind === 'gigante' ? 1 : kind === 'duas-linhas' || kind === 'editorial' ? 4 : 3)),
     back: {
-      font: font(b.font, 'Inter Black'),
+      font: font(b.font, kind === 'editorial' ? ED_SANS : 'Inter Black'),
       color: hex(b.color, '#FFFFFF'),
       width: r3(clamp(b.width, 0.4, 0.98, 0.85)),
       maxSize: r3(clamp(b.maxSize, 0.06, 0.32, 0.2)),
-      lift: r3(clamp(b.lift, -1, 2, 0.55)),
+      lift: r3(clamp(b.lift, -1, 3, kind === 'editorial' ? 1.6 : 0.55)),
     },
   };
+  if (kind === 'editorial') {
+    out.every = Math.round(clamp(raw.every, 2, 10, 4));
+    const f = raw.front || {};
+    out.front = { font: font(f.font, ED_SERIF), color: hex(f.color, '#FFFFFF'), size: r3(clamp(f.size, 0.025, 0.1, 0.052)), drop: r3(clamp(f.drop, 1, 6, 2.2)) };
+  }
   if (kind === 'gigante') out.maxWords = 1;
   if (kind === 'atras-frente') {
     const f = raw.front || {};
@@ -155,6 +177,7 @@ export function modelCaptions(model, groups, W, H, face, { keywords } = {}) {
     const override = { ...(m.back.font !== 'Inter Black' ? { font: m.back.font } : {}), ...(color !== '#FFFFFF' ? { color, highlight: color } : {}) };
     return { text, style: BACK_STYLE, start, in: 0, out, size, y: r3(Math.max(size * 0.55, y)), words: [{ w: text, s: 0, e: out }], ...(Object.keys(override).length ? { override } : {}) };
   };
+  if (m.kind === 'editorial') return editorialCaptions(m, groups, fy, fh, keywords);
   for (const [gi, g] of groups.entries()) {
     const ws = g.words?.length ? g.words : String(g.text).split(/\s+/).filter(Boolean).map((w) => ({ w, s: 0, e: g.out }));
     if (!ws.length) continue;
@@ -190,5 +213,70 @@ export function modelCaptions(model, groups, W, H, face, { keywords } = {}) {
   return { back, front };
 }
 
+const wordsOf = (g) => (g.words?.length ? g.words : String(g.text).split(/\s+/).filter(Boolean).map((w) => ({ w, s: 0, e: g.out })));
+
+/**
+ * Which blocks become key moments: the first one (the hook), then the strongest block in each run of
+ * `every` blocks (a question, a number or an accent word scores; the AI's keyword pick counts too).
+ */
+export function keyMoments(groups, every, accent) {
+  const score = (g) => {
+    const t = wordsOf(g).map((w) => w.w).join(' ');
+    return (/\?/.test(t) ? 3 : 0) + (/\d|€|%/.test(t) ? 2 : 0) + wordsOf(g).filter((w) => isAccent(w.w, accent)).length + Math.min(2, wordsOf(g).length / 2);
+  };
+  const keys = new Set();
+  if (groups.length) keys.add(0);
+  for (let from = 1; from < groups.length; from += every) {
+    let best = -1;
+    let bestS = -1;
+    for (let i = from; i < Math.min(groups.length, from + every); i++) {
+      if (keys.has(i - 1) || wordsOf(groups[i]).length < 2) continue;
+      const sc = score(groups[i]);
+      if (sc > bestS) (bestS = sc), (best = i);
+    }
+    if (best >= 0) keys.add(best);
+  }
+  return keys;
+}
+
+function editorialCaptions(m, groups, fy, fh, keywords) {
+  const back = [];
+  const front = [];
+  const keys = keyMoments(groups, m.every ?? 4, m.accent);
+  // Title anchor (first row) above the head; the keyword row passes behind the hair.
+  const titleY = r3(Math.max(0.09, Math.min(0.32, fy - fh * m.back.lift - 0.06)));
+  const wordY = r3(Math.min(0.78, fy + Math.max(fh * m.front.drop, 0.1)));
+  const titleOv = {
+    ...(m.back.font !== ED_SANS ? { font: m.back.font } : {}),
+    ...(m.back.color !== '#FFFFFF' ? { color: m.back.color, highlight: m.back.color } : {}),
+    ...(m.accent && m.accent.color !== ED_GOLD ? { keywordColor: m.accent.color } : {}),
+  };
+  const wordOv = { ...(m.front.font !== ED_SERIF ? { font: m.front.font } : {}), ...(m.front.color !== '#FFFFFF' ? { color: m.front.color, highlight: m.front.color } : {}) };
+  for (const [gi, g] of groups.entries()) {
+    const ws = wordsOf(g);
+    if (!ws.length) continue;
+    if (keys.has(gi)) {
+      const picked = keywords?.[gi];
+      const k = Number.isInteger(picked) && picked >= 0 && picked < ws.length ? picked : pickKeyword(ws.map((w) => w.w));
+      back.push({ text: ws.map((w) => w.w).join(' '), style: ED_TITLE_STYLE, start: g.start, in: 0, out: g.out, y: titleY, words: ws, keyword: k >= 0 ? k : -1, ...(Object.keys(titleOv).length ? { override: titleOv } : {}) });
+      continue;
+    }
+    // One word at a time, each until the next one starts (short gaps bridged, never under 0.18 s).
+    for (const [i, w] of ws.entries()) {
+      const s = Math.max(0, w.s);
+      const next = i + 1 < ws.length ? ws[i + 1].s : g.out;
+      const out = r3(Math.max(0.18, Math.min(next, s + 1.2) - s));
+      const text = String(w.w).trim();
+      if (!text) continue;
+      front.push({ text, style: ED_WORD_STYLE, start: r3(g.start + s), in: 0, out, size: m.front.size, y: wordY, words: [{ w: text, s: 0, e: out }], ...(Object.keys(wordOv).length ? { override: wordOv } : {}) });
+    }
+  }
+  return { back, front };
+}
+
 /** Grouping options for captionClipsFor that suit the model. */
-export const groupingFor = (model) => ({ style: FRONT_STYLE, stripPunct: true, maxWords: validateModel(model)?.maxWords ?? 3 });
+export const groupingFor = (model) => {
+  const m = validateModel(model);
+  // Editorial keeps the punctuation: "morning," and the question mark of a key moment are part of the look.
+  return { style: FRONT_STYLE, stripPunct: m?.kind !== 'editorial', maxWords: m?.maxWords ?? 3 };
+};

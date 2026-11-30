@@ -9,6 +9,7 @@ import { useTl } from './tlstyle';
 import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
 import { applyEditPack } from './packs';
+import { generateVoice } from './actions';
 import { addSfx, applyCaptionModel, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
 import { MOTION_PRESETS, TRANSITION_TYPES } from './lib/fx.js';
 import type { MotionPreset } from './lib/fx.js';
@@ -689,6 +690,10 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       if (!PRESETS[preset]) throw new Error('Formato inválido: usa 9:16, 16:9, 1:1 ou 4:5');
       S().setCanvas(preset);
       return { canvas: S().project.canvas };
+    }
+    case 'generate_voice': {
+      const engine = s(a.engine) === 'elevenlabs' ? 'elevenlabs' : 'edge';
+      return await generateVoice({ engine, text: String(a.text ?? ''), voice: s(a.voice), rate: n(a.rate), pitch: n(a.pitch), at: n(a.at), captions: Boolean(a.captions) });
     }
     case 'set_timeline_style': {
       const style = s(a.style);

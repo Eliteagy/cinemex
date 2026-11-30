@@ -1,0 +1,93 @@
+// Voice generator ("Gerador de voz"): text -> speech file for the timeline.
+// Engines:
+//   edge        Microsoft Edge's online voices through the edge-tts Python package (free, no key).
+//               PT-PT Duarte / Raquel, PT-BR, English and Spanish voices.
+//   elevenlabs  ElevenLabs (better voices, voice clones); key in ELEVENLABS_API_KEY (dub.cjs).
+// Files go to userData/voices/<sha1 of the request>.mp3, so the same text and voice is made once.
+// The text is passed in a file (never on the command line) and every option is checked here.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFile } = require('node:child_process');
+const { PYTHON } = require('./bin.cjs');
+const dubber = require('./dub.cjs');
+
+const EDGE_VOICES = [
+  { id: 'pt-PT-DuarteNeural', name: 'Duarte (PT-PT, homem)', lang: 'pt-PT' },
+  { id: 'pt-PT-RaquelNeural', name: 'Raquel (PT-PT, mulher)', lang: 'pt-PT' },
+  { id: 'pt-BR-AntonioNeural', name: 'António (PT-BR, homem)', lang: 'pt-BR' },
+  { id: 'pt-BR-FranciscaNeural', name: 'Francisca (PT-BR, mulher)', lang: 'pt-BR' },
+  { id: 'pt-BR-ThalitaMultilingualNeural', name: 'Thalita (PT-BR, mulher, multilingue)', lang: 'pt-BR' },
+  { id: 'en-US-AndrewMultilingualNeural', name: 'Andrew (inglês, homem)', lang: 'en-US' },
+  { id: 'en-US-AvaMultilingualNeural', name: 'Ava (inglês, mulher)', lang: 'en-US' },
+  { id: 'en-US-BrianMultilingualNeural', name: 'Brian (inglês, homem)', lang: 'en-US' },
+  { id: 'es-ES-AlvaroNeural', name: 'Álvaro (espanhol, homem)', lang: 'es-ES' },
+  { id: 'es-ES-ElviraNeural', name: 'Elvira (espanhol, mulher)', lang: 'es-ES' },
+];
+const EDGE_IDS = new Set(EDGE_VOICES.map((v) => v.id));
+const MAX_CHARS = 3000;
+
+/** Checked request: engine, voice, text, rate (-50..100 %), pitch (-20..20 Hz). Throws on bad input. */
+function cleanRequest(req) {
+  const engine = req?.engine === 'elevenlabs' ? 'elevenlabs' : 'edge';
+  const text = String(req?.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, MAX_CHARS);
+  if (!text) throw new Error('Escreve o texto que a voz vai dizer');
+  const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, Number(v) || 0)));
+  const rate = clamp(req?.rate, -50, 100);
+  const pitch = clamp(req?.pitch, -20, 20);
+  let voice = String(req?.voice ?? '');
+  if (engine === 'edge' && !EDGE_IDS.has(voice)) voice = 'pt-PT-DuarteNeural';
+  if (engine === 'elevenlabs' && !/^[A-Za-z0-9]{10,40}$/.test(voice)) voice = dubber.DEFAULT_VOICE;
+  return { engine, text, voice, rate, pitch };
+}
+
+function runEdge({ text, voice, rate, pitch }, out, dir) {
+  const txt = path.join(dir, `${path.basename(out, '.mp3')}.txt`);
+  fs.writeFileSync(txt, text, 'utf8');
+  const sign = (n, unit) => `${n >= 0 ? '+' : ''}${n}${unit}`;
+  return new Promise((res, rej) =>
+    execFile(PYTHON, ['-m', 'edge_tts', '-f', txt, '-v', voice, `--rate=${sign(rate, '%')}`, `--pitch=${sign(pitch, 'Hz')}`, '--write-media', out], { windowsHide: true, timeout: 120_000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (err, _o, stderr) => {
+      try {
+        fs.rmSync(txt, { force: true });
+      } catch {
+        /* temp text file */
+      }
+      if (err) {
+        const msg = String(stderr || err.message);
+        return rej(new Error(/No module named/.test(msg) ? 'Falta o edge-tts no Python: pip install edge-tts' : `Edge TTS: ${msg.slice(0, 300)}`));
+      }
+      res();
+    }),
+  );
+}
+
+/** Makes (or reuses) the speech file. Returns { file, engine, voice, cached }. */
+async function speak(req, dir) {
+  const r = cleanRequest(req);
+  fs.mkdirSync(dir, { recursive: true });
+  const id = crypto.createHash('sha1').update(JSON.stringify(r)).digest('hex').slice(0, 16);
+  const out = path.join(dir, `voz-${id}.mp3`);
+  if (fs.existsSync(out) && fs.statSync(out).size > 1000) return { file: out, engine: r.engine, voice: r.voice, cached: true };
+  if (r.engine === 'edge') await runEdge(r, out, dir);
+  else {
+    const buf = await dubber.speak(r.text, { voiceId: r.voice });
+    fs.writeFileSync(out, buf);
+  }
+  if (!fs.existsSync(out) || fs.statSync(out).size < 1000) throw new Error('A voz saiu vazia (sem internet?)');
+  return { file: out, engine: r.engine, voice: r.voice, cached: false };
+}
+
+/** Voices for the picker: the Edge list always, the ElevenLabs ones when the key is set. */
+async function voices() {
+  const out = { edge: EDGE_VOICES, elevenlabs: [] };
+  if (process.env.ELEVENLABS_API_KEY) {
+    try {
+      out.elevenlabs = (await dubber.listVoices()).map((v) => ({ id: v.id, name: v.name }));
+    } catch {
+      /* no access: only Edge */
+    }
+  }
+  return out;
+}
+
+module.exports = { speak, voices, cleanRequest, EDGE_VOICES };

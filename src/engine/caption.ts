@@ -38,6 +38,8 @@ export const BUNDLED_FONTS: Record<string, string> = {
   Righteous: 'Righteous-Regular.ttf',
   'Russo One': 'RussoOne-Regular.ttf',
   Staatliches: 'Staatliches-Regular.ttf',
+  'Cormorant Garamond Medium': 'CormorantGaramond-Medium.ttf',
+  'Cinemex Italic': 'CinemexItalic-SemiBold.ttf',
 };
 
 let fontsLoading: Promise<void> | null = null;

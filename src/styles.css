@@ -1404,3 +1404,13 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .ae-gplot { position: relative; overflow: hidden; background: repeating-linear-gradient(0deg, transparent 0 29px, rgba(255, 255, 255, 0.04) 29px 30px); }
 .ae-gplot svg { position: absolute; top: 5px; left: 0; }
 .cc-btn.only { width: 34px; padding: 0; justify-content: center; }
+.cm-demo[data-kind="editorial"] { flex-direction: column; gap: 0; line-height: 0.95; }
+.cm-demo .cm-ed-sans { font-family: 'Poppins ExtraBold', sans-serif; font-size: 13px; color: #fff; }
+.cm-demo .cm-ed-kw { font-family: 'Cinemex Italic', serif; font-style: normal; font-size: 22px; }
+
+/* Voice generator */
+.vg { display: flex; flex-direction: column; gap: 10px; }
+.vg-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
+.vg-text { min-height: 110px; resize: vertical; padding: 8px 10px; font: 13px/1.45 var(--ui); }
+.vg .row { display: flex; gap: 8px; }
+.vg-note { margin: 0; font-size: 12px; color: var(--text-2); }

@@ -135,6 +135,9 @@ export const FONT_METRICS = {
   Righteous: { upem: 2048, a: 2017, d: 526 },
   'Russo One': { upem: 1000, a: 926, d: 279 },
   Staatliches: { upem: 1000, a: 1006, d: 306 },
+  // Editorial style: thin serif for the spoken words, italic serif for the keyword of key moments.
+  'Cormorant Garamond Medium': { upem: 1000, a: 1097, d: 283 },
+  'Cinemex Italic': { upem: 1000, a: 1159, d: 251 },
 };
 const DEFAULT_METRICS = { upem: 1000, a: 900, d: 250 };
 export const metricsOf = (font) => FONT_METRICS[font] ?? DEFAULT_METRICS;

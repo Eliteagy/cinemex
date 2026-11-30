@@ -64,6 +64,8 @@ contextBridge.exposeInMainWorld('ec', {
   findHotclips: (words, opts) => ipcRenderer.invoke('ai:hotclips', words, opts),
   cancelAi: () => ipcRenderer.invoke('ai:cancel'),
   dubVoices: () => ipcRenderer.invoke('dub:voices'),
+  ttsVoices: () => ipcRenderer.invoke('tts:voices'),
+  ttsSpeak: (req) => ipcRenderer.invoke('tts:speak', req),
   dub: (cues, opts) => ipcRenderer.invoke('dub:run', cues, opts),
   onAiProgress: (cb) => {
     const f = (_e, p) => cb(p);

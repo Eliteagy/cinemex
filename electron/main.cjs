@@ -28,6 +28,7 @@ const { runExport, setFontCache } = require('./render.cjs');
 const { createMcpServer } = require('./mcp.cjs');
 const shorts = require('./shorts.cjs');
 const dubber = require('./dub.cjs');
+const tts = require('./tts.cjs');
 const { askJson } = require('./llm.cjs');
 const { createClaudeChat } = require('./claude-chat.cjs');
 const { createGptChat, createGeminiChat } = require('./ai-providers.cjs');
@@ -288,6 +289,8 @@ function handlers() {
   });
   ipcMain.handle('ai:cancel', () => aiAbort?.abort());
   ipcMain.handle('dub:voices', () => dubber.listVoices());
+  ipcMain.handle('tts:voices', () => tts.voices());
+  ipcMain.handle('tts:speak', (e, req) => tts.speak(req, path.join(app.getPath('userData'), 'voices')));
   ipcMain.handle('dub:run', async (e, cues, opts = {}) => {
     const dir = path.join(app.getPath('userData'), 'dubs');
     fs.mkdirSync(dir, { recursive: true });

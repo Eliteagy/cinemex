@@ -18,13 +18,14 @@ import { AiPanel } from './AiPanel';
 import { FusionInspector, FusionLibrary, NodeEditor } from './Fusion';
 import { CaptionList, CaptionStylePanel } from './Captions';
 import { EffectGenPanel } from './EffectGen';
+import { VoiceGenPanel } from './VoiceGen';
 import { EditPacksPanel } from './EditPacks';
 import { DeliverQueue, DeliverSettings, type DoneExport } from './Deliver';
 
 /** Finished exports of the Entregar page: its two panels live in different places of the dock. */
 export const DeliverContext = createContext<{ done: DoneExport[]; add: (d: DoneExport) => void }>({ done: [], add: () => {} });
 
-type PanelId = 'media' | 'viewer' | 'inspector' | 'timeline' | 'fusionLib' | 'fusionInspector' | 'nodes' | 'colorLooks' | 'colorPanel' | 'captionList' | 'captionStyle' | 'deliverSettings' | 'deliverQueue' | 'shorts' | 'ia' | 'effects' | 'packs';
+type PanelId = 'media' | 'viewer' | 'inspector' | 'timeline' | 'fusionLib' | 'fusionInspector' | 'nodes' | 'colorLooks' | 'colorPanel' | 'captionList' | 'captionStyle' | 'deliverSettings' | 'deliverQueue' | 'shorts' | 'ia' | 'effects' | 'packs' | 'voice';
 
 function DeliverSettingsPanel() {
   const { add } = useContext(DeliverContext);
@@ -53,13 +54,14 @@ const PANELS: Record<PanelId, { title: string; render: () => ReactNode }> = {
   ia: { title: 'IA', render: () => <AiPanel /> },
   effects: { title: 'Gerador de efeitos', render: () => <EffectGenPanel /> },
   packs: { title: 'Pacotes', render: () => <EditPacksPanel /> },
+  voice: { title: 'Voz', render: () => <VoiceGenPanel /> },
 };
 
 /** How each page comes: a panel on the left, the viewer, a panel on the right and one across the bottom. */
 /** `tabs`: more panels stacked as tabs with the right one; the last one is shown first. */
 const LAYOUTS: Record<Page, { left: PanelId; leftW: number; right?: PanelId; rightW?: number; bottom?: PanelId; tabs?: PanelId[] }> = {
   media: { left: 'media', leftW: 560, right: 'shorts', rightW: 420, tabs: ['ia'] },
-  edit: { left: 'media', leftW: 300, right: 'inspector', rightW: 440, bottom: 'timeline', tabs: ['ia', 'effects', 'packs'] },
+  edit: { left: 'media', leftW: 300, right: 'inspector', rightW: 440, bottom: 'timeline', tabs: ['ia', 'effects', 'packs', 'voice'] },
   fusion: { left: 'fusionLib', leftW: 300, right: 'fusionInspector', rightW: 320, bottom: 'nodes' },
   color: { left: 'colorLooks', leftW: 300, right: 'colorPanel', rightW: 540, bottom: 'timeline' },
   captions: { left: 'captionList', leftW: 340, right: 'captionStyle', rightW: 320, bottom: 'timeline' },
@@ -73,7 +75,8 @@ const panelsOf = (page: Page): PanelId[] => {
 };
 // The colour page (Lightroom-style panel) and the media page (Shorts e IA) changed in v2: their old saved arrangements are ignored.
 // v3: the IA panel joined the media and edit pages.
-const storeKey = (page: Page) => `cinemex.dock.${page === 'media' || page === 'edit' ? 'v3' : page === 'color' ? 'v2' : 'v1'}.${page}`;
+// v4 (edit): the Voz tab joined the edit page.
+const storeKey = (page: Page) => `cinemex.dock.${page === 'edit' ? 'v4' : page === 'media' ? 'v3' : page === 'color' ? 'v2' : 'v1'}.${page}`;
 
 /** Forgets the saved arrangement of a page (the dock must be mounted again to show the default). */
 export function resetDock(page: Page) {

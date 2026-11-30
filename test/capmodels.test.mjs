@@ -16,7 +16,7 @@ const face = { y: 0.3, h: 0.08 };
 
 test('built-in models are valid and keep their values', () => {
   for (const [id, m] of Object.entries(BUILTIN_MODELS)) assert.deepEqual(validateModel(m), m, id);
-  assert.equal(Object.keys(BUILTIN_MODELS).length, 4);
+  assert.equal(Object.keys(BUILTIN_MODELS).length, 5);
 });
 
 test('validation clamps numbers and drops unsafe fonts, colours and unknown kinds', () => {
@@ -90,4 +90,35 @@ test('duas-linhas: the two lines never overlap, even with the face high in the f
     assert.ok(b.y - a.y >= (a.size + b.size) * 0.5, `face ${face.y}: ${a.y} / ${b.y}`);
     assert.ok(a.y >= a.size * 0.55 - 1e-9, 'top line inside the frame');
   }
+});
+
+test('editorial: words one by one in the serif, key moments as gold titles behind the head', async () => {
+  const { modelCaptions, keyMoments, BUILTIN_MODELS, validateModel, groupingFor } = await import('../src/lib/capmodels.js');
+  const g = (start, text, extra = {}) => ({ start, out: 1.2, text, words: text.split(' ').map((w, i) => ({ w, s: i * 0.3, e: i * 0.3 + 0.25 })), ...extra });
+  const groups = [g(0, 'quanto lhe custa'), g(1.3, 'a casa parada'), g(2.6, 'e ninguém diz'), g(3.9, 'vale 300 mil?'), g(5.2, 'eu explico isso'), g(6.5, 'logo a seguir')];
+  const m = validateModel(BUILTIN_MODELS.editorial);
+  assert.equal(m.kind, 'editorial');
+  assert.equal(m.every, 4);
+  assert.equal(groupingFor(m).stripPunct, false);
+  const keys = keyMoments(groups, 4, m.accent);
+  assert.ok(keys.has(0), 'the hook is a key moment');
+  assert.ok(keys.has(3), 'the block with a number and a question wins its run');
+  const { back, front } = modelCaptions(m, groups, 1080, 1920, { y: 0.3, h: 0.07 }, { keywords: [2] });
+  assert.equal(back.length, keys.size);
+  assert.equal(back[0].style, 'editorial-titulo');
+  assert.equal(back[0].keyword, 2, 'the AI keyword is used');
+  assert.ok(back[0].y < 0.3, 'title above the head');
+  const words = front.filter((c) => c.start >= 1.3 && c.start < 2.6);
+  assert.deepEqual(words.map((c) => c.text), ['a', 'casa', 'parada']);
+  assert.ok(words.every((c) => c.style === 'editorial-palavra' && c.out >= 0.18));
+  assert.ok(!front.some((c) => c.start < 1.2), 'no serif words during a key moment');
+});
+
+test('editorial: a changed gold and fonts go into the overrides', async () => {
+  const { modelCaptions, BUILTIN_MODELS } = await import('../src/lib/capmodels.js');
+  const m = { ...BUILTIN_MODELS.editorial, accent: { color: '#FF0000', numbers: true, words: [] }, front: { ...BUILTIN_MODELS.editorial.front, font: 'Inter Bold' } };
+  const groups = [{ start: 0, out: 1, text: 'olá mundo', words: [{ w: 'olá', s: 0, e: 0.4 }, { w: 'mundo', s: 0.5, e: 0.9 }] }, { start: 1, out: 1, text: 'tudo bem', words: [{ w: 'tudo', s: 0, e: 0.4 }, { w: 'bem', s: 0.5, e: 0.9 }] }];
+  const { back, front } = modelCaptions(m, groups, 1080, 1920, null);
+  assert.equal(back[0].override.keywordColor, '#FF0000');
+  assert.equal(front[0].override.font, 'Inter Bold');
 });

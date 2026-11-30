@@ -18,4 +18,7 @@ export function modelCaptions(
   face: { y: number; h: number } | null,
   opts?: { keywords?: (number | null)[] },
 ): { back: Omit<Clip, 'id'>[]; front: Omit<Clip, 'id'>[] };
+export const ED_WORD_STYLE: string;
+export const ED_TITLE_STYLE: string;
+export function keyMoments(groups: { words?: { w: string; s: number; e: number }[]; text?: string; out: number }[], every: number, accent: CaptionModel['accent']): Set<number>;
 export function groupingFor(model: CaptionModel): { style: string; stripPunct: boolean; maxWords: number };

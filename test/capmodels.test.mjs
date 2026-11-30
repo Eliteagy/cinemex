@@ -16,7 +16,7 @@ const face = { y: 0.3, h: 0.08 };
 
 test('built-in models are valid and keep their values', () => {
   for (const [id, m] of Object.entries(BUILTIN_MODELS)) assert.deepEqual(validateModel(m), m, id);
-  assert.equal(Object.keys(BUILTIN_MODELS).length, 5);
+  assert.equal(Object.keys(BUILTIN_MODELS).length, 6);
 });
 
 test('validation clamps numbers and drops unsafe fonts, colours and unknown kinds', () => {

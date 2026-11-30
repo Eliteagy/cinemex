@@ -371,6 +371,8 @@ export interface CaptionModel {
   maxWords: number;
   /** editorial: a key moment (stacked gold title) every this many caption blocks. */
   every?: number;
+  /** atras-frente: 'cinema' = serif capitals with a gold gradient and glow (styles atras-cinema / frente-cinema). */
+  look?: 'cinema';
   back: { font: string; color: string; width: number; maxSize: number; lift: number };
   front?: { font: string; color: string; size: number; drop: number };
   accent?: { color: string; numbers: boolean; words: string[] };

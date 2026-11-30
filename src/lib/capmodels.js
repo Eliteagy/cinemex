@@ -57,6 +57,14 @@ export const BUILTIN_MODELS = {
     front: { font: 'Cormorant Garamond Medium', color: '#FFFFFF', size: 0.052, drop: 2.2 },
     accent: { color: '#EAD39A', numbers: true, words: [] },
   },
+  cinema: {
+    label: 'Cinema (título dourado atrás)',
+    kind: 'atras-frente',
+    look: 'cinema',
+    maxWords: 3,
+    back: { font: 'Cormorant Garamond Medium', color: '#E8D08A', width: 0.9, maxSize: 0.14, lift: 0.55 },
+    front: { font: 'Cormorant Garamond Medium', color: '#FFFFFF', size: 0.034, drop: 1.3 },
+  },
   'duas-linhas': {
     label: 'Duas linhas atrás',
     kind: 'duas-linhas',
@@ -66,6 +74,8 @@ export const BUILTIN_MODELS = {
 };
 
 const HEX = /^#[0-9A-F]{6}$/i;
+/** Lighter top colour of the cinema gold gradient (60 % towards white). */
+const mixLight = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * 0.6).toString(16).padStart(2, '0')).join('').toUpperCase();
 const clamp = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const hex = (v, d) => (typeof v === 'string' && HEX.test(v) ? v.toUpperCase() : d);
@@ -97,6 +107,8 @@ export function validateModel(raw) {
     out.front = { font: font(f.font, ED_SERIF), color: hex(f.color, '#FFFFFF'), size: r3(clamp(f.size, 0.025, 0.1, 0.052)), drop: r3(clamp(f.drop, 1, 6, 2.2)) };
   }
   if (kind === 'gigante') out.maxWords = 1;
+  // Cinema look: serif capitals with a gold gradient and glow behind, thin tracked capitals in front.
+  if (raw.look === 'cinema' && kind !== 'editorial') out.look = 'cinema';
   if (kind === 'atras-frente') {
     const f = raw.front || {};
     out.front = { font: font(f.font, 'Inter Bold'), color: hex(f.color, '#FFFFFF'), size: r3(clamp(f.size, 0.025, 0.1, 0.05)), drop: r3(clamp(f.drop, 1, 6, 2.6)) };
@@ -174,6 +186,10 @@ export function modelCaptions(model, groups, W, H, face, { keywords } = {}) {
   const backClip = (text, start, out, size, y, words) => {
     const accent = m.accent && words.some((w) => isAccent(w.w, m.accent));
     const color = accent ? m.accent.color : m.back.color;
+    if (m.look === 'cinema') {
+      const ov = { ...(m.back.font !== 'Cormorant Garamond Medium' ? { font: m.back.font } : {}), gradient: { from: mixLight(color), to: '#B8862B', dir: 'v' } };
+      return { text, style: 'atras-cinema', start, in: 0, out, size, y: r3(Math.max(size * 0.55, y)), words: [{ w: text, s: 0, e: out }], override: ov };
+    }
     const override = { ...(m.back.font !== 'Inter Black' ? { font: m.back.font } : {}), ...(color !== '#FFFFFF' ? { color, highlight: color } : {}) };
     return { text, style: BACK_STYLE, start, in: 0, out, size, y: r3(Math.max(size * 0.55, y)), words: [{ w: text, s: 0, e: out }], ...(Object.keys(override).length ? { override } : {}) };
   };
@@ -207,8 +223,9 @@ export function modelCaptions(model, groups, W, H, face, { keywords } = {}) {
     const rest = ws.filter((_, i) => i !== k);
     if (!rest.length) continue;
     const f = m.front;
-    const override = { ...(f.font !== 'Inter Bold' ? { font: f.font } : {}), ...(f.color !== '#FFFFFF' ? { color: f.color, highlight: f.color } : {}) };
-    front.push({ text: rest.map((w) => w.w).join(' '), style: FRONT_STYLE, start: g.start, in: 0, out: g.out, size: f.size, y: r3(Math.min(0.85, fy + Math.max(fh * f.drop, 0.09))), words: rest, ...(Object.keys(override).length ? { override } : {}) });
+    const cine = m.look === 'cinema';
+    const override = cine ? { ...(f.font !== 'Cormorant Garamond Medium' ? { font: f.font } : {}), ...(f.color !== '#FFFFFF' ? { color: f.color, highlight: f.color } : {}) } : { ...(f.font !== 'Inter Bold' ? { font: f.font } : {}), ...(f.color !== '#FFFFFF' ? { color: f.color, highlight: f.color } : {}) };
+    front.push({ text: rest.map((w) => w.w).join(' '), style: cine ? 'frente-cinema' : FRONT_STYLE, start: g.start, in: 0, out: g.out, size: f.size, y: r3(Math.min(0.85, fy + Math.max(fh * f.drop, 0.09))), words: rest, ...(Object.keys(override).length ? { override } : {}) });
   }
   return { back, front };
 }

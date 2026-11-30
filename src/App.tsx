@@ -6,7 +6,6 @@ import { handleMcp } from './mcpHandler';
 import { useState } from 'react';
 import type { DoneExport } from './components/Deliver';
 import { DeliverContext, Dock, resetDock } from './components/Dock';
-import { Icon } from './components/Icon';
 import { ClaudePanel } from './components/ClaudePanel';
 import { LigacaoPanel } from './components/Ligacao';
 import { initCollab } from './collab';
@@ -94,11 +93,13 @@ export function App() {
       <Shortcuts />
       <nav className="pagebar" aria-label="Páginas">
         <div className="pages">
-        {PAGES.map((p) => (
-          <button key={p.id} className={page === p.id ? 'on' : ''} aria-pressed={page === p.id} onClick={() => useEditor.getState().setPage(p.id)} title={p.label}>
-            <Icon name={p.icon} />
-            <span>{p.label}</span>
-          </button>
+        {PAGES.map((p, i) => (
+          <span key={p.id} className="pg">
+            {i > 0 && <i className="pg-sep" aria-hidden="true">|</i>}
+            <button className={page === p.id ? 'on' : ''} aria-pressed={page === p.id} onClick={() => useEditor.getState().setPage(p.id)} title={p.label}>
+              <span>{p.label}</span>
+            </button>
+          </span>
         ))}
         </div>
         <button

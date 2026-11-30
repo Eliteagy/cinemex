@@ -108,45 +108,17 @@ function useRecorder(armed: string | null) {
 }
 
 function Header({ armed }: { armed: string | null }) {
-  const playing = useEditor((s) => s.playing);
-  const playhead = useEditor((s) => s.playhead);
-  const project = useEditor((s) => s.project);
-  const ms = cleanMaster(project.master);
   const [rec, toggleRec] = useRecorder(armed);
-  const fps = project.canvas.fps || 30;
+  // Timecode, transport and master volume live in the app header (TopBar), as on every page.
   return (
     <header className="sf-head">
       <div className="sf-monitor" title="Monitor">
         <Viewer bare />
       </div>
-      <strong className="sf-title">Som</strong>
-      <span className="sf-tc">{fmtTime(playhead, fps)}</span>
-      <div className="sf-transport">
-        <button onClick={() => st().seek(0)} aria-label="Início" title="Início">
-          <Icon name="start" />
-        </button>
-        <button onClick={() => st().seek(Math.max(0, st().playhead - 5))} aria-label="Recuar 5 s" title="Recuar 5 s">
-          <Icon name="undo" />
-        </button>
-        <button onClick={() => (st().setPlaying(false), st().seek(0))} aria-label="Parar" title="Parar">
-          <Icon name="stop" />
-        </button>
-        <button className="play" onClick={() => st().setPlaying(!playing)} aria-label={playing ? 'Pausa' : 'Reproduzir'} title="Reproduzir / pausa (Espaço)">
-          <Icon name={playing ? 'pause' : 'play'} />
-        </button>
-        <button onClick={() => st().seek(st().playhead + 5)} aria-label="Avançar 5 s" title="Avançar 5 s">
-          <Icon name="redo" />
-        </button>
-      </div>
-      <button className={`btn sf-rec${rec ? ' on' : ''}`} onClick={() => void toggleRec()} title="Grava do microfone para a pista Gravação, a partir da cabeça de leitura">
+      <button className={`btn sf-rec${rec ? ' on' : ''}`} onClick={() => void toggleRec()} title="Grava do microfone para a pista armada (R) ou para a pista Gravação, a partir da cabeça de leitura">
         <i /> {rec ? 'Parar gravação' : 'Gravar voz'}
       </button>
-      <div className="sf-mvol">
-        <Icon name="sound" />
-        <input className="snd-panr" type="range" min={-24} max={12} step={0.5} value={ms.gain} onPointerDown={() => st().startSlide()} onChange={(e) => st().setMaster({ gain: Number(e.target.value) })} onDoubleClick={() => st().setMaster({ gain: 0 })} aria-label="Volume master" />
-        <span>{fmtDb(ms.gain)} dB</span>
-      </div>
-      <Meter master horizontal />
+      <span className="panel-sub">R numa pista escolhe onde entra a gravação · clica na linha branca de um clip para pôr pontos de volume</span>
     </header>
   );
 }

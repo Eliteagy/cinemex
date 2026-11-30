@@ -13,6 +13,7 @@ import { useChat } from './chat';
 import { handleKey, useKeys } from './keys';
 import { Shortcuts } from './components/Shortcuts';
 import { SoundFull } from './components/SoundFull';
+import { CaptionsPage, ColorPage, DeliverPage, EditPage, FusionPage, MediaPage } from './components/Pages';
 import { CutFull } from './components/CutPage';
 
 const PAGES = [
@@ -86,7 +87,25 @@ export function App() {
     <div className={`app docked page-${page}`}>
       <TopBar />
       <DeliverContext.Provider value={{ done, add: (d) => setDone((x) => [d, ...x]) }}>
-        {page === 'sound' ? <SoundFull /> : page === 'cut' ? <CutFull /> : <Dock key={`${page}:${dockRev}`} page={page} />}
+        {page === 'sound' ? (
+          <SoundFull />
+        ) : page === 'cut' ? (
+          <CutFull />
+        ) : page === 'media' ? (
+          <MediaPage />
+        ) : page === 'edit' ? (
+          <EditPage />
+        ) : page === 'fusion' ? (
+          <FusionPage />
+        ) : page === 'color' ? (
+          <ColorPage />
+        ) : page === 'captions' ? (
+          <CaptionsPage />
+        ) : page === 'deliver' ? (
+          <DeliverPage />
+        ) : (
+          <Dock key={`${page}:${dockRev}`} page={page} />
+        )}
       </DeliverContext.Provider>
       <ClaudePanel />
       <LigacaoPanel />

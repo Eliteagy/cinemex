@@ -16,9 +16,11 @@ import { Shortcuts } from './components/Shortcuts';
 
 const PAGES = [
   { id: 'media', label: 'Média', icon: 'import' },
+  { id: 'cut', label: 'Cut', icon: 'blade' },
   { id: 'edit', label: 'Editar', icon: 'scissors' },
   { id: 'fusion', label: 'Fusion', icon: 'nodes' },
   { id: 'color', label: 'Cor', icon: 'color' },
+  { id: 'sound', label: 'Som', icon: 'sound' },
   { id: 'captions', label: 'Legendas', icon: 'captions' },
   { id: 'deliver', label: 'Entregar', icon: 'export' },
 ] as const;

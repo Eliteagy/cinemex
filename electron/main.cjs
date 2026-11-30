@@ -29,6 +29,7 @@ const { createMcpServer } = require('./mcp.cjs');
 const shorts = require('./shorts.cjs');
 const dubber = require('./dub.cjs');
 const tts = require('./tts.cjs');
+const audiomix = require('./audiomix.cjs');
 const { askJson } = require('./llm.cjs');
 const { createClaudeChat } = require('./claude-chat.cjs');
 const { createGptChat, createGeminiChat } = require('./ai-providers.cjs');
@@ -558,6 +559,25 @@ function handlers() {
     return list;
   });
   // Voice command: the recording (webm/opus from MediaRecorder) goes to a temp file for Whisper.
+  // Sound page: a few seconds with every effect (as exported), the loudness of the whole mix, and
+  // voice-over recordings (kept: they are media of the project).
+  ipcMain.handle('sound:preview', async (_e, project, from, len) => {
+    const out = await audiomix.previewMix(project, Math.max(0, Number(from) || 0), Math.max(1, Math.min(30, Number(len) || 8)), path.join(app.getPath('userData'), 'som'));
+    allow(out);
+    return out;
+  });
+  ipcMain.handle('sound:measure', (_e, project) => audiomix.measureMix(project, path.join(app.getPath('userData'), 'som')));
+  ipcMain.handle('sound:record', (_e, bytes) => {
+    if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) throw new Error('Gravação inválida');
+    const buf = Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
+    if (buf.length < 200 || buf.length > 300 * 1024 * 1024) throw new Error('Gravação vazia ou longa demais');
+    const dir = path.join(app.getPath('userData'), 'gravacoes');
+    fs.mkdirSync(dir, { recursive: true });
+    const out = path.join(dir, `voz-${new Date().toISOString().replace(/[:.]/g, '-')}.webm`);
+    fs.writeFileSync(out, buf);
+    allow(out);
+    return out;
+  });
   ipcMain.handle('voice:save', (_e, bytes) => {
     if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) throw new Error('Gravação inválida');
     const buf = Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);

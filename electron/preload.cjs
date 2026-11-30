@@ -98,6 +98,9 @@ contextBridge.exposeInMainWorld('ec', {
   sfxList: () => ipcRenderer.invoke('sfx:list'),
   freezeFrame: (file, time) => ipcRenderer.invoke('media:freeze', file, time),
   saveVoice: (bytes) => ipcRenderer.invoke('voice:save', bytes),
+  soundPreview: (project, from, len) => ipcRenderer.invoke('sound:preview', project, from, len),
+  soundMeasure: (project) => ipcRenderer.invoke('sound:measure', project),
+  soundRecord: (bytes) => ipcRenderer.invoke('sound:record', bytes),
   paths: () => ipcRenderer.invoke('app:paths'),
   // Ligação (live link with the other computer) and updates from GitHub.
   collabGet: () => ipcRenderer.invoke('collab:get'),

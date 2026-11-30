@@ -18,6 +18,8 @@ import { blendGL, colorToAlphaGL } from './glblend';
 import { blendIfActive } from '../lib/pslayer.js';
 import { genMedia } from '../lib/generators.js';
 import { transformed, xformAt } from '../lib/xform.js';
+import { audibleTracks, dbToLin, gainAt } from '../lib/audiofx.js';
+import { mixer } from './audiomix';
 
 type El = HTMLVideoElement | HTMLAudioElement;
 
@@ -25,6 +27,7 @@ type El = HTMLVideoElement | HTMLAudioElement;
 export class Player {
   private ctx: CanvasRenderingContext2D;
   private els = new Map<string, El>();
+  private mixedProject: Project | null = null;
   private imgs = new Map<string, HTMLImageElement>();
   private raf = 0;
   private wallStart = 0;
@@ -320,6 +323,11 @@ export class Player {
     let missing = false;
     const nowShown = new Set<string>();
 
+    const heard = audibleTracks(project.tracks);
+    if (project !== this.mixedProject) {
+      this.mixedProject = project;
+      mixer.update(project);
+    }
     for (const track of project.tracks) {
       const clip = track.hidden && track.kind === 'video' ? null : activeClip(track, t);
       // Audio of every active media clip, also on hidden video tracks.
@@ -331,8 +339,11 @@ export class Player {
           used.add(audible.id);
           const fade = audioFade(audible, t - audible.start);
           // A silent video clip plays no sound: its sound is the linked clip on an audio track.
-          const quiet = track.muted || (track.kind === 'video' && audible.silent);
-          this.sync(el, srcTime(audible, t), playing, quiet ? 0 : (audible.volume ?? 1) * fade, speedOf(audible));
+          const quiet = !heard.has(track.id) || (track.kind === 'video' && audible.silent);
+          const gain = quiet ? 0 : (audible.volume ?? 1) * fade * dbToLin(gainAt(audible.gainKeys, t - audible.start));
+          // Through the track's bus (EQ, compressor, pan, fader, meters); plain element volume if Web Audio is missing.
+          const routed = mixer.route(el, track, gain, playing);
+          this.sync(el, srcTime(audible, t), playing, routed ? (gain > 0 ? 1 : 0) : Math.min(1, gain), speedOf(audible));
         }
       }
       if (!clip || track.kind !== 'video') continue;

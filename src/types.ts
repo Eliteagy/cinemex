@@ -177,6 +177,8 @@ export interface Clip {
   in: number;
   out: number;
   volume?: number;
+  /** Clip gain line: keyframes in dB, t = seconds from the clip start (Sound page). */
+  gainKeys?: { t: number; db: number }[];
   /** Picture and sound of the same footage: a video clip and its sound clip on an audio track share this id (src/lib/links.js). */
   link?: string;
   /** Generator (Efeitos > Geradores, as in Resolve): a clip made by the app instead of a file (src/lib/generators.js). */
@@ -386,6 +388,8 @@ export interface Track {
   of?: string;
   /** Texts on this track are drawn over the person cut out by "front" masks (the rest pass behind). */
   front?: boolean;
+  /** Sound page: fader, pan, solo and effects of the track (src/lib/audiofx.js). */
+  mix?: Partial<import('./lib/audiofx.js').TrackMix>;
   clips: Clip[];
 }
 
@@ -410,6 +414,8 @@ export interface Project {
   /** Saved caption styles used by this project, embedded so it renders the same on another PC. */
   styles?: Record<string, CaptionStyle>;
   audio?: AudioSettings;
+  /** Sound page master: gain, limiter ceiling (src/lib/audiofx.js). */
+  master?: Partial<import('./lib/audiofx.js').MasterMix>;
   markers?: Marker[];
 }
 
@@ -651,6 +657,10 @@ export interface EcBridge {
   freezeFrame(file: string, time: number): Promise<string>;
   /** Voice command recording -> temp file path (allowed for transcribe). */
   saveVoice(bytes: Uint8Array): Promise<string>;
+  /** Sound page: WAV of [from, from+len] with every effect, loudness of the mix, voice-over recording. */
+  soundPreview(project: Project, from: number, len: number): Promise<string>;
+  soundMeasure(project: Project): Promise<{ lufs: number | null; lra: number | null; truePeak: number | null }>;
+  soundRecord(bytes: Uint8Array): Promise<string>;
   onMcpCall(handler: (name: string, args: Record<string, unknown>) => Promise<unknown>): () => void;
   /** Ligação: live link with the other computer (see electron/collab.cjs). */
   collabGet(): Promise<CollabView>;

@@ -18,6 +18,7 @@ import { GENERATORS, GEN_DURATION, genColor, hasPicture, isGen, newComp } from '
 import type { GenKind } from './types';
 import * as ED from './lib/edit.js';
 import * as TL from './lib/tlstyles.js';
+import { cleanGainKeys, cleanMaster, cleanMix } from './lib/audiofx.js';
 import { applySplit, refineEdges } from './lib/autoedit.js';
 import type { SafeZoneId, SplitLayout } from './lib/autoedit.js';
 import type { EditMode } from './lib/edit.js';
@@ -25,7 +26,7 @@ import type { EditMode } from './lib/edit.js';
 const MAX_HISTORY = 150;
 const clone = <T,>(v: T): T => structuredClone(v);
 
-export type Page = 'media' | 'edit' | 'fusion' | 'color' | 'captions' | 'deliver';
+export type Page = 'media' | 'cut' | 'edit' | 'fusion' | 'color' | 'sound' | 'captions' | 'deliver';
 /** Timeline pointer tools, like Resolve's Edit page: Selection (A), Trim edit (T), Blade (B). */
 export type Tool = 'select' | 'trim' | 'blade';
 export type TrimKind = 'ripple' | 'roll' | 'slip' | 'slide';
@@ -73,6 +74,12 @@ export interface EditorState {
   trimClip(id: string, edge: { in?: number; out?: number }): void;
   splitAt(time: number, clipId?: string | null): number;
   deleteClip(id: string, ripple?: boolean): void;
+  /** Sound page: merge into a track's mix (fader, pan, solo, effects). */
+  setTrackMix(id: string, patch: Partial<import('./lib/audiofx.js').TrackMix>): void;
+  /** Sound page: merge into the master (gain, limiter, ceiling). */
+  setMaster(patch: Partial<import('./lib/audiofx.js').MasterMix>): void;
+  /** Clip gain line (keyframes in dB); empty list removes it. */
+  setGainKeys(id: string, keys: { t: number; db: number }[]): void;
   /** Cuts a clip at `time` and drops one side: 'left' drops what is before (CapCut Q, AE Alt+[), 'right' what is after. Returns false when time is not inside it. */
   trimSide(id: string, side: 'left' | 'right', time: number): boolean;
   /** CapCut magnetic main track: closes its gaps, what sits on a main clip moves with it (no undo step when nothing moves). */
@@ -630,6 +637,27 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (ripple) for (const c of f.track.clips) if (c.start >= at) c.start = r3(c.start - gap);
     });
     if (get().selected === id) set({ selected: null });
+  },
+  setTrackMix(id, patch) {
+    get().commit((p) => {
+      const t = p.tracks.find((x) => x.id === id);
+      if (!t) throw new Error('Pista desconhecida');
+      t.mix = cleanMix({ ...cleanMix(t.mix), ...patch });
+    });
+  },
+  setMaster(patch) {
+    get().commit((p) => {
+      p.master = cleanMaster({ ...cleanMaster(p.master), ...patch });
+    });
+  },
+  setGainKeys(id, keys) {
+    get().commit((p) => {
+      const f = findClip(p, id);
+      if (!f) throw new Error(`Clip não encontrado: ${id}`);
+      const k = cleanGainKeys(keys, dur(f.clip));
+      if (k.length) f.clip.gainKeys = k;
+      else delete f.clip.gainKeys;
+    });
   },
   trimSide(id, side, time) {
     let ok = false;

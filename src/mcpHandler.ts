@@ -703,7 +703,7 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
     }
     case 'show_page': {
       const page = s(a.page);
-      if (page !== 'media' && page !== 'edit' && page !== 'fusion' && page !== 'color' && page !== 'captions' && page !== 'deliver') throw new Error('Página: media, edit, fusion, color, captions ou deliver');
+      if (page !== 'media' && page !== 'cut' && page !== 'edit' && page !== 'fusion' && page !== 'color' && page !== 'sound' && page !== 'captions' && page !== 'deliver') throw new Error('Página: media, cut, edit, fusion, color, sound, captions ou deliver');
       S().setPage(page);
       return { page };
     }

@@ -13,6 +13,7 @@ const capanim = require('../src/lib/capanim.js');
 const { findUserFont, findFamily, familyName } = require('./fonts.cjs');
 const { TRANSITIONS, BLUR_STEPS, BFLASH, blurWindow, stageSigma } = require('../src/lib/fx.js');
 const { graphicEvents, roundRectPath } = require('../src/lib/graphics.js');
+const audiofx = require('../src/lib/audiofx.js');
 const anim = require('../src/lib/anim.js');
 const { layerFx } = require('../src/lib/layerfx.js');
 const { blendFF } = require('../src/lib/blend.js');
@@ -980,6 +981,9 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
   const audio = [];
   const voice = [];
   const music = [];
+  // Sound page: each track's clips are mixed on their own bus, then the track's effects (audiofx.js).
+  const buses = new Map();
+  const audible = audiofx.audibleTracks(project.tracks);
   const luts = [];
   let input = 0;
   /** Extra file input for Fusion Media nodes (looped for the clip's length). */
@@ -1243,18 +1247,23 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
         if (front) fronts.push({ label: front, x: xExpr, start, end });
       }
       // A silent video clip has its sound as a linked clip on an audio track (src/lib/links.js).
-      const vol = track.muted || remap || (track.kind === 'video' && c.silent) ? 0 : (c.volume ?? 1);
+      const vol = !audible.has(track.id) || remap || (track.kind === 'video' && c.silent) ? 0 : (c.volume ?? 1);
       if (m.hasAudio && vol > 0) {
         const ms = Math.round(start * 1000);
         const a = `a${audio.length}`;
         const achain = ['asetpts=PTS-STARTPTS', ...atempo(speed), 'aresample=48000', `volume=${vol}`];
+        // Clip gain line (keyframes in dB), in the clip's own time.
+        const gk = audiofx.gainExpr(c.gainKeys);
+        if (gk) achain.push(`volume='${gk}':eval=frame`);
         if (tin) achain.push(`afade=t=in:st=0:d=${fx(tin.d)}`);
         if (tout) achain.push(`afade=t=out:st=${fx(dur - tout.d)}:d=${fx(tout.d)}`);
         achain.push(`adelay=${ms}:all=1`);
         filters.push(`[${k}:a]${achain.join(',')}[${a}]`);
-        audio.push(a);
         // Music is ducked under the voice. The sound of a video clip is voice also on its audio track (linked clip).
-        (track.kind === 'audio' && !c.link && !track.of ? music : voice).push(a);
+        const bus = buses.get(track.id) ?? { track, labels: [], music: false };
+        bus.labels.push(a);
+        if (track.kind === 'audio' && !c.link && !track.of) bus.music = true;
+        buses.set(track.id, bus);
       }
     }
   }
@@ -1313,8 +1322,16 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
   }
   if (!ass && !fronts.length) filters.push(`[${base}]null[vout]`);
   const settings = project.audio || {};
+  // Track buses: the clips of a track mixed, then the track's effects and fader.
+  for (const bus of buses.values()) {
+    const b = `bus${audio.length}`;
+    const fx = audiofx.trackFilters(bus.track.mix).join(',');
+    filters.push(bus.labels.length === 1 ? `[${bus.labels[0]}]${fx}[${b}]` : `${bus.labels.map((x) => `[${x}]`).join('')}amix=inputs=${bus.labels.length}:normalize=0:dropout_transition=0,${fx}[${b}]`);
+    audio.push(b);
+    (bus.music ? music : voice).push(b);
+  }
   const mix = (list, out) => filters.push(list.length === 1 ? `[${list[0]}]anull[${out}]` : `${list.map((a) => `[${a}]`).join('')}amix=inputs=${list.length}:normalize=0:dropout_transition=0[${out}]`);
-  const tail = `${settings.normalize ? 'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,' : ''}atrim=0:${duration}`;
+  const tail = [...audiofx.masterFilters(project.master, settings.normalize), `atrim=0:${duration}`].join(',');
   if (settings.duck && voice.length && music.length) {
     // Music ducking: the voice drives a compressor on the music (sidechain), then both are mixed.
     mix(voice, 'vmix');

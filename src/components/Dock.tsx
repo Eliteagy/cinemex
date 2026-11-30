@@ -19,13 +19,15 @@ import { FusionInspector, FusionLibrary, NodeEditor } from './Fusion';
 import { CaptionList, CaptionStylePanel } from './Captions';
 import { EffectGenPanel } from './EffectGen';
 import { VoiceGenPanel } from './VoiceGen';
+import { MixerPanel, SoundFxPanel } from './SoundPage';
+import { CutPanel } from './CutPage';
 import { EditPacksPanel } from './EditPacks';
 import { DeliverQueue, DeliverSettings, type DoneExport } from './Deliver';
 
 /** Finished exports of the Entregar page: its two panels live in different places of the dock. */
 export const DeliverContext = createContext<{ done: DoneExport[]; add: (d: DoneExport) => void }>({ done: [], add: () => {} });
 
-type PanelId = 'media' | 'viewer' | 'inspector' | 'timeline' | 'fusionLib' | 'fusionInspector' | 'nodes' | 'colorLooks' | 'colorPanel' | 'captionList' | 'captionStyle' | 'deliverSettings' | 'deliverQueue' | 'shorts' | 'ia' | 'effects' | 'packs' | 'voice';
+type PanelId = 'media' | 'viewer' | 'inspector' | 'timeline' | 'fusionLib' | 'fusionInspector' | 'nodes' | 'colorLooks' | 'colorPanel' | 'captionList' | 'captionStyle' | 'deliverSettings' | 'deliverQueue' | 'shorts' | 'ia' | 'effects' | 'packs' | 'voice' | 'mixer' | 'soundFx' | 'cutPanel';
 
 function DeliverSettingsPanel() {
   const { add } = useContext(DeliverContext);
@@ -55,16 +57,21 @@ const PANELS: Record<PanelId, { title: string; render: () => ReactNode }> = {
   effects: { title: 'Gerador de efeitos', render: () => <EffectGenPanel /> },
   packs: { title: 'Pacotes', render: () => <EditPacksPanel /> },
   voice: { title: 'Voz', render: () => <VoiceGenPanel /> },
+  mixer: { title: 'Mesa de mistura', render: () => <MixerPanel /> },
+  soundFx: { title: 'Efeitos de som', render: () => <SoundFxPanel /> },
+  cutPanel: { title: 'Cut', render: () => <CutPanel /> },
 };
 
 /** How each page comes: a panel on the left, the viewer, a panel on the right and one across the bottom. */
 /** `tabs`: more panels stacked as tabs with the right one; the last one is shown first. */
-const LAYOUTS: Record<Page, { left: PanelId; leftW: number; right?: PanelId; rightW?: number; bottom?: PanelId; tabs?: PanelId[] }> = {
+const LAYOUTS: Record<Page, { left: PanelId; leftW: number; right?: PanelId; rightW?: number; bottom?: PanelId; bottomH?: number; tabs?: PanelId[] }> = {
   media: { left: 'media', leftW: 560, right: 'shorts', rightW: 420, tabs: ['ia'] },
   edit: { left: 'media', leftW: 300, right: 'inspector', rightW: 440, bottom: 'timeline', tabs: ['ia', 'effects', 'packs', 'voice'] },
   fusion: { left: 'fusionLib', leftW: 300, right: 'fusionInspector', rightW: 320, bottom: 'nodes' },
   color: { left: 'colorLooks', leftW: 300, right: 'colorPanel', rightW: 540, bottom: 'timeline' },
   captions: { left: 'captionList', leftW: 340, right: 'captionStyle', rightW: 320, bottom: 'timeline' },
+  cut: { left: 'media', leftW: 280, bottom: 'cutPanel', bottomH: 400 },
+  sound: { left: 'soundFx', leftW: 340, right: 'voice', rightW: 640, bottom: 'timeline', bottomH: 320, tabs: ['mixer'] },
   deliver: { left: 'deliverSettings', leftW: 300, right: 'deliverQueue', rightW: 320, bottom: 'timeline' },
 };
 const BOTTOM_H = 300;
@@ -92,7 +99,7 @@ function buildDefault(api: DockviewApi, page: Page) {
   const add = (id: PanelId, rest: object = {}) => api.addPanel({ id, component: id, title: PANELS[id].title, ...rest });
   add('viewer');
   // The bottom panel first, while the viewer is alone: it then spans the whole width.
-  if (l.bottom) add(l.bottom, { position: { direction: 'below' }, initialHeight: BOTTOM_H });
+  if (l.bottom) add(l.bottom, { position: { direction: 'below' }, initialHeight: l.bottomH ?? BOTTOM_H });
   add(l.left, { position: { referencePanel: 'viewer', direction: 'left' }, initialWidth: l.leftW });
   if (l.right) add(l.right, { position: { referencePanel: 'viewer', direction: 'right' }, initialWidth: l.rightW });
   if (l.right) for (const t of l.tabs ?? []) add(t, { position: { referencePanel: l.right, direction: 'within' } });

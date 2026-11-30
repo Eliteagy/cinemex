@@ -16,6 +16,7 @@ import { useTl } from '../tlstyle';
 import { afterEdit } from '../keys';
 import { freezeFrame } from '../actions';
 import { AeTimeline } from './AeTimeline';
+import { cleanGainKeys } from '../lib/audiofx.js';
 
 const RANK: Record<string, number> = { text: 0, video: 1, audio: 2 };
 const SNAP_PX = 8;
@@ -53,6 +54,67 @@ const EDITS: [EditMode, string, string, string][] = [
 ];
 
 type Menu = { x: number; y: number; trackId: string | null };
+
+/**
+ * Clip gain line of the Sound page (Fairlight's volume curve): click the line to add a point, drag a
+ * point up/down (dB) and sideways (time), right-click a point to remove it. +6 dB at the top, -36 at the bottom.
+ */
+function GainLine({ clip, w, h, zoom }: { clip: Clip; w: number; h: number; zoom: number }) {
+  const d = dur(clip);
+  const keys = cleanGainKeys(clip.gainKeys, d);
+  const shown = keys.length ? keys : [{ t: 0, db: 0 }, { t: d, db: 0 }];
+  const y = (db: number) => ((6 - Math.max(-36, Math.min(6, db))) / 42) * h;
+  const dbAt = (py: number) => Math.round(Math.max(-60, Math.min(6, 6 - (py / h) * 42)) * 2) / 2;
+  const st = useEditor.getState;
+  const drag = (e: React.PointerEvent, idx: number, list: { t: number; db: number }[]) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (e.button !== 0) return;
+    const box = (e.currentTarget as SVGElement).ownerSVGElement?.getBoundingClientRect() ?? (e.currentTarget as SVGElement).getBoundingClientRect();
+    st().startSlide();
+    const move = (ev: PointerEvent) => {
+      const next = list.map((k) => ({ ...k }));
+      next[idx] = { t: Math.max(0, Math.min(d, (ev.clientX - box.left) / zoom)), db: dbAt(ev.clientY - box.top) };
+      st().setGainKeys(clip.id, next);
+    };
+    const up = () => (removeEventListener('pointermove', move), removeEventListener('pointerup', up));
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
+  const add = (e: React.PointerEvent<SVGPolylineElement>) => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    const box = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
+    const t = Math.max(0, Math.min(d, (e.clientX - box.left) / zoom));
+    const base = keys.length ? keys : [{ t: 0, db: 0 }, { t: d, db: 0 }];
+    const list = [...base, { t, db: dbAt(e.clientY - box.top) }].sort((a, b) => a.t - b.t);
+    st().setGainKeys(clip.id, list);
+    drag(e, list.findIndex((k) => k.t === t), list);
+  };
+  return (
+    <svg className="gain-line" width={w} height={h} aria-label="Linha de volume do clip">
+      <polyline points={shown.map((k) => `${k.t * zoom},${y(k.db)}`).join(' ')} onPointerDown={add}>
+        <title>Clica para pôr um ponto de volume</title>
+      </polyline>
+      {keys.map((k, i) => (
+        <circle
+          key={i}
+          cx={k.t * zoom}
+          cy={y(k.db)}
+          r={4}
+          onPointerDown={(e) => drag(e, i, keys)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            st().setGainKeys(clip.id, keys.filter((_, j) => j !== i));
+          }}
+        >
+          <title>{`${k.db > 0 ? '+' : ''}${k.db} dB · botão direito apaga`}</title>
+        </circle>
+      ))}
+    </svg>
+  );
+}
 
 /** The switch on the timeline bar: the same project edited like After Effects, DaVinci, Premiere or CapCut. */
 export function StyleSwitch() {
@@ -294,6 +356,7 @@ export function Timeline() {
   const [zoomMode, setZoomMode] = useState<'full' | 'detail' | 'custom'>('custom');
   const trim = useRef<TrimDrag | null>(null);
   const st = useEditor.getState;
+  const page = useEditor((s) => s.page);
   const tlStyle = useTl((s) => s.style);
   const trimMode = useTl((s) => s.trimMode);
   const extraTool = useTl((s) => s.extraTool);
@@ -845,6 +908,7 @@ export function Timeline() {
                       )}
                       {t.kind === 'audio' && !m?.peaks && <div className="wave" />}
                       {main?.id === t.id && c !== t.clips[0] && <i className="cc-join" aria-hidden="true" />}
+                      {page === 'sound' && t.kind === 'audio' && <GainLine clip={c} w={w} h={40} zoom={zoom} />}
                       {c.transitionIn && <div className={`trans in ${c.transitionIn.type}`} style={{ width: Math.min(w, c.transitionIn.d * zoom) }} title={`Entrada: ${c.transitionIn.type} ${c.transitionIn.d}s`} />}
                       {c.transitionOut && <div className={`trans out ${c.transitionOut.type}`} style={{ width: Math.min(w, c.transitionOut.d * zoom) }} title={`Saída: ${c.transitionOut.type} ${c.transitionOut.d}s`} />}
                       {(c.keyframes || c.fusion) &&

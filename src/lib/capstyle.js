@@ -5,6 +5,7 @@
 // A caption's look = its style (a preset from styles.json, a saved style embedded in the project,
 // a saved style from the app's store, or the old project.captionStyle 'custom') ⊕ its own
 // override (colour, keyword colour, font, keyword font, outline colour).
+import { cleanColors } from './capcolor.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 export const ANIMS = ['pop', 'fade', 'slide', 'words', 'bounce', 'karaoke', 'marker', 'typewriter', 'blur', 'zoom', 'flip', 'stretch', 'drop', 'rise', 'shake', 'glitch', 'colorsweep', 'scaleword', 'popin'];
@@ -30,6 +31,8 @@ export function cleanOverride(o) {
   if (o.layout === 'line' || o.layout === 'stack') out.layout = o.layout;
   if (num(o.lineGap, 0.3, 3) !== undefined && Math.abs(o.lineGap - 1) > 1e-3) out.lineGap = Math.round(num(o.lineGap, 0.3, 3) * 1000) / 1000;
   for (const k of ['textAnim', 'keywordAnim']) if (LAYER_ANIMS.includes(o[k])) out[k] = o[k];
+  // A colour per word and a gradient (src/lib/capcolor.js).
+  Object.assign(out, cleanColors(o));
   return Object.keys(out).length ? out : undefined;
 }
 

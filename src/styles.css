@@ -1800,3 +1800,19 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .ruler .tick { top: 18px !important; }
 .ruler .tick.major { top: 14px !important; }
 .ruler .tick span { top: -12px; left: 4px; }
+
+.wp { display: flex; flex-direction: column; gap: 8px; }
+.wp-words { display: flex; flex-wrap: wrap; gap: 4px; }
+.wp-word { position: relative; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--stroke-2); background: var(--bg-2); color: var(--text); font: 600 12.5px/1.2 var(--ui); cursor: pointer; }
+.wp-word.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.wp-g { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, #f6e27a, #ff3d00); }
+.wp-sw { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.wp-sw button { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); cursor: pointer; }
+.wp-sw button:disabled { opacity: 0.35; cursor: default; }
+.wp-sw input[type="color"] { width: 28px; height: 24px; padding: 0; border: 0; background: none; }
+.wp-grad { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); }
+.wp-grad label { display: inline-flex; align-items: center; gap: 6px; }
+.wp-grad input[type="color"] { width: 30px; height: 24px; padding: 0; border: 0; background: none; }
+.wp-preview { flex: 1; height: 16px; border-radius: 4px; }
+.wp-presets { display: flex; flex-wrap: wrap; gap: 4px; }
+.wp-presets .btn i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: var(--g); vertical-align: middle; }

@@ -14,6 +14,7 @@ const { findUserFont, findFamily, familyName } = require('./fonts.cjs');
 const { TRANSITIONS, BLUR_STEPS, BFLASH, blurWindow, stageSigma } = require('../src/lib/fx.js');
 const { graphicEvents, roundRectPath } = require('../src/lib/graphics.js');
 const audiofx = require('../src/lib/audiofx.js');
+const capcolor = require('../src/lib/capcolor.js');
 const anim = require('../src/lib/anim.js');
 const { layerFx } = require('../src/lib/layerfx.js');
 const { blendFF } = require('../src/lib/blend.js');
@@ -871,6 +872,9 @@ function buildAss(project, { files, userFonts = true, only } = {}) {
       // Untimed captions are one "word" (the typewriter types it during the first 70 %).
       const words = (timed ? c.words : [{ w: c.text, s: 0, e: anim === 'typewriter' ? dur * capanim.TYPE.untimed : dur }]).map((w) => ({ ...w, w: up(w.w) }));
       const hides = timed && capanim.hidesWords(anim);
+      // Colours per word / per letter and the vertical gradient (src/lib/capcolor.js, same as the preview).
+      const paint = capcolor.wordPaint(c.override, words.map((w) => w.w));
+      const vset = capcolor.verticalWords(c.override, words.length);
       const boxA = st.boxColor ? 0 : 0x40;
       const outC = st.box ? (st.boxColor ? assColor(st.boxColor) : assColor('#000000', 0x40)) : assColor(st.outlineColor);
       const HIDE = '\\1a&HFF&\\3a&HFF&\\4a&HFF&';
@@ -893,9 +897,17 @@ function buildAss(project, { files, userFonts = true, only } = {}) {
         // Tags that bring a word back to the style after an override (the intro's scale and
         // outline keep animating).
         const base = `\\c${assColor(fill)}\\3c${outC}${st.box ? `\\bord${bordPx}` : I.bord}${I.scale}\\1a&H00&\\3a${anyAlpha(st.box ? boxA : 0)}\\4a${anyAlpha(st.box ? boxA : shadowA)}`;
-        const parts = words.map((w, j) => {
+        const reset = `{\\c${assColor(fill)}}`;
+        const coloured = (j, raw, band) => {
+          if (band && vset.has(j)) return `{\\c${assColor(band)}}${assText(raw)}${reset}`;
+          const p = paint[j];
+          if (!p || I.flash) return assText(raw);
+          if (typeof p === 'string') return `{\\c${assColor(p)}}${assText(raw)}${reset}`;
+          return Array.from(raw).map((ch, n) => `{\\c${assColor(p[n] ?? p[p.length - 1])}}${assText(ch)}`).join('') + reset;
+        };
+        const partsFor = (band) => words.map((w, j) => {
           const raw = w.w;
-          const tx = assText(raw);
+          const tx = coloured(j, raw, band);
           const lit = st.highlight && st.highlight !== st.color && !I.flash ? `\\c${assColor(st.highlight)}` : '';
           if (anim === 'typewriter') {
             // Letters not typed yet are transparent (they keep their place); the spoken word is lit.
@@ -918,7 +930,15 @@ function buildAss(project, { files, userFonts = true, only } = {}) {
           const grow = anim === 'popin' || anim === 'scaleword' ? capanim.wordScaleAss(anim, t - w.s) : '';
           return lit || bounce || grow ? `{${lit}${bounce}${grow}}${tx}{${base}}` : tx;
         });
-        push(c.start + t, c.start + te, `${head(I)}${parts.join(' ')}`);
+        if (!vset.size) push(c.start + t, c.start + te, `${head(I)}${partsFor(null).join(' ')}`);
+        else {
+          // Vertical gradient: one event per band, clipped to its stripe of the (single, \q2) line.
+          const edges = capcolor.bandEdges(c.y ?? st.y, 1, (c.size || st.size));
+          for (let b = 0; b < capcolor.BANDS; b++) {
+            const clip = `{\\q2\\clip(0,${Math.round(edges[b] * H)},${W},${Math.round(edges[b + 1] * H)})}`;
+            push(c.start + t, c.start + te, `${head(I)}${clip}${partsFor(capcolor.bandColour(c.override, b)).join(' ')}`);
+          }
+        }
       });
     }
   }

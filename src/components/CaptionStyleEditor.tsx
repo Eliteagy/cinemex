@@ -11,6 +11,7 @@ import { BUNDLED_FONTS, requestFont } from '../engine/caption';
 import type { CaptionAnim, CaptionOverride, CaptionStyle, Clip } from '../types';
 import { CaptionBlocks } from './CaptionBlocks';
 import { Icon } from './Icon';
+import { GRAD_PRESETS, cleanColors } from '../lib/capcolor.js';
 
 /** Brand colours: white, Elite gold, Marta bordeaux, Felipe blue, black. */
 export const BRAND_SWATCHES = [
@@ -170,6 +171,7 @@ export function CaptionLook({ clip }: { clip: Clip }) {
         </label>
         <input className="range" type="range" min={0.02} max={0.2} step={0.001} value={size} onPointerDown={() => s().startSlide()} onChange={(e) => s().updateCaptions(ids(), { size: Number(e.target.value) })} aria-label="Tamanho" />
       </div>
+      {em ? <p className="panel-sub">Cor por palavra e gradiente: nos estilos sem palavra-chave (Básicas, Reels…). Aqui muda a cor da palavra-chave.</p> : <WordPaint clip={clip} o={o} set={set} uppercase={st.uppercase} />}
       {em && <LayoutFields o={o} stacked={!st.emphasis!.oneLine} marta={base.emphasis?.mode === 'slots'} set={set} />}
       <LinePlaces clip={clip} keywordStyle={em} marta={st.emphasis?.mode === 'slots'} scope={scope} />
       <div className="row">
@@ -180,6 +182,96 @@ export function CaptionLook({ clip }: { clip: Clip }) {
           Repor
         </button>
       </div>
+    </div>
+  );
+}
+
+const PRESET_NAMES: Record<string, string> = { dourado: 'Dourado', fogo: 'Fogo', oceano: 'Oceano', neon: 'Néon', prata: 'Prata' };
+const SWATCHES = ['#FFFFFF', '#F6E27A', '#D4AF37', '#FF3D00', '#FF2BD6', '#2BFFF0', '#4FD1FF', '#2FCB8A', '#000000'];
+
+/**
+ * A colour per word and a gradient (src/lib/capcolor.js): the caption's words as chips; a click picks a
+ * word, then a colour for it; the gradient goes on the picked words (or on all when none is picked).
+ */
+function WordPaint({ clip, o, set, uppercase }: { clip: Clip; o: CaptionOverride; set: (p: CaptionOverride) => void; uppercase?: boolean }) {
+  const words = (clip.words?.length ? clip.words.map((w) => w.w) : String(clip.text ?? '').split(/\s+/).filter(Boolean)).map((w) => (uppercase ? w.toUpperCase() : w));
+  const [picked, setPicked] = useState<number[]>([]);
+  useEffect(() => setPicked([]), [clip.id]);
+  const c = cleanColors(o);
+  const wc = c.wordColors ?? {};
+  const g = c.gradient;
+  const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]));
+  const colour = (hex: string) => {
+    if (!picked.length) return;
+    const next = { ...wc };
+    for (const i of picked) next[String(i)] = hex;
+    set({ wordColors: next });
+  };
+  const clearWords = () => {
+    const next = { ...wc };
+    for (const i of picked.length ? picked : words.map((_, k) => k)) delete next[String(i)];
+    set({ wordColors: Object.keys(next).length ? next : undefined, ...(g && !picked.length ? { gradient: undefined } : {}) });
+  };
+  const grad = (patch: Partial<NonNullable<CaptionOverride['gradient']>> | null) => {
+    if (!patch) return set({ gradient: undefined });
+    const cur = g ?? { from: '#F6E27A', to: '#B8862B', dir: 'h' as const };
+    set({ gradient: { ...cur, ...patch, words: picked.length ? [...picked].sort((a, b) => a - b) : patch.words ?? cur.words } });
+  };
+  const inGrad = (i: number) => Boolean(g) && (!g!.words || g!.words.includes(i));
+  return (
+    <div className="field wp">
+      <label className="row-label">
+        <span>Cor por palavra e gradiente</span>
+        <button className="btn sm ghost" onClick={clearWords} title="Tira as cores das palavras escolhidas (ou de todas)">
+          Limpar
+        </button>
+      </label>
+      <div className="wp-words" role="group" aria-label="Palavras">
+        {words.map((w, i) => (
+          <button key={i} className={`wp-word${picked.includes(i) ? ' on' : ''}`} onClick={() => toggle(i)} style={{ color: wc[String(i)] ?? undefined }} title="Escolher esta palavra (podes escolher várias)">
+            {w}
+            {inGrad(i) && <i className="wp-g" aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+      <div className="wp-sw" role="group" aria-label="Cor das palavras escolhidas">
+        {SWATCHES.map((hex) => (
+          <button key={hex} style={{ background: hex }} disabled={!picked.length} onClick={() => colour(hex)} title={picked.length ? `Pintar de ${hex}` : 'Escolhe primeiro uma palavra'} aria-label={hex} />
+        ))}
+        <input type="color" disabled={!picked.length} onChange={(e) => colour(e.target.value.toUpperCase())} aria-label="Outra cor" title="Outra cor" />
+      </div>
+      <div className="seg sm" role="radiogroup" aria-label="Gradiente">
+        <button className={!g ? 'on' : ''} onClick={() => grad(null)}>
+          Sem gradiente
+        </button>
+        <button className={g?.dir === 'h' ? 'on' : ''} onClick={() => grad({ dir: 'h' })} title="Da esquerda para a direita, letra a letra">
+          Horizontal
+        </button>
+        <button className={g?.dir === 'v' ? 'on' : ''} onClick={() => grad({ dir: 'v' })} title="De cima para baixo (a legenda fica numa linha)">
+          Vertical
+        </button>
+      </div>
+      {g && (
+        <>
+          <div className="wp-grad">
+            <label>
+              De <input type="color" value={g.from.toLowerCase()} onChange={(e) => grad({ from: e.target.value.toUpperCase() })} aria-label="Cor inicial" />
+            </label>
+            <label>
+              Para <input type="color" value={g.to.toLowerCase()} onChange={(e) => grad({ to: e.target.value.toUpperCase() })} aria-label="Cor final" />
+            </label>
+            <span className="wp-preview" style={{ backgroundImage: `linear-gradient(${g.dir === 'v' ? '180deg' : '90deg'}, ${g.from}, ${g.to})` }} />
+          </div>
+          <div className="wp-presets">
+            {Object.entries(GRAD_PRESETS).map(([k, [from, to]]) => (
+              <button key={k} className="btn sm" onClick={() => grad({ from, to })} style={{ ['--g' as string]: `linear-gradient(90deg, ${from}, ${to})` }}>
+                <i /> {PRESET_NAMES[k] ?? k}
+              </button>
+            ))}
+          </div>
+          <p className="panel-sub">{g.words ? `Gradiente em ${g.words.length} ${g.words.length === 1 ? 'palavra' : 'palavras'}.` : 'Gradiente na legenda toda.'} Escolhe palavras e carrega numa predefinição para o pôr só nelas.</p>
+        </>
+      )}
     </div>
   );
 }

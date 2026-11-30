@@ -435,6 +435,10 @@ export interface CaptionOverride {
   /** How the words / the keyword come in: reveal (left to right as spoken), rise (slide up), none (all at once). */
   textAnim?: 'reveal' | 'rise' | 'none';
   keywordAnim?: 'reveal' | 'rise' | 'none';
+  /** A colour per word: word index -> #RRGGBB (src/lib/capcolor.js). */
+  wordColors?: Record<string, string>;
+  /** Gradient on chosen words (or all): h = letter by letter, v = top to bottom. */
+  gradient?: { from: string; to: string; dir: 'h' | 'v'; words?: number[] };
 }
 
 /** A font the caption font picker offers. */

@@ -646,7 +646,7 @@ export class Player {
         continue;
       }
       if (!c.text) continue;
-      drawCaption(this.ctx, { text: c.text, words: c.words, keyword: c.keyword, x: c.x, y: c.y, size: c.size, lines: c.lines }, styleOf(c, project, userStyles), t - c.start, end(c) - c.start, cw, ch);
+      drawCaption(this.ctx, { text: c.text, words: c.words, keyword: c.keyword, x: c.x, y: c.y, size: c.size, lines: c.lines, override: c.override }, styleOf(c, project, userStyles), t - c.start, end(c) - c.start, cw, ch);
     }
   }
 }

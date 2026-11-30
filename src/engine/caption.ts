@@ -9,7 +9,8 @@
 //              marker (marker-pen outline), colorsweep (spoken words keep the highlight),
 //              typewriter (letter by letter)
 // Extras: highlight (spoken word colour), glow, shadow, letter spacing.
-import type { CaptionStyle, TextLayer, Word } from '../types';
+import { BANDS, bandColour, bandEdges, verticalWords, wordPaint } from '../lib/capcolor.js';
+import type { CaptionOverride, CaptionStyle, TextLayer, Word } from '../types';
 import { FONT_METRICS, USER_FONTS, emphasisLines, keywordOf, layerOf, lineOffset, linePositions, metricsOf, registerMetrics, revealDur, riseAt, roleOrder } from '../lib/emphasis.js';
 import type { EmphasisRole, LineOffsets } from '../lib/emphasis.js';
 import { TYPE, hidesWords, introAt, stepAt, typedChars, wordScaleAt } from '../lib/capanim.js';
@@ -141,6 +142,8 @@ export interface CaptionInput {
   size?: number;
   /** Felipe/Marta: offsets of each line (fractions of the frame). */
   lines?: LineOffsets;
+  /** The caption's own look: colours per word and gradient are read from it (src/lib/capcolor.js). */
+  override?: CaptionOverride;
 }
 
 /**
@@ -157,6 +160,9 @@ export function drawCaption(ctx: CanvasRenderingContext2D, c: CaptionInput, st: 
   const words = timed ? c.words!.map((w) => ({ ...w, w: up(w.w) })) : [{ w: up(c.text), s: 0, e: anim === 'typewriter' ? duration * TYPE.untimed : duration }];
   let current = -1;
   if (timed) for (let i = 0; i < words.length; i++) if (local >= words[i]!.s) current = i;
+  // Colour per word / per letter and the vertical gradient (same as the export).
+  const paint = wordPaint(c.override, words.map((w) => w.w));
+  const vset = verticalWords(c.override, words.length);
 
   // libass treats the font size as the line height (ascent + descent), not the em size.
   const lineSize = Math.round((c.size ?? st.size) * ch);
@@ -197,7 +203,8 @@ export function drawCaption(ctx: CanvasRenderingContext2D, c: CaptionInput, st: 
   let lw = 0;
   words.forEach((_, i) => {
     const wv = widths[i]!;
-    if (lw && lw + space + wv > maxW) {
+    // A vertical gradient keeps the caption on one line (\q2 in the export).
+    if (lw && lw + space + wv > maxW && !vset.size) {
       lines.push([]);
       lw = 0;
     }
@@ -293,8 +300,37 @@ export function drawCaption(ctx: CanvasRenderingContext2D, c: CaptionInput, st: 
         // Spoken word in the highlight colour (colorsweep: every word spoken so far); a glitch
         // flash paints every word.
         const lit = timed && st.highlight !== st.color && anim !== 'marker' && (anim === 'colorsweep' ? i <= current : spoken);
-        ctx.fillStyle = S.flash ?? (lit ? st.highlight : st.color);
-        ctx.fillText(shown, tx, by);
+        const p = paint[i];
+        if (vset.has(i) && !S.flash) {
+          // Vertical gradient: BANDS stripes over the line, each in its colour.
+          const edges = bandEdges(0, 1, lineSize);
+          for (let b = 0; b < BANDS; b++) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(-1e5, (edges[b]! - y) / ws, 2e5, (edges[b + 1]! - edges[b]!) / ws);
+            ctx.clip();
+            ctx.fillStyle = bandColour(c.override, b)!;
+            ctx.fillText(shown, tx, by);
+            ctx.restore();
+          }
+        } else if (p && !S.flash) {
+          if (typeof p === 'string') {
+            ctx.fillStyle = p;
+            ctx.fillText(shown, tx, by);
+          } else {
+            // Horizontal gradient: letter by letter from the word's left edge.
+            const chars = Array.from(shown);
+            const x0 = ctx.textAlign === 'center' ? tx - ctx.measureText(shown).width / 2 : tx;
+            ctx.textAlign = 'left';
+            chars.forEach((ch2, n) => {
+              ctx.fillStyle = p[n] ?? p[p.length - 1]!;
+              ctx.fillText(ch2, x0 + ctx.measureText(chars.slice(0, n).join('')).width, by);
+            });
+          }
+        } else {
+          ctx.fillStyle = S.flash ?? (lit ? st.highlight : st.color);
+          ctx.fillText(shown, tx, by);
+        }
       }
       ctx.restore();
     }

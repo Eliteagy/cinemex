@@ -10,6 +10,12 @@ import { GENERATORS, hasPicture, isGen } from '../lib/generators.js';
 import type { GenKind } from '../types';
 import * as ED from '../lib/edit.js';
 import type { EditMode } from '../lib/edit.js';
+import * as TL from '../lib/tlstyles.js';
+import type { TlStyle } from '../lib/tlstyles.js';
+import { useTl } from '../tlstyle';
+import { afterEdit } from '../keys';
+import { freezeFrame } from '../actions';
+import { AeTimeline } from './AeTimeline';
 
 const RANK: Record<string, number> = { text: 0, video: 1, audio: 2 };
 const SNAP_PX = 8;
@@ -47,6 +53,53 @@ const EDITS: [EditMode, string, string, string][] = [
 ];
 
 type Menu = { x: number; y: number; trackId: string | null };
+
+/** The switch on the timeline bar: the same project edited like After Effects, DaVinci, Premiere or CapCut. */
+export function StyleSwitch() {
+  const style = useTl((s) => s.style);
+  const pick = (st: TlStyle) => {
+    if (st === style) return;
+    useTl.getState().setStyle(st);
+    const ed = useEditor.getState();
+    ed.setTool('select');
+    if (st === 'capcut' && !useTl.getState().magnetic && TL.hasGaps(ed.project)) {
+      ed.setStatus('CapCut: a faixa principal tem espaços vazios. Liga o magnético (N) para os fechar.');
+    } else ed.setStatus(`Timeline ${TL.TL_STYLE_NAMES[st]}: atalhos de ${TL.TL_STYLE_NAMES[st]} (Ctrl+Alt+K mostra-os)`);
+  };
+  return (
+    <div className="seg tl-style" role="radiogroup" aria-label="Estilo da timeline">
+      {TL.TL_STYLE_ORDER.map((st) => (
+        <button key={st} role="radio" aria-checked={style === st} className={style === st ? 'on' : ''} onClick={() => pick(st)} title={`Editar como no ${TL.TL_STYLE_NAMES[st]}: aspeto, gestos e atalhos`}>
+          {TL.TL_STYLE_NAMES[st]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** V1, V2... from the bottom video track up, A1, A2... for the sounds (Resolve and Premiere names). */
+function trackCodes(tracks: Track[]) {
+  const out: Record<string, string> = {};
+  let v = 0;
+  let a = 0;
+  for (const t of tracks) out[t.id] = t.kind === 'audio' ? `A${++a}` : `V${++v}`;
+  return out;
+}
+/** CapCut names its rows by what they hold. */
+function capcutRow(t: Track, role: string, isMain: boolean): [string, string] {
+  if (isMain) return ['', 'Principal'];
+  if (role === 'text') return ['text', t.clips.some((c) => c.words?.length) ? 'Legenda' : 'Texto'];
+  if (t.kind === 'video') return t.clips.length && t.clips.every((c) => isGen(c)) ? ['fx', 'Efeito'] : ['sticker', 'Camada'];
+  if (role === 'music') return ['sound', 'Música'];
+  if (role === 'voice') return ['sound', 'Voz'];
+  return ['sound', 'SFX'];
+}
+const HINTS: Record<TlStyle, string> = {
+  davinci: 'Espaço reproduz · J K L shuttle · A seleção · T trim · B blade · I / O marcas · F9 insert · F10 overwrite · ↑ ↓ cortes · Ctrl+Z desfaz',
+  premiere: 'V seleção · C razor · B ripple · N rolling · Y slip · U slide · Q / W ripple trim · Ctrl+K corta · , insert · . overwrite · ↑ ↓ cortes',
+  capcut: 'Ctrl+B divide · Q / W apaga à esquerda / direita · Delete apaga e fecha · N magnético · S íman · Ctrl+D duplica · Shift+Z ver tudo',
+  ae: 'P S R T propriedades · U animadas · Alt+P/S/R/T keyframe · F9 easy ease · J K keyframes · Alt+[ ] aparar · Ctrl+] [ ordem · B N work area',
+};
 
 /** A small menu at the pointer (right-click): kept inside the window, closed by a click outside, Esc or a resize. */
 function FloatMenu({ x, y, label, onClose, children }: { x: number; y: number; label: string; onClose: () => void; children: React.ReactNode }) {
@@ -241,6 +294,19 @@ export function Timeline() {
   const [zoomMode, setZoomMode] = useState<'full' | 'detail' | 'custom'>('custom');
   const trim = useRef<TrimDrag | null>(null);
   const st = useEditor.getState;
+  const tlStyle = useTl((s) => s.style);
+  const trimMode = useTl((s) => s.trimMode);
+  const extraTool = useTl((s) => s.extraTool);
+  const untargeted = useTl((s) => s.untargeted);
+  const magnetic = useTl((s) => s.magnetic);
+  const codes = useMemo(() => trackCodes(project.tracks), [project.tracks]);
+  const main = useMemo(() => (tlStyle === 'capcut' ? TL.mainTrack(project) : null), [tlStyle, project]);
+  const fitRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const fit = () => fitRef.current();
+    addEventListener('cinemex:zoomfit', fit);
+    return () => removeEventListener('cinemex:zoomfit', fit);
+  }, []);
 
   const total = projectDuration(project);
   const width = Math.max((total + 20) * zoom, 2000);
@@ -287,11 +353,15 @@ export function Timeline() {
   const onClipDown = (e: React.PointerEvent, c: Clip, kind: Drag['kind'], trackKind: string, track?: Track) => {
     e.stopPropagation();
     if (e.button !== 0) return;
+    const xt = useTl.getState().extraTool;
+    if (xt === 'hand') return startPan(e);
+    if (xt === 'type') return void st().addText('Texto', snapTime(timeAt(e.clientX), ''), 3, 'title');
     st().select(c.id);
     if (track?.locked) return st().setStatus(`A pista ${track.name} está bloqueada`);
     // Blade: a click cuts the clip there (snapped like everything else).
     if (st().tool === 'blade') {
       st().splitAt(snapTime(timeAt(e.clientX), ''), c.id);
+      afterEdit();
       return;
     }
     if (st().tool === 'trim') return startTrim(e, c, kind, track);
@@ -314,8 +384,20 @@ export function Timeline() {
   const startTrim = (e: React.PointerEvent, c: Clip, kind: Drag['kind'], track?: Track) => {
     let op: TrimDrag['op'] = kind === 'move' ? (e.altKey ? 'slide' : 'slip') : 'ripple';
     let id = c.id;
-    const edge: TrimDrag['edge'] = kind === 'left' ? 'left' : 'right';
-    if (kind !== 'move' && track) {
+    const at = timeAt(e.clientX);
+    // In the middle of a clip the nearer end counts (Premiere's ripple and rolling tools).
+    const nearLeft = kind === 'left' || (kind === 'move' && at - c.start < end(c) - at);
+    let edge: TrimDrag['edge'] = kind === 'left' ? 'left' : 'right';
+    const mode = useTl.getState().trimMode;
+    if (mode !== 'auto') {
+      op = mode;
+      edge = nearLeft ? 'left' : 'right';
+      if (mode === 'roll') {
+        const pair = track ? ED.cutAt(track, nearLeft ? c.start : end(c), 0.02) : null;
+        if (!pair) return st().setStatus('Rolling: carrega num corte entre dois clips encostados');
+        id = pair[0].id;
+      }
+    } else if (kind !== 'move' && track) {
       // Right on the cut (4 px) between two touching clips: roll.
       const cutT = kind === 'left' ? c.start : end(c);
       const pair = ED.cutAt(track, cutT, 0.02);
@@ -349,6 +431,7 @@ export function Timeline() {
     };
     const up = () => {
       trim.current = null;
+      afterEdit();
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
@@ -356,6 +439,21 @@ export function Timeline() {
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
+  };
+
+  /** Premiere's hand tool: drag the timeline sideways. */
+  const startPan = (e: React.PointerEvent) => {
+    const el = scroll.current;
+    if (!el) return;
+    const x0 = e.clientX;
+    const s0 = el.scrollLeft;
+    const move = (ev: PointerEvent) => (el.scrollLeft = s0 - (ev.clientX - x0));
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
   };
 
   const zoomTo = (mode: 'full' | 'detail' | 'custom') => {
@@ -368,6 +466,8 @@ export function Timeline() {
       requestAnimationFrame(() => el && (el.scrollLeft = Math.max(0, st().playhead * 240 - el.clientWidth / 2)));
     }
   };
+
+  fitRef.current = () => zoomTo('full');
 
   const onClipMove = (e: PointerEvent) => {
     const d = drag.current;
@@ -423,6 +523,7 @@ export function Timeline() {
     if (!drag.current) return;
     drag.current = null;
     st().live((p) => p.tracks.forEach((t) => t.clips.sort((a, b) => a.start - b.start)));
+    afterEdit();
   };
   // The window listeners of a drag always call the handlers of the latest render (zoom, snapping).
   const gesture = useRef({ move: onClipMove, up: onClipUp });
@@ -467,8 +568,16 @@ export function Timeline() {
   };
   const videoTracks = tracks.filter((x) => x.kind === 'video').length;
   return (
-    <section className={`timeline tool-${tool}`} aria-label="Timeline">
+    <section className={`timeline tool-${tool} tls-${tlStyle}${extraTool ? ` xtool-${extraTool}` : ''}`} aria-label="Timeline">
       <div className="tl-tools">
+        <StyleSwitch />
+        <i className="tl-sep" />
+        {tlStyle === 'capcut' && <CapcutTools />}
+        {tlStyle === 'ae' && <AeTools />}
+        {(tlStyle === 'davinci' || tlStyle === 'premiere') && (
+          <>
+        {tlStyle === 'davinci' && (
+          <>
         <div className="tl-group" role="radiogroup" aria-label="Ferramenta">
           {(
             [
@@ -483,6 +592,8 @@ export function Timeline() {
           ))}
         </div>
         <i className="tl-sep" />
+          </>
+        )}
         <div className="tl-group" role="group" aria-label="Editar a partir da Média">
           {EDITS.map(([mode, icon, label]) => (
             <button
@@ -553,6 +664,8 @@ export function Timeline() {
             </div>
           )}
         </div>
+          </>
+        )}
         <div className="spacer" />
         <div className="tl-zoom" role="group" aria-label="Zoom da timeline">
           <button className="btn ghost icon" onClick={() => st().setZoom(zoom / 1.4)} title="Afastar (-)" aria-label="Afastar">
@@ -578,10 +691,31 @@ export function Timeline() {
         </div>
       </div>
 
-      <div className="tl-body">
+      {tlStyle === 'ae' ? (
+        <AeTimeline />
+      ) : (
+      <div className={`tl-body st-${tlStyle}`}>
+        {tlStyle === 'premiere' && <PremiereTools />}
         <div className="tl-heads" ref={heads} onContextMenu={(e) => openMenu(e, null)}>
-          {tracks.map((t) => (
-            <div key={t.id} className={`tl-head r-${roleOf(t, tracks)}${menu?.trackId === t.id ? ' menu-open' : ''}`} onContextMenu={(e) => openMenu(e, t.id)} title="Botão direito: opções da pista">
+          {tracks.map((t) => {
+            const role = roleOf(t, tracks);
+            const isMain = main?.id === t.id;
+            const [ccIcon, ccName] = capcutRow(t, role, isMain);
+            const cover = isMain ? media.get(t.clips[0]?.mediaId ?? '')?.thumb : undefined;
+            return (
+            <div key={t.id} className={`tl-head r-${role}${menu?.trackId === t.id ? ' menu-open' : ''}${isMain ? ' main' : ''}`} onContextMenu={(e) => openMenu(e, t.id)} title="Botão direito: opções da pista">
+              {tlStyle === 'premiere' && (
+                <>
+                  <span className={`pr-patch${(t.kind === 'video' ? codes[t.id] === 'V1' : codes[t.id] === 'A1') ? ' on' : ''}`} title="Source patching: onde entra o ficheiro escolhido na Média">
+                    {(t.kind === 'video' ? codes[t.id] === 'V1' : codes[t.id] === 'A1') ? codes[t.id] : ''}
+                  </span>
+                  <button className={`pr-target${untargeted[t.id] ? '' : ' on'}`} onClick={() => useTl.getState().toggleTarget(t.id)} title={untargeted[t.id] ? 'Pista fora do alvo: Ctrl+K não lhe mexe' : 'Pista no alvo: Ctrl+K corta-a'} aria-pressed={!untargeted[t.id]}>
+                    {codes[t.id]}
+                  </button>
+                </>
+              )}
+              {tlStyle === 'davinci' && <b className="tcode">{codes[t.id]}</b>}
+              {tlStyle === 'capcut' && (isMain ? <span className="cc-cover" style={cover ? { backgroundImage: `url(${cover})` } : undefined} title="Capa">Capa</span> : <Icon name={ccIcon} className="icon cc-ico" />)}
               <span className="tname" onDoubleClick={() => setRenaming(t.id)}>
                 <i />
                 {renaming === t.id ? (
@@ -607,7 +741,7 @@ export function Timeline() {
                     }}
                   />
                 ) : (
-                  <span className="tlabel">{t.name}</span>
+                  <span className="tlabel" title={t.name}>{tlStyle === 'capcut' ? ccName : t.name}</span>
                 )}
               </span>
               <button className={t.locked ? 'locked' : ''} onClick={() => st().toggleTrack(t.id, 'locked')} title={t.locked ? 'Desbloquear pista' : 'Bloquear pista: nenhuma edição lhe mexe'} aria-label="Bloquear pista" aria-pressed={Boolean(t.locked)}>
@@ -629,7 +763,8 @@ export function Timeline() {
                 </button>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
         {menu && <TrackMenu menu={menu} tracks={tracks} onClose={() => setMenu(null)} onRename={setRenaming} />}
         {clipMenu && <ClipMenu menu={clipMenu} onClose={() => setClipMenu(null)} />}
@@ -660,9 +795,11 @@ export function Timeline() {
             {tracks.map((t) => (
               <div
                 key={t.id}
-                className={`lane r-${roleOf(t, tracks)}${dropLane === t.id ? ' drop' : ''}${t.locked ? ' locked' : ''}`}
+                className={`lane r-${roleOf(t, tracks)}${dropLane === t.id ? ' drop' : ''}${t.locked ? ' locked' : ''}${main?.id === t.id ? ' main' : ''}`}
                 data-lane={t.id}
                 onPointerDown={(e) => {
+                  if (e.target === e.currentTarget && e.button === 0 && extraTool === 'hand') return startPan(e);
+                  if (e.target === e.currentTarget && e.button === 0 && extraTool === 'type') return void st().addText('Texto', snapTime(timeAt(e.clientX), ''), 3, 'title');
                   if (e.target === e.currentTarget) {
                     st().select(null);
                     scrub(e);
@@ -707,6 +844,7 @@ export function Timeline() {
                         </div>
                       )}
                       {t.kind === 'audio' && !m?.peaks && <div className="wave" />}
+                      {main?.id === t.id && c !== t.clips[0] && <i className="cc-join" aria-hidden="true" />}
                       {c.transitionIn && <div className={`trans in ${c.transitionIn.type}`} style={{ width: Math.min(w, c.transitionIn.d * zoom) }} title={`Entrada: ${c.transitionIn.type} ${c.transitionIn.d}s`} />}
                       {c.transitionOut && <div className={`trans out ${c.transitionOut.type}`} style={{ width: Math.min(w, c.transitionOut.d * zoom) }} title={`Saída: ${c.transitionOut.type} ${c.transitionOut.d}s`} />}
                       {(c.keyframes || c.fusion) &&
@@ -742,10 +880,13 @@ export function Timeline() {
           </div>
         </div>
       </div>
+      )}
 
       <div className="status">
         {busy && <span className="busy" aria-hidden="true" />}
-        <span className="msg">{status ?? 'Espaço reproduz · J K L shuttle · A seleção · T trim · B blade · I / O marcas · F9 insert · F10 overwrite · Ctrl+Z desfaz · botão direito: opções'}</span>
+        <span className="msg">{status ?? HINTS[tlStyle]}</span>
+        {tlStyle === 'capcut' && <span className={`cc-mag${magnetic ? ' on' : ''}`}>{magnetic ? 'Magnético' : 'Magnético desligado'}</span>}
+        {tlStyle === 'premiere' && trimMode !== 'auto' && <span className="cc-mag on">{trimMode}</span>}
         <div className="spacer" />
         {progress !== null && (
           <>
@@ -760,5 +901,125 @@ export function Timeline() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Premiere's tool column (left of the track headers). */
+function PremiereTools() {
+  const tool = useEditor((s) => s.tool);
+  const trimMode = useTl((s) => s.trimMode);
+  const extra = useTl((s) => s.extraTool);
+  const on = (id: string) => {
+    if (extra) return id === extra;
+    if (tool === 'blade') return id === 'razor';
+    if (tool === 'trim') return id === trimMode;
+    return id === 'select';
+  };
+  const pick = (id: string) => {
+    const ed = useEditor.getState();
+    const t = useTl.getState();
+    if (id === 'hand' || id === 'type') return (ed.setTool('select'), t.setExtraTool(id));
+    t.setExtraTool(null);
+    if (id === 'select') return (ed.setTool('select'), t.setTrimMode('auto'));
+    if (id === 'razor') return ed.setTool('blade');
+    ed.setTool('trim');
+    t.setTrimMode(id as 'ripple' | 'roll' | 'slip' | 'slide');
+  };
+  const TOOLS: [string, string, string][] = [
+    ['select', 'cursor', 'Seleção (V)'],
+    ['ripple', 'ripple', 'Ripple Edit (B): aparar e o resto acompanha'],
+    ['roll', 'roll', 'Rolling Edit (N): mexe só o corte'],
+    ['razor', 'blade', 'Razor (C): clica para cortar'],
+    ['slip', 'slip', 'Slip (Y): outra parte do clip, mesmo sítio'],
+    ['slide', 'slide', 'Slide (U): o clip desliza entre os vizinhos'],
+    ['hand', 'hand', 'Mão (H): arrastar a timeline'],
+    ['type', 'text', 'Texto (T): clica na timeline para pôr um texto'],
+  ];
+  return (
+    <div className="pr-tools" role="radiogroup" aria-label="Ferramentas">
+      {TOOLS.map(([id, icon, label]) => (
+        <button key={id} role="radio" aria-checked={on(id)} className={`btn icon${on(id) ? ' on' : ''}`} onClick={() => pick(id)} title={label} aria-label={label}>
+          <Icon name={icon} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** CapCut's row of big plain actions over the timeline. */
+function CapcutTools() {
+  const sel = useEditor((s) => s.selected);
+  const snap = useEditor((s) => s.snap);
+  const tool = useEditor((s) => s.tool);
+  const magnetic = useTl((s) => s.magnetic);
+  const st = useEditor.getState;
+  const run = (fn: () => unknown) => () => {
+    try {
+      fn();
+      afterEdit();
+    } catch (e) {
+      st().setStatus((e as Error).message);
+    }
+  };
+  const target = () => {
+    const s = st();
+    if (s.selected) return s.selected;
+    const m = TL.mainTrack(s.project);
+    return m?.clips.find((c) => s.playhead >= c.start && s.playhead < end(c))?.id ?? null;
+  };
+  const B = ({ icon, label, onClick, disabled, on, iconOnly }: { icon: string; label: string; onClick: () => void; disabled?: boolean; on?: boolean; iconOnly?: boolean }) => (
+    <button className={`btn cc-btn${on ? ' on' : ''}${iconOnly ? ' only' : ''}`} onClick={onClick} disabled={disabled} title={label} aria-label={label}>
+      <Icon name={icon} />
+      {!iconOnly && <span>{label.split(' (')[0]}</span>}
+    </button>
+  );
+  return (
+    <div className="tl-group cc-tools" role="group" aria-label="Ferramentas CapCut">
+      <B icon="cursor" label="Selecionar (A)" iconOnly on={tool !== 'blade'} onClick={() => st().setTool('select')} />
+      <B icon="blade" label="Modo dividir (B)" iconOnly on={tool === 'blade'} onClick={() => st().setTool(tool === 'blade' ? 'select' : 'blade')} />
+      <i className="tl-sep" />
+      <B icon="split" label="Dividir (Ctrl+B)" onClick={run(() => { const id = target(); if (id) st().splitAt(st().playhead, id); })} />
+      <B icon="delLeft" label="Apagar à esquerda (Q)" iconOnly onClick={run(() => { const id = target(); if (id) st().trimSide(id, 'left', st().playhead); })} />
+      <B icon="delRight" label="Apagar à direita (W)" iconOnly onClick={run(() => { const id = target(); if (id) st().trimSide(id, 'right', st().playhead); })} />
+      <B icon="trash" label="Apagar (Delete)" disabled={!sel} onClick={run(() => sel && st().deleteClip(sel))} />
+      <B icon="freeze" label="Congelar" onClick={() => void freezeFrame().then(() => afterEdit()).catch((e) => st().setStatus((e as Error).message))} />
+      <B icon="copy" label="Duplicar (Ctrl+D)" disabled={!sel} onClick={run(() => sel && st().duplicateLayer(sel))} />
+      <B icon="text" label="Texto" onClick={() => void st().addText('Texto', st().playhead, 3, 'title')} />
+      <i className="tl-sep" />
+      <B icon="link" label="Magnético (N)" on={magnetic} onClick={() => { useTl.getState().setMagnetic(!magnetic); if (!magnetic) afterEdit(); }} />
+      <B icon="magnet" label="Íman (S)" on={snap} onClick={() => st().setSnap(!snap)} />
+    </div>
+  );
+}
+
+/** After Effects bar: property filter, graph editor, new text layer. */
+function AeTools() {
+  const show = useTl((s) => s.aeShow);
+  const graph = useTl((s) => s.graph);
+  const t = useTl.getState;
+  const SHOW: [typeof show, string, string][] = [
+    ['all', 'Tudo', 'Todas as propriedades'],
+    ['keyed', 'U', 'Só as que têm keyframes (U)'],
+    ['position', 'P', 'Posição (P)'],
+    ['scale', 'S', 'Escala (S)'],
+    ['rotation', 'R', 'Rotação (R)'],
+    ['opacity', 'T', 'Opacidade (T)'],
+  ];
+  return (
+    <>
+      <div className="seg ae-show" role="radiogroup" aria-label="Propriedades">
+        {SHOW.map(([k, l, h]) => (
+          <button key={k} role="radio" aria-checked={show === k} className={show === k ? 'on' : ''} onClick={() => t().setAeShow(k)} title={h}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <button className={`btn icon round${graph ? ' on' : ''}`} onClick={() => t().setGraph(!graph)} title="Editor de gráficos (Shift+F3)" aria-pressed={graph} aria-label="Editor de gráficos">
+        <Icon name="graph" />
+      </button>
+      <button className="btn icon round" onClick={() => void useEditor.getState().addText('Texto', useEditor.getState().playhead, 3, 'title')} title="Nova layer de texto (Ctrl+Alt+Shift+T)" aria-label="Nova layer de texto">
+        <Icon name="text" />
+      </button>
+    </>
   );
 }

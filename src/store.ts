@@ -17,6 +17,7 @@ import { separateAudio, syncLinks, textToVideo, unlink } from './lib/links.js';
 import { GENERATORS, GEN_DURATION, genColor, hasPicture, isGen, newComp } from './lib/generators.js';
 import type { GenKind } from './types';
 import * as ED from './lib/edit.js';
+import * as TL from './lib/tlstyles.js';
 import { applySplit, refineEdges } from './lib/autoedit.js';
 import type { SafeZoneId, SplitLayout } from './lib/autoedit.js';
 import type { EditMode } from './lib/edit.js';
@@ -72,6 +73,16 @@ export interface EditorState {
   trimClip(id: string, edge: { in?: number; out?: number }): void;
   splitAt(time: number, clipId?: string | null): number;
   deleteClip(id: string, ripple?: boolean): void;
+  /** Cuts a clip at `time` and drops one side: 'left' drops what is before (CapCut Q, AE Alt+[), 'right' what is after. Returns false when time is not inside it. */
+  trimSide(id: string, side: 'left' | 'right', time: number): boolean;
+  /** CapCut magnetic main track: closes its gaps, what sits on a main clip moves with it (no undo step when nothing moves). */
+  magnetize(): number;
+  /** After Effects: layer one place to the front ('up') or back, among the video tracks. */
+  moveLayer(id: string, dir: 'up' | 'down'): boolean;
+  /** After Effects Ctrl+D: a copy of the layer just above it (same time). Returns the new id. */
+  duplicateLayer(id: string): string | null;
+  /** Premiere Q / W: ripple delete from the previous edit to the playhead ('prev') or from the playhead to the next edit ('next'). */
+  rippleToPlayhead(side: 'prev' | 'next'): number;
   cutSilences(id: string, minPause?: number, padding?: number, peaks?: ArrayLike<number> | null): { removed: number; pieces: number; ids: string[]; range: { start: number; end: number } };
   toggleTrack(id: string, key: 'muted' | 'hidden' | 'locked'): void;
   /** Pointer tool of the timeline. */
@@ -619,6 +630,88 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (ripple) for (const c of f.track.clips) if (c.start >= at) c.start = r3(c.start - gap);
     });
     if (get().selected === id) set({ selected: null });
+  },
+  trimSide(id, side, time) {
+    let ok = false;
+    get().commit((p) => {
+      const f = findClip(p, id);
+      if (!f) throw new Error(`Clip não encontrado: ${id}`);
+      if (f.track.locked) throw new Error(`A pista ${f.track.name} está bloqueada`);
+      const right = cutClip(f.clip, time, 0.05);
+      if (!right) return;
+      ok = true;
+      if (side === 'left') {
+        // The right half keeps going: it takes the clip's id so the selection and links stay.
+        f.track.clips.splice(f.index, 1, { ...right, id: f.clip.id });
+      }
+      f.track.clips.sort((a, b) => a.start - b.start);
+    });
+    if (!ok) get().setStatus('A cabeça de leitura não está dentro do clip');
+    return ok;
+  },
+  magnetize() {
+    const dry = clone(get().project);
+    if (!TL.magnetize(dry)) return 0;
+    let n = 0;
+    get().commit((p) => {
+      n = TL.magnetize(p);
+    });
+    return n;
+  },
+  moveLayer(id, dir) {
+    let to: string | null = null;
+    get().commit((p) => {
+      to = TL.moveLayer(p, id, dir, () => {
+        let k = 1;
+        while (p.tracks.some((t) => t.id === `v${k}`)) k++;
+        let n = 1;
+        while (p.tracks.some((t) => t.name === `V${n}`)) n++;
+        const t: Track = { id: `v${k}`, kind: 'video', name: `V${n}`, clips: [] };
+        const last = p.tracks.map((x) => x.kind).lastIndexOf('video');
+        p.tracks.splice(last + 1, 0, t);
+        return t;
+      });
+      if (!to) throw new Error(dir === 'up' ? 'Já está à frente de tudo' : 'Já está atrás de tudo');
+    });
+    return Boolean(to);
+  },
+  duplicateLayer(id) {
+    let nid: string | null = null;
+    get().commit((p) => {
+      const f = findClip(p, id);
+      if (!f) throw new Error(`Clip não encontrado: ${id}`);
+      const copy: Clip = { ...clone(f.clip), id: uid('c') };
+      delete copy.link;
+      f.track.clips.push(copy);
+      nid = copy.id;
+      if (f.track.kind === 'video') {
+        TL.moveLayer(p, copy.id, 'up', () => {
+          let k = 1;
+          while (p.tracks.some((t) => t.id === `v${k}`)) k++;
+          let n = 1;
+          while (p.tracks.some((t) => t.name === `V${n}`)) n++;
+          const t: Track = { id: `v${k}`, kind: 'video', name: `V${n}`, clips: [] };
+          p.tracks.splice(p.tracks.map((x) => x.kind).lastIndexOf('video') + 1, 0, t);
+          return t;
+        });
+      } else copy.start = r3(end(f.clip));
+      for (const t of p.tracks) t.clips.sort((a, b) => a.start - b.start);
+    });
+    if (nid) set({ selected: nid });
+    return nid;
+  },
+  rippleToPlayhead(side) {
+    const p0 = get().project;
+    const t = get().playhead;
+    const from = side === 'prev' ? TL.prevEdit(p0, t) : t;
+    const to = side === 'prev' ? t : TL.nextEdit(p0, t);
+    if (to === null || to - from < 0.02) return 0;
+    let n = 0;
+    get().commit((p) => {
+      n = ED.rippleDeleteRange(p, from, to, { split: splitOnTrack });
+    });
+    if (side === 'prev') get().seek(from);
+    return n;
   },
   cutSilences(id, minPause = 0.5, padding = 0.12, peaks = null) {
     const p0 = get().project;

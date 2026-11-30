@@ -5,6 +5,8 @@ import { CUT_PACES } from './lib/autoedit.js';
 import { EDIT_MODES } from './lib/edit.js';
 import type { EditMode } from './lib/edit.js';
 import { useEditor } from './store';
+import { useTl } from './tlstyle';
+import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
 import { applyEditPack } from './packs';
 import { addSfx, applyCaptionModel, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
@@ -687,6 +689,12 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       if (!PRESETS[preset]) throw new Error('Formato inválido: usa 9:16, 16:9, 1:1 ou 4:5');
       S().setCanvas(preset);
       return { canvas: S().project.canvas };
+    }
+    case 'set_timeline_style': {
+      const style = s(a.style);
+      if (!isTlStyle(style)) throw new Error('Estilo: ae, davinci, premiere ou capcut');
+      useTl.getState().setStyle(style);
+      return { style, name: TL_STYLE_NAMES[style] };
     }
     case 'show_page': {
       const page = s(a.page);

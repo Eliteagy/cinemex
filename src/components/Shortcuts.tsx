@@ -1,7 +1,9 @@
 // "Atalhos": what each key does, and the way to change it. Click a shortcut, press the new keys.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ACTIONS, comboLabel, comboOf, keysOf, useKeys, type KeyAction } from '../keys';
+import { useTl } from '../tlstyle';
+import { TL_STYLE_NAMES } from '../lib/tlstyles.js';
+import { ACTIONS, comboLabel, comboOf, isActive, keysOf, useKeys, type KeyAction } from '../keys';
 import { Icon } from './Icon';
 
 const GROUPS: KeyAction['group'][] = ['Reprodução', 'Timeline', 'Edição', 'Fusion', 'Vista', 'Projeto'];
@@ -9,6 +11,7 @@ const GROUPS: KeyAction['group'][] = ['Reprodução', 'Timeline', 'Edição', 'F
 export function Shortcuts() {
   const open = useKeys((s) => s.open);
   const custom = useKeys((s) => s.custom);
+  const tlStyle = useTl((s) => s.style);
   const [recording, setRecording] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -29,7 +32,7 @@ export function Shortcuts() {
       const combo = comboOf(e);
       if (!combo) return;
       const mine = ACTIONS.find((a) => a.id === recording)!;
-      const taken = ACTIONS.find((a) => a.id !== recording && keysOf(a).includes(combo) && Boolean(a.pages) === Boolean(mine.pages));
+      const taken = ACTIONS.find((a) => a.id !== recording && isActive(a) && keysOf(a).includes(combo) && Boolean(a.pages) === Boolean(mine.pages));
       useKeys.getState().assign(recording, combo);
       setNote(taken ? `${comboLabel(combo)} era de "${taken.label}" e passou para "${mine.label}".` : null);
       setRecording(null);
@@ -51,6 +54,7 @@ export function Shortcuts() {
       <div className="kb" role="dialog" aria-label="Atalhos de teclado" onPointerDown={(e) => e.stopPropagation()}>
         <div className="kb-head">
           <strong>Atalhos de teclado</strong>
+          <span className="kb-style">Timeline {TL_STYLE_NAMES[tlStyle]}</span>
           <span className="spacer" />
           <button className="btn sm" onClick={() => (useKeys.getState().reset(), setNote('Todos os atalhos voltaram ao original.'))} disabled={!Object.keys(custom).length}>
             Repor todos
@@ -64,7 +68,7 @@ export function Shortcuts() {
           {GROUPS.map((g) => (
             <section key={g}>
               <h4>{g}</h4>
-              {ACTIONS.filter((a) => a.group === g).map((a) => {
+              {ACTIONS.filter((a) => a.group === g && isActive(a)).map((a) => {
                 const keys = keysOf(a, custom);
                 const changed = custom[a.id] !== undefined;
                 return (

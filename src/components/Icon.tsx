@@ -42,6 +42,18 @@ const P: Record<string, string> = {
   close: 'M6 6l12 12M18 6 6 18',
   nodes: 'M3 5h6v5H3zM15 14h6v5h-6zM9 7.5h2a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2',
   color: 'M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12.5h.01M9.5 8h.01M14.5 8h.01M17 11.5h.01',
+  hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.7a6 6 0 0 1-4.6-2.2L3.6 15a1.6 1.6 0 0 1 2.3-2.2L8 15',
+  ripple: 'M3 6h6v12H3zM13 6h8v12h-8zM9 12h4M11 10l2 2-2 2',
+  roll: 'M3 6h8v12H3zM13 6h8v12h-8zM12 3v18M9 12h6M10 10l-2 2 2 2M14 10l2 2-2 2',
+  slip: 'M3 7h18v10H3zM8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2',
+  slide: 'M2 7h5v10H2zM17 7h5v10h-5zM9 7h6v10H9zM12 3v2M10 4h4',
+  freeze: 'M12 2v20M4.9 6l14.2 12M4.9 18 19.1 6M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5',
+  copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
+  graph: 'M3 20h18M3 20V4M5 17c3 0 4-10 7-10s4 7 7 7',
+  sticker: 'M4 4h16v9l-7 7H4zM13 20v-7h7M9 9h.01M15 9h.01M9 13a3 3 0 0 0 4 0',
+  fx: 'M4 18 18 4M14 4h4v4M6 6h.01M5 12h.01M12 19h.01M18 14h.01',
+  delLeft: 'M12 4v16M8 9l-3 3 3 3M5 12h4M15 7l5 10M20 7l-5 10',
+  delRight: 'M12 4v16M16 9l3 3-3 3M19 12h-4M4 7l5 10M9 7l-5 10',
 };
 
 export function Icon({ name, className = 'icon' }: { name: keyof typeof P | string; className?: string }) {

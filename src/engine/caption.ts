@@ -41,6 +41,7 @@ export const BUNDLED_FONTS: Record<string, string> = {
   Staatliches: 'Staatliches-Regular.ttf',
   'Cormorant Garamond Medium': 'CormorantGaramond-Medium.ttf',
   'Cinemex Italic': 'CinemexItalic-SemiBold.ttf',
+  'Montserrat SemiBold': 'Montserrat-SemiBold.ttf',
 };
 
 let fontsLoading: Promise<void> | null = null;

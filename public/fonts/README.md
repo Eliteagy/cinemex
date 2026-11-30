@@ -11,6 +11,7 @@ Bundled so the preview and the export (libass, `fontsdir`) draw the same letters
 | Abril Fatface, Black Ops One, Bungee, DM Serif Display, Monoton, Pacifico, Poppins ExtraBold, Press Start 2P, Righteous, Russo One, Staatliches | SIL Open Font License 1.1 (each family's licence with its copyright line in `licences/`; Poppins ExtraBold: `OFL.txt`) |
 | Cormorant Garamond Medium | SIL Open Font License 1.1 (`licences/CormorantGaramond-OFL.txt`); static instance (wght 500) of the Cormorant Garamond variable font, renamed so libass finds it by name |
 | Cinemex Italic | SIL Open Font License 1.1 (`licences/PlayfairDisplay-OFL.txt`); static instance (wght 600) of Playfair Display Italic. "Playfair Display" is a Reserved Font Name, so this modified version carries another name |
+| Montserrat SemiBold | SIL Open Font License 1.1 (`licences/Montserrat-OFL.txt`); static instance (wght 600) of the Montserrat variable font |
 | Luckiest Guy | Apache License 2.0 (`licences/luckiestguy-LICENSE.txt`) |
 
 Source: github.com/google/fonts.

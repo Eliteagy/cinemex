@@ -138,6 +138,7 @@ export const FONT_METRICS = {
   // Editorial style: thin serif for the spoken words, italic serif for the keyword of key moments.
   'Cormorant Garamond Medium': { upem: 1000, a: 1097, d: 283 },
   'Cinemex Italic': { upem: 1000, a: 1159, d: 251 },
+  'Montserrat SemiBold': { upem: 1000, a: 1109, d: 453 },
 };
 const DEFAULT_METRICS = { upem: 1000, a: 900, d: 250 };
 export const metricsOf = (font) => FONT_METRICS[font] ?? DEFAULT_METRICS;

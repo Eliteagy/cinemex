@@ -22,7 +22,7 @@ const FUSION_NODES = require('../src/lib/fusion-nodes.json');
 const capmodels = require('../src/lib/capmodels.js');
 
 /** Bundled caption fonts (public/fonts): the ones a generated caption model may name. */
-const FONTS = ['Inter Black', 'Inter Bold', 'Anton', 'Archivo Black', 'Bebas Neue', 'Poppins Black', 'Poppins ExtraBold', 'Lilita One', 'Luckiest Guy', 'Russo One', 'Staatliches', 'Bungee', 'Righteous', 'Abril Fatface', 'DM Serif Display', 'Great Vibes', 'Pacifico', 'Permanent Marker', 'Bangers', 'Cormorant Garamond Medium', 'Cinemex Italic'];
+const FONTS = ['Inter Black', 'Inter Bold', 'Anton', 'Archivo Black', 'Bebas Neue', 'Poppins Black', 'Poppins ExtraBold', 'Lilita One', 'Luckiest Guy', 'Russo One', 'Staatliches', 'Bungee', 'Righteous', 'Abril Fatface', 'DM Serif Display', 'Great Vibes', 'Pacifico', 'Permanent Marker', 'Bangers', 'Cormorant Garamond Medium', 'Cinemex Italic', 'Montserrat SemiBold'];
 
 /** What each kind of effect may use. clip_id is filled in by the editor (the selected clip). */
 const CATEGORIES = {

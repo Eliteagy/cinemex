@@ -59,7 +59,7 @@ type Menu = { x: number; y: number; trackId: string | null };
  * Clip gain line of the Sound page (Fairlight's volume curve): click the line to add a point, drag a
  * point up/down (dB) and sideways (time), right-click a point to remove it. +6 dB at the top, -36 at the bottom.
  */
-function GainLine({ clip, w, h, zoom }: { clip: Clip; w: number; h: number; zoom: number }) {
+export function GainLine({ clip, w, h, zoom }: { clip: Clip; w: number; h: number; zoom: number }) {
   const d = dur(clip);
   const keys = cleanGainKeys(clip.gainKeys, d);
   const shown = keys.length ? keys : [{ t: 0, db: 0 }, { t: d, db: 0 }];

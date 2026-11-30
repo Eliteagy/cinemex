@@ -29,7 +29,7 @@ export function useSoundTrack(): [Track | null, (id: string) => void] {
 }
 
 /** Meter: two bars (L/R) from the live mixer, -60..0 dB, with the peak held for a moment. */
-function Meter({ track, master }: { track?: string; master?: boolean }) {
+export function Meter({ track, master, horizontal, big }: { track?: string; master?: boolean; horizontal?: boolean; big?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let raf = 0;
@@ -50,7 +50,7 @@ function Meter({ track, master }: { track?: string; master?: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, [track, master]);
   return (
-    <div className="snd-meter" ref={ref} aria-hidden="true">
+    <div className={`snd-meter${horizontal ? ' h' : ''}${big ? ' big' : ''}`} ref={ref} aria-hidden="true">
       <i />
       <i />
     </div>
@@ -58,7 +58,7 @@ function Meter({ track, master }: { track?: string; master?: boolean }) {
 }
 
 /** Small EQ curve (sum of the 4 bands, log frequency 20 Hz..20 kHz, ±18 dB). */
-function EqCurve({ bands, on, w = 120, h = 44 }: { bands: EqBand[]; on: boolean; w?: number; h?: number }) {
+export function EqCurve({ bands, on, w = 120, h = 44 }: { bands: EqBand[]; on: boolean; w?: number; h?: number }) {
   const pts: string[] = [];
   for (let i = 0; i <= 60; i++) {
     const f = 20 * Math.pow(1000, i / 60);
@@ -170,7 +170,7 @@ export function MixerPanel() {
   );
 }
 
-function Num({ label, value, min, max, step, unit, onChange }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void }) {
+export function Num({ label, value, min, max, step, unit, onChange }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void }) {
   return (
     <label className="cm-slider">
       <span>{label}</span>

@@ -9,7 +9,8 @@ import { CompareOverlay } from './Color';
 import { SafeZoneOverlay } from './SafeZoneOverlay';
 import { onCompare } from '../engine/glcolor';
 
-export function Viewer() {
+/** bare: only the picture (no transport, no empty state): the small monitor of the Sound page. */
+export function Viewer({ bare = false }: { bare?: boolean } = {}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -45,14 +46,14 @@ export function Viewer() {
 
   const s = useEditor.getState;
   return (
-    <section className="viewer" aria-label="Visor">
+    <section className={`viewer${bare ? ' bare' : ''}`} aria-label="Visor">
       <div className="stage" ref={stage}>
         <canvas ref={ref} style={{ width: Math.floor(project.canvas.w * k), height: Math.floor(project.canvas.h * k) }} />
         <MaskOverlay width={Math.floor(project.canvas.w * k)} height={Math.floor(project.canvas.h * k)} />
         <CaptionOverlay width={Math.floor(project.canvas.w * k)} height={Math.floor(project.canvas.h * k)} />
         <CompareOverlay width={Math.floor(project.canvas.w * k)} height={Math.floor(project.canvas.h * k)} />
         <SafeZoneOverlay width={Math.floor(project.canvas.w * k)} height={Math.floor(project.canvas.h * k)} />
-        {!total && (
+        {!total && !bare && (
           <div className="empty">
             <div className="empty-state">
               <span className="orb">
@@ -64,6 +65,7 @@ export function Viewer() {
           </div>
         )}
       </div>
+      {!bare && (
       <div className="transport">
         <div className="timecode now" aria-label="Posição">
           {fmtTime(playhead, fps)}
@@ -81,6 +83,7 @@ export function Viewer() {
           {fmtTime(total, fps)}
         </div>
       </div>
+      )}
     </section>
   );
 }

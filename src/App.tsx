@@ -13,6 +13,8 @@ import { initCollab } from './collab';
 import { useChat } from './chat';
 import { handleKey, useKeys } from './keys';
 import { Shortcuts } from './components/Shortcuts';
+import { SoundFull } from './components/SoundFull';
+import { CutFull } from './components/CutPage';
 
 const PAGES = [
   { id: 'media', label: 'Média', icon: 'import' },
@@ -85,7 +87,7 @@ export function App() {
     <div className={`app docked page-${page}`}>
       <TopBar />
       <DeliverContext.Provider value={{ done, add: (d) => setDone((x) => [d, ...x]) }}>
-        <Dock key={`${page}:${dockRev}`} page={page} />
+        {page === 'sound' ? <SoundFull /> : page === 'cut' ? <CutFull /> : <Dock key={`${page}:${dockRev}`} page={page} />}
       </DeliverContext.Provider>
       <ClaudePanel />
       <LigacaoPanel />

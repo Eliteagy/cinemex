@@ -1995,3 +1995,12 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 /* Caption movement chips: wrap onto several rows (many options) */
 .seg.wrap { display: flex; flex-wrap: wrap; border-radius: 10px; }
 .seg.wrap > button { flex: 1 1 30%; white-space: nowrap; }
+/* Viral check (Entregar) */
+.vc { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.vc-rep { display: flex; flex-direction: column; gap: 6px; font: 13px/1.45 var(--ui); }
+.vc-rep h5 { margin: 8px 0 2px; font: 600 12.5px/1.2 var(--ui); color: var(--text-2); }
+.vc-rep ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.vc-score { display: flex; align-items: baseline; gap: 4px; }
+.vc-score b { font: 700 40px/1 var(--num); }
+.vc-score.good b { color: #30d158; } .vc-score.mid b { color: #ffd60a; } .vc-score.bad b { color: #ff6b6b; }
+.vc-caption { white-space: pre-wrap; padding: 8px; border-radius: 6px; background: var(--bg-2); margin: 0; }

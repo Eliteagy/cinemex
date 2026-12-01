@@ -20,6 +20,7 @@ import { EditPacksPanel } from './EditPacks';
 import { VoiceGenPanel } from './VoiceGen';
 import { FxLibrary } from './FxLibrary';
 import { ImageTools } from './ImageTools';
+import { ViralCheck } from './ViralCheck';
 import { DeliverContext } from './Dock';
 import { Icon } from './Icon';
 import type { Media } from '../types';
@@ -509,6 +510,23 @@ export function CaptionsPage() {
 }
 
 // ------------------------------------------------------------------ Entregar
+function DeliverRight({ done }: { done: Parameters<typeof DeliverQueue>[0]['items'] }) {
+  const [tab, setTab] = useTab<'queue' | 'viral'>('deliver.right', 'queue');
+  return (
+    <Box
+      className="pk-right"
+      tabs={[
+        ['queue', 'Fila de renderização'],
+        ['viral', 'Verificar viral'],
+      ]}
+      tab={tab}
+      onTab={(t) => setTab(t as 'queue' | 'viral')}
+    >
+      {tab === 'queue' ? <DeliverQueue items={done} /> : <ViralCheck />}
+    </Box>
+  );
+}
+
 export function DeliverPage() {
   const { done, add } = useContext(DeliverContext);
   return (
@@ -519,9 +537,7 @@ export function DeliverPage() {
       <Box className="pk-viewer" title="Visor">
         <Viewer />
       </Box>
-      <Box className="pk-right" title="Fila de renderização">
-        <DeliverQueue items={done} />
-      </Box>
+      <DeliverRight done={done} />
     </div>
   );
 }

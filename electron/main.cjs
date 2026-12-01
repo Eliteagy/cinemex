@@ -43,6 +43,8 @@ const { createGptChat, createGeminiChat } = require('./ai-providers.cjs');
 const collab = require('./collab.cjs');
 const updater = require('./update.cjs');
 const { mapPaths, toShared, fromShared } = require('../src/lib/collab.js');
+const { createLibrary } = require('./library.cjs');
+const { createAiVideo } = require('./aivideo-gen.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const allowed = new Set(); // media files the renderer may stream (imported or from opened projects)
@@ -53,6 +55,21 @@ let mcpToken = '';
 let chat = null;
 let aiChats = null; // GPT and Gemini chats (cleaned up on quit)
 let exportAbort = null;
+let library = null; // Biblioteca page (electron/library.cjs), made once the app paths exist
+const lib = () =>
+  (library ??= createLibrary({
+    file: path.join(app.getPath('userData'), 'biblioteca.json'),
+    thumbDir: path.join(app.getPath('userData'), 'thumbs'),
+    folders: [
+      { dir: path.join(app.getPath('videos'), 'Cinemex Shorts'), kind: 'short', depth: 2 },
+      { dir: path.join(app.getPath('videos'), 'Cinemex IA'), kind: 'ia', depth: 0 }, // shots live in subfolders; only finished videos at the top
+      { dir: path.join(app.getPath('videos'), 'Cinemex YouTube'), kind: 'fonte', depth: 0 },
+      { dir: app.getPath('videos'), kind: 'export', depth: 0 },
+    ],
+    probe: (p) => require('./media.cjs').probe(p),
+    // A third in (max 4 s): exports often open on black or a title card.
+    frame: (p, d) => require('./media.cjs').thumbnail({ path: p, kind: 'video', duration: d || 10 }, Math.min(4, (d || 3) / 3)),
+  }));
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'ec-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 app.setName('Cinemex');
@@ -347,12 +364,18 @@ function handlers() {
     if (!/\.mp4$/i.test(out)) out += '.mp4';
     exportAbort = new AbortController();
     try {
-      return await runExport(project, out, {
+      const res = await runExport(project, out, {
         encoder: opts.gpu ? (process.platform === 'darwin' ? 'h264_videotoolbox' : 'h264_nvenc') : 'libx264',
         quality: ['alta', 'media', 'leve'].includes(opts.quality) ? opts.quality : 'alta',
         signal: exportAbort.signal,
         onProgress: (p) => win?.webContents.send('export:progress', p),
       });
+      try {
+        lib().add(out, 'export', { project: project?.name || '' });
+      } catch {
+        /* the library is a convenience: never fail an export for it */
+      }
+      return res;
     } finally {
       exportAbort = null;
     }
@@ -511,6 +534,33 @@ function handlers() {
     return true;
   });
   const brollSrc = createBroll({ folder: path.join(app.getPath('videos'), 'B-roll'), cacheDir: path.join(app.getPath('userData')), keyFile: path.join(app.getPath('userData'), 'pexels.key') });
+  // Vídeo IA (electron/aivideo-gen.cjs): brief -> plan -> shots (Replicate, or Pexels stock for free).
+  const aiVideo = createAiVideo({
+    keyFile: path.join(app.getPath('userData'), 'replicate.key'),
+    outRoot: path.join(app.getPath('videos'), 'Cinemex IA'),
+    askJson: (prompt) => askJson(prompt, { model: 'sonnet', timeoutMs: 180_000 }),
+    stock: (q, o) => {
+      if (!brollSrc.hasPexels()) throw new Error('Falta a chave Pexels (ficheiro pexels.key nos dados do Cinemex, ou PEXELS_API_KEY).');
+      return brollSrc.pexels(q, o);
+    },
+  });
+  let aiVideoAbort = null;
+  ipcMain.handle('aivideo:status', () => ({ replicate: aiVideo.hasKey(), pexels: brollSrc.hasPexels(), models: aiVideo.models(), folder: path.join(app.getPath('videos'), 'Cinemex IA') }));
+  ipcMain.handle('aivideo:set-key', (_e, k) => aiVideo.setKey(k));
+  ipcMain.handle('aivideo:plan', (_e, brief, opts) => aiVideo.plan(String(brief || ''), opts || {}));
+  ipcMain.handle('aivideo:generate', async (e, plan, opts = {}) => {
+    aiVideoAbort?.abort();
+    const ac = new AbortController();
+    aiVideoAbort = ac;
+    try {
+      const r = await aiVideo.generate(plan, { model: String(opts.model || ''), confirm: opts.confirm === true, signal: ac.signal, onProgress: (p) => !e.sender.isDestroyed() && e.sender.send('aivideo:progress', p) });
+      for (const s of r.shots) if (s.path) allow(s.path);
+      return r;
+    } finally {
+      if (aiVideoAbort === ac) aiVideoAbort = null;
+    }
+  });
+  ipcMain.handle('aivideo:cancel', () => aiVideoAbort?.abort());
   ipcMain.handle('broll:open', () => shell.openPath(brollSrc.folder));
   ipcMain.handle('broll:status', () => ({ folder: brollSrc.folder, pexels: brollSrc.hasPexels() }));
   ipcMain.handle('broll:plan', async (e, words, from, to) => {
@@ -648,6 +698,11 @@ function handlers() {
     const root = collabRoot();
     const toWrite = root ? mapPaths(project, (f) => toShared(f, root)) : project;
     fs.writeFileSync(out, JSON.stringify(toWrite, null, 2), 'utf8');
+    try {
+      lib().add(out, 'project', { name: project.name || undefined });
+    } catch {
+      /* convenience only */
+    }
     return out;
   });
   ipcMain.handle('project:open', async (_e, given) => {
@@ -671,8 +726,31 @@ function handlers() {
           const f = mk?.matte?.file;
           if (typeof f === 'string' && path.dirname(path.resolve(f)).toLowerCase() === path.resolve(matteEngine.dir).toLowerCase() && fs.existsSync(f)) allow(f);
         }
+    try {
+      lib().add(file, 'project', { name: project.name || undefined });
+    } catch {
+      /* convenience only */
+    }
     return { project, path: file };
   });
+  // Biblioteca: made videos and projects. Every listed video is allowed for the player (ec-media).
+  ipcMain.handle('library:list', () =>
+    lib()
+      .list()
+      .map((it) => {
+        if (it.kind !== 'project') allow(it.path);
+        if (it.thumb) allow(it.thumb);
+        return it;
+      }),
+  );
+  ipcMain.handle('library:thumb', async (_e, p) => {
+    if (typeof p !== 'string' || !lib().has(p)) return null;
+    const t = await lib().thumb(p);
+    if (t) allow(t);
+    return t;
+  });
+  ipcMain.handle('library:progress', (_e, p, seconds, duration) => typeof p === 'string' && lib().progress(p, seconds, duration));
+  ipcMain.handle('library:forget', (_e, p) => typeof p === 'string' && lib().forget(p));
   ipcMain.handle('shell:reveal', (_e, file) => {
     if (typeof file === 'string' && fs.existsSync(file)) shell.showItemInFolder(file);
   });
@@ -762,7 +840,7 @@ function handlers() {
     return res;
   });
   ipcMain.handle('text:save', async (_e, name, content, ext) => {
-    const e = ['srt', 'txt'].includes(ext) ? ext : 'txt';
+    const e = ['srt', 'txt', 'md', 'json'].includes(ext) ? ext : 'txt';
     const r = await dialog.showSaveDialog(win, { title: 'Guardar', defaultPath: path.join(app.getPath('documents'), `${String(name || 'legendas').replace(/[\\/:*?"<>|]/g, '')}.${e}`), filters: [{ name: e.toUpperCase(), extensions: [e] }] });
     if (r.canceled) return null;
     fs.writeFileSync(r.filePath, String(content), 'utf8');

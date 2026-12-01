@@ -1,7 +1,7 @@
 // Editor actions that touch the PC (import, transcribe, export, save). Used by the buttons and
 // by the MCP server, so Claude and the Gui do exactly the same things.
 import { useEditor } from './store';
-import type { CaptionModel, CaptionOptions, CaptionOverride, Clip, Media, Project, Track, TranscribeOptions, VoiceRequest } from './types';
+import type { AiVideoResult, CaptionModel, CaptionOptions, CaptionOverride, Clip, Media, Project, Track, TranscribeOptions, VoiceRequest } from './types';
 import { cleanOverride } from './lib/capstyle.js';
 import { STYLES, activeClip, decodePeaks, dur, end, findClip, projectDuration, r3, speedOf, srcTime, textClips, uid } from './lib/project';
 import { detectBeats as findBeats } from './lib/fx.js';
@@ -43,6 +43,7 @@ export async function ensureTranscript(m: Media, opts: TranscribeOptions = {}) {
   S().setStatus(`A transcrever ${m.name} no teu PC${opts.translate ? ' (a traduzir para inglês)' : ''}…`, true);
   const r = await window.ec.transcribe(m.path, opts);
   S().setTranscript(m.id, r.words, key);
+  S().setStatus(`Transcrição pronta: ${m.name}`);
   return r.words;
 }
 
@@ -773,4 +774,33 @@ export async function lyricCaptions(opts: { clipId?: string; style?: string; lan
   });
   S().setStatus(`${caps.length} linhas da letra na pista Letra`);
   return { lines: caps.length };
+}
+
+/**
+ * Vídeo IA (electron/aivideo-gen.cjs) -> timeline: the shots one after the other on a "Vídeo IA"
+ * track from `at` (default the end of the project), each shot's narration on "Voz IA" at the shot's
+ * start (with captions when asked). An empty project takes the plan's aspect ratio first.
+ */
+export async function placeAiVideo(r: AiVideoResult, o: { at?: number; voice?: VoiceRequest | null; captions?: boolean } = {}) {
+  const ok = r.shots.filter((s) => s.path);
+  if (!ok.length) throw new Error('Nenhum plano foi gerado.');
+  const p0 = S().project;
+  if (!p0.tracks.some((t) => t.clips.length) && (r.ratio === '9:16' || r.ratio === '16:9' || r.ratio === '1:1')) S().setCanvas(r.ratio);
+  const imp = await importPaths(ok.map((s) => s.path!));
+  let trackId = S().project.tracks.find((t) => t.kind === 'video' && t.name === 'Vídeo IA')?.id;
+  if (!trackId) trackId = S().addTrack('video', 'Vídeo IA');
+  let at = Math.max(0, o.at ?? projectDuration(S().project));
+  const placed: { clipId: string; start: number; voice: string }[] = [];
+  for (const s of ok) {
+    const m = imp.media.find((x) => x.path === s.path) ?? S().project.media.find((x) => x.path === s.path);
+    if (!m) continue;
+    const len = Math.min(s.duration || m.duration, m.duration || s.duration);
+    const clipId = S().addClip(m.id, { trackId, start: at, in: 0, out: len });
+    placed.push({ clipId, start: at, voice: s.voice });
+    at += len;
+  }
+  if (o.voice)
+    for (const x of placed) if (x.voice.trim()) await generateVoice({ ...o.voice, text: x.voice, at: x.start, captions: o.captions });
+  S().setStatus(`Vídeo IA na timeline: ${placed.length} planos${o.voice ? ', com voz' : ''}`);
+  return placed;
 }

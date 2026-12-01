@@ -50,9 +50,9 @@ async function probe(file) {
 }
 
 /** Small JPEG thumbnail as a data URL (frame at 10% of the clip, max 1 s in). */
-async function thumbnail(m) {
+async function thumbnail(m, atSec = null) {
   if (m.kind === 'audio') return null;
-  const at = m.kind === 'image' ? 0 : Math.min(1, m.duration * 0.1);
+  const at = m.kind === 'image' ? 0 : (atSec ?? Math.min(1, m.duration * 0.1));
   const buf = await run(FFMPEG, ['-v', 'error', '-ss', String(at), '-i', m.path, '-frames:v', '1', '-vf', 'scale=320:-2', '-f', 'image2', '-c:v', 'mjpeg', '-q:v', '5', 'pipe:1'], { encoding: 'buffer' });
   return 'data:image/jpeg;base64,' + Buffer.from(buf).toString('base64');
 }

@@ -14,7 +14,7 @@ import { LigacaoButton } from './Ligacao';
 import { Meter } from './SoundPage';
 import { useKeys } from '../keys';
 
-export const PAGE_TITLES: Record<Page, string> = { media: 'Média', cut: 'Cut', edit: 'Editar', motion: 'Motion', fusion: 'Fusion', color: 'Cor', sound: 'Som', captions: 'Legendas', deliver: 'Entregar' };
+export const PAGE_TITLES: Record<Page, string> = { media: 'Média', cut: 'Cut', edit: 'Editar', motion: 'Motion', fusion: 'Fusion', color: 'Cor', sound: 'Som', captions: 'Legendas', deliver: 'Entregar', library: 'Biblioteca' };
 
 const st = useEditor.getState;
 

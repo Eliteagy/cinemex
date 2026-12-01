@@ -8,6 +8,48 @@ export interface Word {
 
 export type MediaKind = 'video' | 'audio' | 'image';
 
+/** Vídeo IA (electron/aivideo-gen.cjs). */
+export interface AiVideoModel {
+  id: string;
+  label: string;
+  note: string;
+}
+export interface AiVideoShot {
+  prompt: string;
+  duration: number;
+  voice: string;
+  stock: string;
+}
+export interface AiVideoPlan {
+  title: string;
+  ratio: string;
+  shots: AiVideoShot[];
+}
+export interface AiVideoResult {
+  title: string;
+  ratio: string;
+  dir: string;
+  shots: (AiVideoShot & { path: string | null; cached?: boolean; error?: string })[];
+}
+
+/** A video the Gui made (or a project) on the Biblioteca page (electron/library.cjs). */
+export interface LibraryItem {
+  id: string;
+  path: string;
+  kind: 'export' | 'short' | 'ia' | 'fonte' | 'project';
+  name: string;
+  /** When it was made/saved (ms). */
+  at: number;
+  duration?: number;
+  width?: number;
+  height?: number;
+  /** Where the Gui stopped watching (s), 0 = not started or finished. */
+  progress: number;
+  /** Cached poster (path), null until made. */
+  thumb: string | null;
+  project?: string;
+}
+
 export interface Media {
   id: string;
   path: string;
@@ -23,6 +65,8 @@ export interface Media {
   transcript?: Word[];
   /** Options the transcript was made with (model|language|task|prompt); a change transcribes again. */
   transcriptKey?: string;
+  /** Notes made from the transcript (src/lib/notes.js): 5-point summary, key points, chapters. */
+  notes?: import('./lib/notes').Notes;
   /** Audio peaks, 100 per second, 0-255, base64 (waveform). */
   peaks?: string;
 }
@@ -763,6 +807,16 @@ export interface EcBridge {
   capcutImport(file?: string | null): Promise<{ project: Project; warnings: string[] } | null>;
   peaks(file: string): Promise<string | null>;
   saveText(name: string, content: string, ext: string): Promise<string | null>;
+  aiVideoStatus(): Promise<{ replicate: boolean; pexels: boolean; models: AiVideoModel[]; folder: string }>;
+  aiVideoSetKey(key: string): Promise<boolean>;
+  aiVideoPlan(brief: string, opts?: { shots?: number; ratio?: string; style?: string }): Promise<AiVideoPlan>;
+  aiVideoGenerate(plan: AiVideoPlan, opts: { model: string; confirm?: boolean }): Promise<AiVideoResult>;
+  aiVideoCancel(): Promise<void>;
+  onAiVideoProgress(cb: (p: { i: number; state: string; path?: string; error?: string }) => void): () => void;
+  libraryList(): Promise<LibraryItem[]>;
+  libraryThumb(file: string): Promise<string | null>;
+  libraryProgress(file: string, seconds: number, duration?: number): Promise<void>;
+  libraryForget(file: string): Promise<void>;
   openText(ext: string): Promise<{ path: string; content: string } | null>;
   pickLut(): Promise<string | null>;
   writeSrt(file: string, content: string): Promise<string>;

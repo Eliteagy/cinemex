@@ -26,7 +26,7 @@ import type { EditMode } from './lib/edit.js';
 const MAX_HISTORY = 150;
 const clone = <T,>(v: T): T => structuredClone(v);
 
-export type Page = 'media' | 'cut' | 'edit' | 'motion' | 'fusion' | 'color' | 'sound' | 'captions' | 'deliver';
+export type Page = 'media' | 'cut' | 'edit' | 'motion' | 'fusion' | 'color' | 'sound' | 'captions' | 'deliver' | 'library';
 /** Timeline pointer tools, like Resolve's Edit page: Selection (A), Trim edit (T), Blade (B). */
 export type Tool = 'select' | 'trim' | 'blade';
 export type TrimKind = 'ripple' | 'roll' | 'slip' | 'slide';
@@ -64,6 +64,7 @@ export interface EditorState {
   setCanvas(preset: CanvasPreset): void;
   addMedia(list: Media[]): void;
   setTranscript(mediaId: string, words: Media['transcript'], key?: string): void;
+  setNotes(mediaId: string, notes: Media['notes']): void;
   addClip(mediaId: string, opts?: { trackId?: string; start?: number; in?: number; out?: number }): string;
   addText(text: string, start: number, duration: number, style?: string, y?: number): string;
   /** Generator clip (adjustment layer, solid colour, Fusion composition) on a video track; by default at the playhead, on a free track. */
@@ -491,10 +492,17 @@ export const useEditor = create<EditorState>((set, get) => ({
       for (const m of list) if (!p.media.some((x) => x.id === m.id)) p.media.push(m);
     });
   },
+  setNotes(mediaId, notes) {
+    get().commit((p) => {
+      const m = mediaOf(p, mediaId);
+      if (m) m.notes = notes;
+    });
+  },
   setTranscript(mediaId, words, key) {
     get().commit((p) => {
       const m = mediaOf(p, mediaId);
       if (m) {
+        if (m.transcript !== words) delete m.notes;
         m.transcript = words;
         if (key) m.transcriptKey = key;
       }

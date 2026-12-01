@@ -131,6 +131,20 @@ contextBridge.exposeInMainWorld('ec', {
   writeSrt: (file, content) => ipcRenderer.invoke('srt:write', file, content),
   readSrt: (file) => ipcRenderer.invoke('srt:read', file),
   reveal: (file) => ipcRenderer.invoke('shell:reveal', file),
+  aiVideoStatus: () => ipcRenderer.invoke('aivideo:status'),
+  aiVideoSetKey: (key) => ipcRenderer.invoke('aivideo:set-key', key),
+  aiVideoPlan: (brief, opts) => ipcRenderer.invoke('aivideo:plan', brief, opts),
+  aiVideoGenerate: (plan, opts) => ipcRenderer.invoke('aivideo:generate', plan, opts),
+  aiVideoCancel: () => ipcRenderer.invoke('aivideo:cancel'),
+  onAiVideoProgress: (cb) => {
+    const f = (_e, p) => cb(p);
+    ipcRenderer.on('aivideo:progress', f);
+    return () => ipcRenderer.removeListener('aivideo:progress', f);
+  },
+  libraryList: () => ipcRenderer.invoke('library:list'),
+  libraryThumb: (file) => ipcRenderer.invoke('library:thumb', file),
+  libraryProgress: (file, seconds, duration) => ipcRenderer.invoke('library:progress', file, seconds, duration),
+  libraryForget: (file) => ipcRenderer.invoke('library:forget', file),
   mcpInfo: () => ipcRenderer.invoke('mcp:info'),
   sfxList: () => ipcRenderer.invoke('sfx:list'),
   freezeFrame: (file, time) => ipcRenderer.invoke('media:freeze', file, time),

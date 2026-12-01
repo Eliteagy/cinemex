@@ -20,6 +20,8 @@ import { EditPacksPanel } from './EditPacks';
 import { VoiceGenPanel } from './VoiceGen';
 import { FxLibrary } from './FxLibrary';
 import { MusicLibrary } from './MusicLibrary';
+import { AiVideoGen } from './AiVideoGen';
+import { NotesPanel } from './NotesPanel';
 import { ImageTools } from './ImageTools';
 import { ViralCheck } from './ViralCheck';
 import { DeliverContext } from './Dock';
@@ -134,7 +136,7 @@ export function SourceViewer() {
 }
 
 // ------------------------------------------------------------------ Média
-type Folder = 'all' | 'video' | 'audio' | 'image' | 'recent' | 'used' | 'fx' | 'music' | 'imgtools';
+type Folder = 'all' | 'video' | 'audio' | 'image' | 'recent' | 'used' | 'fx' | 'music' | 'imgtools' | 'aivideo';
 const KINDS: [Folder, string, (m: Media) => boolean][] = [
   ['video', 'Vídeos', (m) => m.kind === 'video'],
   ['audio', 'Músicas e áudio', (m) => m.kind === 'audio'],
@@ -298,6 +300,7 @@ export function MediaPage() {
         ))}
         <F id="fx" label="Efeitos e geradores" icon="spark" sub />
         <F id="music" label="Música" icon="sound" sub />
+        <F id="aivideo" label="Vídeo IA" icon="spark" sub />
         <F id="imgtools" label="Ferramentas de imagem" icon="color" sub />
         <p className="pk-group">Favoritos</p>
         <F id="recent" label="Uso recente" icon="redo" />
@@ -313,6 +316,15 @@ export function MediaPage() {
           </header>
           <div className="pk-body">
             <ImageTools />
+          </div>
+        </section>
+      ) : folder === 'aivideo' ? (
+        <section className="pk-box pk-grid">
+          <header className="pk-head">
+            <strong>Vídeo IA</strong>
+          </header>
+          <div className="pk-body">
+            <AiVideoGen />
           </div>
         </section>
       ) : folder === 'music' ? (
@@ -429,7 +441,7 @@ function Splitters({ layout, split, set, reset, root }: { layout: EditLayout; sp
 }
 
 export function EditPage() {
-  const [tab, setTab] = useTab<'inspector' | 'media' | 'fonte' | 'ia' | 'effects' | 'packs' | 'voice'>('edit.right', 'inspector');
+  const [tab, setTab] = useTab<'inspector' | 'media' | 'fonte' | 'notes' | 'ia' | 'effects' | 'packs' | 'voice'>('edit.right', 'inspector');
   const [layout, setLayout] = useTab<EditLayout>('edit.layout', 'esquerda');
   const [split, setSplit, resetSplit] = useSplit(layout);
   useEffect(() => {
@@ -470,6 +482,7 @@ export function EditPage() {
           ['inspector', 'Inspetor'],
           ['media', 'Média'],
           ['fonte', 'Fonte'],
+          ['notes', 'Notas'],
           ['effects', 'Efeitos'],
           ['ia', 'IA'],
           ['packs', 'Pacotes'],
@@ -481,6 +494,7 @@ export function EditPage() {
         {tab === 'inspector' && <Inspector />}
         {tab === 'media' && <MediaBin />}
         {tab === 'fonte' && <SourceViewer />}
+        {tab === 'notes' && <NotesPanel />}
         {tab === 'effects' && <EffectGenPanel />}
         {tab === 'ia' && <AiPanel />}
         {tab === 'packs' && <EditPacksPanel />}

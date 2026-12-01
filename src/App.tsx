@@ -17,6 +17,7 @@ import { SoundFull } from './components/SoundFull';
 import { CaptionsPage, ColorPage, DeliverPage, EditPage, FusionPage, MediaPage } from './components/Pages';
 import { CutFull } from './components/CutPage';
 import { MotionPage } from './components/MotionPage';
+import { LibraryPage } from './components/LibraryPage';
 
 const PAGES = [
   { id: 'media', label: 'Média', icon: 'import' },
@@ -28,6 +29,7 @@ const PAGES = [
   { id: 'sound', label: 'Som', icon: 'sound' },
   { id: 'captions', label: 'Legendas', icon: 'captions' },
   { id: 'deliver', label: 'Entregar', icon: 'export' },
+  { id: 'library', label: 'Biblioteca', icon: 'play' },
 ] as const;
 
 export function App() {
@@ -108,6 +110,8 @@ export function App() {
           <CaptionsPage />
         ) : page === 'deliver' ? (
           <DeliverPage />
+        ) : page === 'library' ? (
+          <LibraryPage />
         ) : (
           <Dock key={`${page}:${dockRev}`} page={page} />
         )}

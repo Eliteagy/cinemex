@@ -13,7 +13,10 @@ import { applyShake } from './shakeActions';
 import { editorialEdit } from './youtubeActions';
 import { templateById } from '../motion/templates';
 import { applyEditPack } from './packs';
-import { addMusicFile, generateVoice } from './actions';
+import { addMusicFile, ensureTranscript, generateVoice, placeAiVideo } from './actions';
+import type { AiVideoPlan, VoiceRequest } from './types';
+import { noteLines, notesPrompt, parseNotes } from './lib/notes.js';
+import { transcriptLines } from './lib/aivideo.js';
 import { SFX_CATS, sfxCategory, sfxPack } from './lib/sfxcats.js';
 import { useFavs } from './libfavs';
 import { lyricCaptions, addSfx, applyCaptionModel, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
@@ -30,7 +33,7 @@ import { BLEND_MODES, EFFECT_TYPES } from './lib/layerfx.js';
 import { LOOKS as DEV_LOOKS, autoTone, autoWhiteBalance, type DevSettings } from './lib/develop.js';
 import { sourcePixels } from './engine/glcolor';
 import { estimateAirlight } from './lib/detail.js';
-import { addWatermark, dubCaptions, type Corner, aiChapters, checkCaptionTrack, findHotclips, fixCaptionTrack, hotclipState, makeShorts, translateCaptions } from './aiActions';
+import { addWatermark, dubCaptions, sourceMedia, type Corner, aiChapters, checkCaptionTrack, findHotclips, fixCaptionTrack, hotclipState, makeShorts, translateCaptions } from './aiActions';
 import type { BlendMode, CaptionAnim, Ease, Effect, KeyProp, LayerMove, Modifier } from './types';
 import type { AutoCaptionOptions } from './actions';
 import type { CanvasPreset, Hotclip } from './types';
@@ -422,6 +425,40 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       }
       if (!file) throw new Error('add_music: falta id (search_music) ou path (list_music)');
       return { clip_id: await addMusicFile(file, n(a.time) ?? S().playhead, undefined, n(a.volume) ?? 0.2), path: file, credit: credit || undefined };
+    }
+    case 'get_transcript': {
+      const m = sourceMedia(s(a.media_id));
+      const words = await ensureTranscript(m);
+      const clips = S().project.tracks.flatMap((t) => t.clips).filter((c) => c.mediaId === m.id);
+      const lines = noteLines(words, { clips: clips.length ? clips : null, query: s(a.query) ?? '' }).filter((l) => !s(a.query) || l.hit);
+      return { media_id: m.id, name: m.name, total: lines.length, sentences: lines.slice(0, n(a.limit) ?? 200).map(({ text, s: st, e, at }) => ({ text, s: st, e, at })) };
+    }
+    case 'make_notes': {
+      const m = sourceMedia(s(a.media_id));
+      if (m.notes && !a.refresh) return m.notes;
+      const words = await ensureTranscript(m);
+      const notes = parseNotes(await window.ec.aiAsk(notesPrompt(transcriptLines(words))), m.duration);
+      S().setNotes(m.id, notes);
+      return notes;
+    }
+    case 'ai_video_plan':
+      return window.ec.aiVideoPlan(String(a.brief ?? ''), { shots: n(a.shots), ratio: s(a.ratio), style: s(a.style) });
+    case 'ai_video_generate': {
+      const r = await window.ec.aiVideoGenerate(a.plan as AiVideoPlan, { model: String(a.model ?? ''), confirm: a.confirm === true });
+      let placed = 0;
+      if (a.place !== false && r.shots.some((x) => x.path)) {
+        let voice: VoiceRequest | null = null;
+        if (a.voice !== false) {
+          try {
+            const v = JSON.parse(localStorage.getItem('cinemex.voice.v1') ?? '{}');
+            voice = { engine: v.engine ?? 'edge', voice: v.voice ?? 'pt-PT-DuarteNeural', rate: v.rate ?? 0, pitch: v.pitch ?? 0, text: '' };
+          } catch {
+            voice = { engine: 'edge', voice: 'pt-PT-DuarteNeural', text: '' };
+          }
+        }
+        placed = (await placeAiVideo(r, { voice, captions: a.captions !== false })).length;
+      }
+      return { title: r.title, folder: r.dir, placed, shots: r.shots.map((x) => ({ path: x.path, cached: x.cached, error: x.error })) };
     }
     case 'add_sfx':
       return { clip_id: await addSfx(String(a.id), n(a.time) ?? S().playhead, n(a.volume) ?? 0.8) };

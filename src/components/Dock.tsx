@@ -22,12 +22,13 @@ import { VoiceGenPanel } from './VoiceGen';
 import { MixerPanel, SoundFxPanel } from './SoundPage';
 import { CutPanel } from './CutPage';
 import { EditPacksPanel } from './EditPacks';
+import { NotesPanel } from './NotesPanel';
 import { DeliverQueue, DeliverSettings, type DoneExport } from './Deliver';
 
 /** Finished exports of the Entregar page: its two panels live in different places of the dock. */
 export const DeliverContext = createContext<{ done: DoneExport[]; add: (d: DoneExport) => void }>({ done: [], add: () => {} });
 
-type PanelId = 'media' | 'viewer' | 'inspector' | 'timeline' | 'fusionLib' | 'fusionInspector' | 'nodes' | 'colorLooks' | 'colorPanel' | 'captionList' | 'captionStyle' | 'deliverSettings' | 'deliverQueue' | 'shorts' | 'ia' | 'effects' | 'packs' | 'voice' | 'mixer' | 'soundFx' | 'cutPanel';
+type PanelId = 'media' | 'viewer' | 'inspector' | 'timeline' | 'fusionLib' | 'fusionInspector' | 'nodes' | 'colorLooks' | 'colorPanel' | 'captionList' | 'captionStyle' | 'deliverSettings' | 'deliverQueue' | 'shorts' | 'ia' | 'effects' | 'packs' | 'voice' | 'mixer' | 'soundFx' | 'cutPanel' | 'notes';
 
 function DeliverSettingsPanel() {
   const { add } = useContext(DeliverContext);
@@ -60,19 +61,21 @@ const PANELS: Record<PanelId, { title: string; render: () => ReactNode }> = {
   mixer: { title: 'Mesa de mistura', render: () => <MixerPanel /> },
   soundFx: { title: 'Efeitos de som', render: () => <SoundFxPanel /> },
   cutPanel: { title: 'Cut', render: () => <CutPanel /> },
+  notes: { title: 'Notas', render: () => <NotesPanel /> },
 };
 
 /** How each page comes: a panel on the left, the viewer, a panel on the right and one across the bottom. */
 /** `tabs`: more panels stacked as tabs with the right one; the last one is shown first. */
 const LAYOUTS: Record<Page, { left: PanelId; leftW: number; right?: PanelId; rightW?: number; bottom?: PanelId; bottomH?: number; tabs?: PanelId[] }> = {
   media: { left: 'media', leftW: 560, right: 'shorts', rightW: 420, tabs: ['ia'] },
-  edit: { left: 'media', leftW: 300, right: 'inspector', rightW: 440, bottom: 'timeline', tabs: ['ia', 'effects', 'packs', 'voice'] },
+  edit: { left: 'media', leftW: 300, right: 'inspector', rightW: 440, bottom: 'timeline', tabs: ['notes', 'ia', 'effects', 'packs', 'voice'] },
   fusion: { left: 'fusionLib', leftW: 300, right: 'fusionInspector', rightW: 320, bottom: 'nodes' },
   motion: { left: 'media', leftW: 300, right: 'inspector', rightW: 360, bottom: 'timeline' },
   color: { left: 'colorLooks', leftW: 300, right: 'colorPanel', rightW: 540, bottom: 'timeline' },
   captions: { left: 'captionList', leftW: 340, right: 'captionStyle', rightW: 320, bottom: 'timeline' },
   cut: { left: 'media', leftW: 280, bottom: 'cutPanel', bottomH: 400 },
   sound: { left: 'soundFx', leftW: 340, right: 'voice', rightW: 640, bottom: 'timeline', bottomH: 320, tabs: ['mixer'] },
+  library: { left: 'media', leftW: 300 }, // own full page (LibraryPage), never docked
   deliver: { left: 'deliverSettings', leftW: 300, right: 'deliverQueue', rightW: 320, bottom: 'timeline' },
 };
 const BOTTOM_H = 300;

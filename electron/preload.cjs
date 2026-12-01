@@ -15,6 +15,13 @@ contextBridge.exposeInMainWorld('ec', {
   deleteCaptionStyle: (id) => ipcRenderer.invoke('styles:delete', id),
   captionClips: (clip, words, opts) => ipcRenderer.invoke('captions:clips', clip, words, opts),
   matte: (req) => ipcRenderer.invoke('matte:run', req),
+  renderMotion: (req) => ipcRenderer.invoke('motion:render', req),
+  cancelMotion: () => ipcRenderer.invoke('motion:cancel'),
+  onMotionProgress: (cb) => {
+    const f = (_e, p) => cb(p);
+    ipcRenderer.on('motion:progress', f);
+    return () => ipcRenderer.removeListener('motion:progress', f);
+  },
   detectFace: (req) => ipcRenderer.invoke('face:detect', req),
   musicLibrary: () => ipcRenderer.invoke('music:library'),
   scanFolder: (folder, opts) => ipcRenderer.invoke('batch:scan', folder, opts),

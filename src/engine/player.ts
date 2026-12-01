@@ -24,6 +24,9 @@ import { mixer } from './audiomix';
 type El = HTMLVideoElement | HTMLAudioElement;
 
 
+/** Clip the Motion page is editing (its live preview replaces the rendered file in the viewer). */
+export const motionHide = { id: '' };
+
 export class Player {
   private ctx: CanvasRenderingContext2D;
   private els = new Map<string, El>();
@@ -329,7 +332,9 @@ export class Player {
       mixer.update(project);
     }
     for (const track of project.tracks) {
-      const clip = track.hidden && track.kind === 'video' ? null : activeClip(track, t);
+      const found = track.hidden && track.kind === 'video' ? null : activeClip(track, t);
+      // The Motion page draws the clip it is editing live on top: the rendered file is skipped meanwhile.
+      const clip = found && found.id === motionHide.id ? null : found;
       // Audio of every active media clip, also on hidden video tracks.
       const audible = track.kind === 'audio' || track.kind === 'video' ? activeClip(track, t) : null;
       if (audible) {

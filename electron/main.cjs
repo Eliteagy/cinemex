@@ -11,6 +11,7 @@ const { ensureSfx } = require('./sfx.cjs');
 const { listDrafts, convertDraft, DRAFTS } = require('./capcut.cjs');
 const { transcribe, captionClipsFor } = require('./captions.cjs');
 const { createMatteEngine } = require('./matte.cjs');
+const { createMotion } = require('./motion.cjs');
 const { createReframeEngine } = require('./reframe.cjs');
 const { createModelStore } = require('./capmodels.cjs');
 const { createLearnStore } = require('./learn.cjs');
@@ -248,6 +249,23 @@ function handlers() {
     allow(out);
     return out;
   });
+  // Motion page: Remotion render of a template (cached by hash); the file becomes a normal media clip.
+  const motionEngine = createMotion(app.getPath('userData'));
+  let motionAbort = null;
+  ipcMain.handle('motion:render', async (e, req = {}) => {
+    motionAbort?.abort();
+    const ac = new AbortController();
+    motionAbort = ac;
+    const send = (msg) => !e.sender.isDestroyed() && e.sender.send('motion:progress', { id: req.id, ...msg });
+    try {
+      const out = await motionEngine.render(req, { signal: ac.signal, onProgress: send });
+      allow(out.file);
+      return out;
+    } finally {
+      if (motionAbort === ac) motionAbort = null;
+    }
+  });
+  ipcMain.handle('motion:cancel', () => motionAbort?.abort());
   ipcMain.handle('export:run', async (_e, project, opts = {}) => {
     let out = opts.path;
     if (!out && opts.ask !== false) {

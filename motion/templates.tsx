@@ -1,0 +1,362 @@
+// The 12 motion templates of the Motion page (Remotion components). Each one is a pure function of the
+// frame and its props; the registry at the end describes their editable fields for the Properties panel.
+import type { ComponentType } from 'react';
+import { AbsoluteFill, interpolate, random, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Base, Stage, glass, metal, rgba, shade, useProgress, useUnit, withBase } from './kit';
+
+// ---------- Título cinema ----------
+export interface TituloProps extends Base { title?: string; subtitle?: string }
+export function TituloCinema(raw: TituloProps) {
+  const p = withBase({ title: 'TÍTULO CINEMA', subtitle: '', ...raw });
+  const { u } = useUnit();
+  const sweep = useProgress(0.3, 1.2, 'apple');
+  const track = interpolate(useProgress(0, 2.5, 'apple_out'), [0, 1], [1.2, 0.35]);
+  const line = useProgress(0.4, 0.8);
+  const subA = useProgress(0.7, 0.6);
+  return (
+    <Stage p={p}>
+      <div style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+        <div style={{ position: 'relative', fontSize: 9 * u, fontWeight: 800, letterSpacing: `${track}em`, ...metal(p.color) }}>
+          {p.title}
+          <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(100deg, transparent ${sweep * 120 - 30}%, rgba(255,255,255,0.75) ${sweep * 120 - 15}%, transparent ${sweep * 120}%)`, mixBlendMode: 'overlay', WebkitBackgroundClip: 'text', backgroundClip: 'text' }} />
+        </div>
+        <div style={{ height: 0.3 * u, width: `${line * 100}%`, margin: `${1.4 * u}px auto`, background: `linear-gradient(90deg, transparent, ${p.color}, transparent)` }} />
+        {p.subtitle ? <div style={{ fontSize: 3.4 * u, fontWeight: 500, letterSpacing: '0.3em', opacity: subA }}>{p.subtitle}</div> : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Lower third ----------
+export interface LowerProps extends Base { name?: string; role?: string }
+export function LowerThird(raw: LowerProps) {
+  const p = withBase({ name: 'Nome Apelido', role: 'Consultora imobiliária', y: 0.78, entrance: 'esquerda', ...raw });
+  const { u } = useUnit();
+  const bar = useProgress(0, 0.5);
+  const txt = useProgress(0.25, 0.6);
+  return (
+    <Stage p={p}>
+      <div style={{ display: 'flex', alignItems: 'stretch', gap: 1.4 * u }}>
+        <div style={{ width: 0.9 * u, borderRadius: u, background: p.color, transform: `scaleY(${bar})`, boxShadow: `0 0 ${2 * u}px ${rgba(p.color, 0.7)}` }} />
+        <div style={{ ...glass(u, p.color), padding: `${1.6 * u}px ${3 * u}px`, clipPath: `inset(0 ${(1 - bar) * 100}% 0 0 round ${2.4 * u}px)` }}>
+          <div style={{ fontSize: 5 * u, fontWeight: 700, whiteSpace: 'nowrap', opacity: txt, transform: `translateY(${(1 - txt) * 2 * u}px)` }}>{p.name}</div>
+          <div style={{ fontSize: 3 * u, fontWeight: 500, color: shade(p.color, 0.2), whiteSpace: 'nowrap', opacity: useProgress(0.4, 0.6) }}>{p.role}</div>
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Contador de preço ----------
+export interface ContadorProps extends Base { value?: number; prefix?: string; suffix?: string; subtitle?: string; countDur?: number }
+export function ContadorPreco(raw: ContadorProps) {
+  const p = withBase({ value: 350000, prefix: '', suffix: ' €', subtitle: 'T3 · 120 m² · Setúbal', countDur: 1.6, ...raw });
+  const { u } = useUnit();
+  const k = useProgress(0.15, p.countDur, 'apple_out');
+  const n = Math.round(p.value * k);
+  const shown = n.toLocaleString('pt-PT').replace(/ | /g, ' ');
+  const subA = useProgress(0.8, 0.6);
+  const glow = 0.35 + 0.35 * Math.sin(useCurrentFrame() / 9);
+  return (
+    <Stage p={p}>
+      <div style={{ ...glass(u, p.color), padding: `${2.2 * u}px ${5 * u}px`, textAlign: 'center', boxShadow: `0 0 ${6 * u}px ${rgba(p.color, glow)}, 0 ${u}px ${4 * u}px rgba(0,0,0,0.5)` }}>
+        <div style={{ fontSize: 11 * u, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', ...metal(p.color) }}>{p.prefix}{shown}{p.suffix}</div>
+        {p.subtitle ? <div style={{ fontSize: 3.8 * u, fontWeight: 500, marginTop: 0.4 * u, opacity: subA }}>{p.subtitle}</div> : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Cartão de imóvel ----------
+export interface CartaoProps extends Base { price?: string; typology?: string; area?: string; place?: string }
+export function CartaoImovel(raw: CartaoProps) {
+  const p = withBase({ price: '350 000 €', typology: 'T3', area: '120 m²', place: 'Setúbal', y: 0.72, ...raw });
+  const { u } = useUnit();
+  const items = [p.typology, p.area, p.place].filter(Boolean);
+  return (
+    <Stage p={p}>
+      <div style={{ ...glass(u, p.color), padding: `${2.4 * u}px ${3.6 * u}px`, minWidth: 52 * u }}>
+        <div style={{ fontSize: 3 * u, fontWeight: 600, letterSpacing: '0.25em', color: shade(p.color, 0.15), opacity: useProgress(0.2, 0.5) }}>À VENDA</div>
+        <div style={{ fontSize: 9 * u, fontWeight: 800, whiteSpace: 'nowrap', ...metal(p.color) }}>{p.price}</div>
+        <div style={{ display: 'flex', gap: 1.2 * u, marginTop: 1.2 * u }}>
+          {items.map((it, i) => (
+            <Chip key={i} u={u} accent={p.color} delay={0.45 + i * 0.12}>{it}</Chip>
+          ))}
+        </div>
+      </div>
+    </Stage>
+  );
+}
+function Chip({ u, accent, delay, children }: { u: number; accent: string; delay: number; children: React.ReactNode }) {
+  const a = useProgress(delay, 0.45, 'apple_pop');
+  return (
+    <div style={{ fontSize: 3.3 * u, fontWeight: 600, padding: `${0.6 * u}px ${1.6 * u}px`, borderRadius: 4 * u, border: `${0.15 * u}px solid ${rgba(accent, 0.6)}`, background: rgba(accent, 0.12), opacity: Math.min(1, a * 1.5), transform: `scale(${0.7 + 0.3 * a})`, whiteSpace: 'nowrap' }}>{children}</div>
+  );
+}
+
+// ---------- Lista 1-2-3 ----------
+export interface ListaProps extends Base { title?: string; items?: string }
+export function Lista(raw: ListaProps) {
+  const p = withBase({ title: '', items: 'Visitar o imóvel\nAnalisar a proposta\nFechar negócio', entrance: 'desvanecer', ...raw });
+  const { u } = useUnit();
+  const { fps, durationInFrames } = useVideoConfig();
+  const list = p.items.split('\n').map((s) => s.trim()).filter(Boolean);
+  const step = Math.min(0.7, (durationInFrames / fps - 1.2) / Math.max(1, list.length));
+  return (
+    <Stage p={p}>
+      <div style={{ ...glass(u, p.color), padding: `${2.4 * u}px ${3.6 * u}px`, minWidth: 56 * u }}>
+        {p.title ? <div style={{ fontSize: 4.6 * u, fontWeight: 800, marginBottom: 1.4 * u, ...metal(p.color) }}>{p.title}</div> : null}
+        {list.map((it, i) => <ListRow key={i} u={u} n={i + 1} text={it} accent={p.color} delay={0.3 + i * step} />)}
+      </div>
+    </Stage>
+  );
+}
+function ListRow({ u, n, text, accent, delay }: { u: number; n: number; text: string; accent: string; delay: number }) {
+  const a = useProgress(delay, 0.5);
+  const c = useProgress(delay + 0.1, 0.4, 'apple_pop');
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 2 * u, margin: `${0.9 * u}px 0`, opacity: a, transform: `translateX(${(1 - a) * -4 * u}px)` }}>
+      <div style={{ width: 6.4 * u, height: 6.4 * u, borderRadius: '50%', border: `${0.3 * u}px solid ${accent}`, display: 'grid', placeItems: 'center', fontSize: 3.6 * u, fontWeight: 800, color: accent, transform: `scale(${c})`, boxShadow: `0 0 ${2 * u}px ${rgba(accent, 0.5)}` }}>{n}</div>
+      <div style={{ fontSize: 4.2 * u, fontWeight: 600, whiteSpace: 'nowrap' }}>{text}</div>
+    </div>
+  );
+}
+
+// ---------- Ícones animados ----------
+const ICONS: Record<string, string> = {
+  casa: 'M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5h4v5',
+  chave: 'M14.5 4a5.5 5.5 0 1 1-4.9 8L4 17.6V20h3v-2h2v-2h2l1.1-1.1A5.5 5.5 0 0 1 14.5 4zM16.5 7.5h.01',
+  euro: 'M17 6.5A7 7 0 1 0 17 17.5M4 10.5h9M4 13.5h9',
+  check: 'M4 12.5l5 5L20 6.5',
+  pin: 'M12 21s-7-6.3-7-11.5A7 7 0 0 1 19 9.5C19 14.7 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  calendario: 'M4 6.5h16V20H4zM4 10.5h16M8.5 4v4M15.5 4v4',
+  grafico: 'M4 20h16M7 16v-4M11 16V9M15 16v-6M19 16V5',
+  coracao: 'M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10z',
+};
+export interface IconesProps extends Base { icons?: string; labels?: string }
+export function Icones(raw: IconesProps) {
+  const p = withBase({ icons: 'casa,pin,calendario,grafico', labels: '', entrance: 'nenhuma', ...raw });
+  const { u } = useUnit();
+  const names = p.icons.split(',').map((s) => s.trim()).filter((s) => ICONS[s]);
+  const labels = p.labels.split(',').map((s) => s.trim());
+  return (
+    <Stage p={p}>
+      <div style={{ display: 'flex', gap: 5 * u }}>
+        {names.map((n, i) => <IconDraw key={n + i} u={u} d={ICONS[n]!} label={labels[i] || ''} accent={p.color} delay={0.1 + i * 0.18} />)}
+      </div>
+    </Stage>
+  );
+}
+function IconDraw({ u, d, label, accent, delay }: { u: number; d: string; label: string; accent: string; delay: number }) {
+  const draw = useProgress(delay, 0.9, 'apple');
+  const pop = useProgress(delay, 0.5, 'apple_pop');
+  const float = Math.sin((useCurrentFrame() / 30 + delay) * 2.2) * 0.5 * u;
+  return (
+    <div style={{ textAlign: 'center', transform: `translateY(${float}px) scale(${0.6 + 0.4 * pop})`, opacity: Math.min(1, pop * 2) }}>
+      <svg width={14 * u} height={14 * u} viewBox="0 0 24 24" fill="none" style={{ filter: `drop-shadow(0 0 ${1.2 * u}px ${rgba(accent, 0.7)})` }}>
+        <path d={d} stroke={accent} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+      </svg>
+      {label ? <div style={{ fontSize: 3.2 * u, fontWeight: 600, marginTop: 0.6 * u }}>{label}</div> : null}
+    </div>
+  );
+}
+
+// ---------- Seta a apontar ----------
+export interface SetaProps extends Base { label?: string; angle?: number; circle?: boolean }
+export function Seta(raw: SetaProps) {
+  const p = withBase({ label: 'Olha aqui', angle: 0, circle: true, entrance: 'nenhuma', exit: 'desvanecer', ...raw });
+  const { u } = useUnit();
+  const draw = useProgress(0.05, 0.7, 'apple');
+  const ring = useProgress(0.6, 0.7, 'apple');
+  const head = useProgress(0.6, 0.3, 'apple_pop');
+  const labelA = useProgress(0.2, 0.5);
+  const pulse = 1 + 0.04 * Math.sin(useCurrentFrame() / 5);
+  return (
+    <Stage p={p}>
+      <div style={{ position: 'relative', width: 40 * u, height: 24 * u, transform: `rotate(${p.angle}deg)` }}>
+        <svg width={40 * u} height={24 * u} viewBox="0 0 100 60" fill="none" style={{ overflow: 'visible', filter: `drop-shadow(0 0 ${u}px ${rgba(p.color, 0.8)})` }}>
+          <path d="M4 52 C 30 50, 55 40, 80 14" stroke={p.color} strokeWidth={4} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+          <path d="M66 12 L82 12 L80 28" stroke={p.color} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" opacity={head} transform={`translate(${(1 - head) * -4} ${(1 - head) * 4})`} />
+          {p.circle ? <ellipse cx="88" cy="6" rx={14 * pulse} ry={10 * pulse} stroke={p.color} strokeWidth={2.5} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - ring} /> : null}
+        </svg>
+        {p.label ? <div style={{ position: 'absolute', left: 0, top: 24 * u, transform: `rotate(${-p.angle}deg)`, fontSize: 4.4 * u, fontWeight: 700, whiteSpace: 'nowrap', opacity: labelA, textShadow: '0 2px 10px rgba(0,0,0,0.6)' }}>{p.label}</div> : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- CTA comenta VENDER ----------
+export interface CtaProps extends Base { lead?: string; word?: string }
+export function Cta(raw: CtaProps) {
+  const p = withBase({ lead: 'COMENTA', word: 'VENDER', color: '#2F7CF6', y: 0.7, entrance: 'escala', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const bounce = useProgress(0.35, 0.5, 'apple_pop');
+  const wob = Math.sin(f / 4) * 3 * Math.max(0, 1 - f / 45);
+  return (
+    <Stage p={p}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 2 * u }}>
+        <svg width={12 * u} height={12 * u} viewBox="0 0 24 24" fill="none" style={{ transform: `rotate(${wob}deg)` }}>
+          <path d="M4 5.5h16v10H10l-5 4v-4H4z" fill={rgba(p.color, 0.18)} stroke="#fff" strokeWidth={1.6} strokeLinejoin="round" />
+          {[8.5, 12, 15.5].map((cx, i) => <circle key={i} cx={cx} cy={10.5} r={1.1} fill="#fff" opacity={0.4 + 0.6 * Math.max(0, Math.sin(f / 5 - i))} />)}
+        </svg>
+        <div>
+          <div style={{ fontSize: 4.6 * u, fontWeight: 700, letterSpacing: '0.12em' }}>{p.lead}</div>
+          <div style={{ marginTop: 0.6 * u, fontSize: 7.4 * u, fontWeight: 900, padding: `${0.4 * u}px ${2.6 * u}px`, borderRadius: 1.6 * u, background: `linear-gradient(180deg, ${shade(p.color, 0.25)}, ${p.color})`, boxShadow: `0 ${0.6 * u}px ${3 * u}px ${rgba(p.color, 0.6)}`, transform: `scale(${0.5 + 0.5 * bounce}) rotate(${-2 * (1 - bounce)}deg)`, color: '#fff', whiteSpace: 'nowrap' }}>{p.word}</div>
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Barra de progresso ----------
+export interface ProgressoProps extends Base { height?: number }
+export function Progresso(raw: ProgressoProps) {
+  const p = withBase({ height: 0.8, entrance: 'nenhuma', exit: 'nenhuma', ...raw });
+  const { W, u } = useUnit();
+  const f = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const k = f / Math.max(1, durationInFrames - 1);
+  return (
+    <AbsoluteFill style={{ background: p.bg || 'transparent' }}>
+      <div style={{ position: 'absolute', left: 0, top: `${p.y * 100}%`, width: W, height: p.height * u, background: 'rgba(255,255,255,0.18)' }}>
+        <div style={{ width: `${k * 100}%`, height: '100%', background: `linear-gradient(90deg, ${shade(p.color, -0.2)}, ${p.color})`, boxShadow: `0 0 ${1.5 * u}px ${rgba(p.color, 0.8)}` }} />
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+// ---------- Logo reveal ----------
+export interface LogoProps extends Base { text?: string; tagline?: string }
+export function LogoReveal(raw: LogoProps) {
+  const p = withBase({ text: 'ELITE', tagline: 'AGENCY', entrance: 'nenhuma', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const ring = useProgress(0, 0.9, 'apple');
+  const letters = p.text.split('');
+  const flare = useProgress(0.9, 0.7, 'apple');
+  return (
+    <Stage p={p}>
+      <div style={{ position: 'relative', textAlign: 'center' }}>
+        <div style={{ position: 'absolute', left: '50%', top: '42%', width: 60 * u, height: 60 * u, transform: `translate(-50%,-50%) scale(${0.4 + ring * 0.8}) rotate(${f * 0.6}deg)`, borderRadius: '50%', border: `${0.25 * u}px solid ${rgba(p.color, 0.6 * (1 - flare * 0.7))}`, boxShadow: `0 0 ${4 * u}px ${rgba(p.color, 0.4)}` }} />
+        <div style={{ display: 'flex', justifyContent: 'center', fontSize: 13 * u, fontWeight: 900, letterSpacing: '0.08em' }}>
+          {letters.map((ch, i) => <Letter key={i} ch={ch} i={i} u={u} accent={p.color} />)}
+        </div>
+        <div style={{ fontSize: 3.6 * u, fontWeight: 500, letterSpacing: `${0.2 + 0.4 * flare}em`, opacity: flare }}>{p.tagline}</div>
+        <div style={{ position: 'absolute', left: `${-20 + flare * 140}%`, top: 0, bottom: 0, width: 10 * u, background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)', filter: `blur(${u}px)`, opacity: flare < 1 ? 1 : 0, mixBlendMode: 'overlay' }} />
+      </div>
+    </Stage>
+  );
+}
+function Letter({ ch, i, u, accent }: { ch: string; i: number; u: number; accent: string }) {
+  const a = useProgress(0.25 + i * 0.07, 0.6, 'apple_out');
+  return <span style={{ display: 'inline-block', opacity: a, transform: `translateY(${(1 - a) * 5 * u}px)`, filter: `blur(${(1 - a) * u}px)`, ...metal(accent) }}>{ch === ' ' ? ' ' : ch}</span>;
+}
+
+// ---------- Transição (light leak / whip) ----------
+export interface TransicaoProps extends Base { kind?: 'luz' | 'whip' | 'flash' }
+export function Transicao(raw: TransicaoProps) {
+  const p = withBase({ kind: 'luz', entrance: 'nenhuma', exit: 'nenhuma', ...raw });
+  const f = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const { W, H } = useUnit();
+  const k = f / Math.max(1, durationInFrames - 1);
+  const peak = Math.sin(Math.PI * k);
+  if (p.kind === 'flash') return <AbsoluteFill style={{ background: rgba('#FFFFFF', Math.pow(peak, 3)) }} />;
+  if (p.kind === 'whip') {
+    return (
+      <AbsoluteFill style={{ overflow: 'hidden' }}>
+        {Array.from({ length: 14 }, (_, i) => (
+          <div key={i} style={{ position: 'absolute', top: (i / 14) * H, height: H / 14 + 2, left: interpolate(k, [0, 1], [-W * 1.5, W * 1.5]) + random(`w${i}`) * W * 0.4, width: W * (0.8 + random(`l${i}`) * 0.6), background: `linear-gradient(90deg, transparent, ${rgba(p.color, 0.35 + 0.4 * random(`a${i}`))}, rgba(255,255,255,0.7), transparent)`, filter: 'blur(6px)' }} />
+        ))}
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill style={{ mixBlendMode: 'screen' }}>
+      <div style={{ position: 'absolute', inset: '-20%', background: `radial-gradient(ellipse at ${20 + k * 60}% ${30 + 20 * Math.sin(k * 3)}%, ${rgba(p.color, 0.95 * peak)}, transparent 45%), radial-gradient(ellipse at ${80 - k * 50}% 70%, ${rgba('#FF6A3D', 0.7 * peak)}, transparent 40%), radial-gradient(circle at 50% 50%, rgba(255,255,255,${0.5 * Math.pow(peak, 4)}), transparent 60%)`, filter: 'blur(30px)' }} />
+    </AbsoluteFill>
+  );
+}
+
+// ---------- Mapa com pin ----------
+export interface MapaProps extends Base { place?: string; detail?: string }
+export function MapaPin(raw: MapaProps) {
+  const p = withBase({ place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const drop = useProgress(0.3, 0.6, 'apple_pop');
+  const ripple = (f % 45) / 45;
+  const grid = Array.from({ length: 9 }, (_, i) => i);
+  return (
+    <Stage p={p}>
+      <div style={{ ...glass(u, p.color), width: 60 * u, height: 42 * u, position: 'relative', overflow: 'hidden' }}>
+        <svg width="100%" height="100%" viewBox="0 0 100 70" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, opacity: 0.5 }}>
+          {grid.map((i) => <line key={`h${i}`} x1="0" x2="100" y1={i * 9} y2={i * 9 + 4} stroke="rgba(255,255,255,0.12)" strokeWidth="0.3" />)}
+          {grid.map((i) => <line key={`v${i}`} y1="0" y2="70" x1={i * 12} x2={i * 12 + 6} stroke="rgba(255,255,255,0.12)" strokeWidth="0.3" />)}
+          <path d="M-5 50 C 20 40, 35 55, 55 38 S 85 20, 110 28" stroke={rgba(p.color, 0.6)} strokeWidth="1.2" fill="none" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - useProgress(0, 1, 'apple')} />
+          <path d="M-5 20 C 25 25, 40 10, 70 18 S 95 45, 110 50" stroke="rgba(255,255,255,0.25)" strokeWidth="0.8" fill="none" />
+        </svg>
+        <div style={{ position: 'absolute', left: '50%', top: '46%', transform: 'translate(-50%,-50%)' }}>
+          <div style={{ position: 'absolute', left: '50%', top: '100%', width: 10 * u * (1 + ripple * 2), height: 4 * u * (1 + ripple * 2), transform: 'translate(-50%,-50%)', borderRadius: '50%', border: `${0.2 * u}px solid ${rgba(p.color, 1 - ripple)}` }} />
+          <svg width={9 * u} height={11 * u} viewBox="0 0 24 30" style={{ transform: `translateY(${(1 - drop) * -14 * u}px)`, opacity: Math.min(1, drop * 3), filter: `drop-shadow(0 ${0.6 * u}px ${u}px rgba(0,0,0,0.6))` }}>
+            <path d="M12 29s-10-9.3-10-17A10 10 0 0 1 22 12c0 7.7-10 17-10 17z" fill={p.color} />
+            <circle cx="12" cy="12" r="4" fill="#111" />
+          </svg>
+        </div>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 3 * u, textAlign: 'center', opacity: useProgress(0.7, 0.5) }}>
+          <div style={{ fontSize: 5 * u, fontWeight: 800 }}>{p.place}</div>
+          {p.detail ? <div style={{ fontSize: 2.8 * u, color: shade(p.color, 0.2) }}>{p.detail}</div> : null}
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Registry ----------
+export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
+export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
+export type MotionCategory = 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
+export interface MotionTemplate {
+  id: string;
+  label: string;
+  category: MotionCategory;
+  component: ComponentType<Record<string, unknown>>;
+  /** Default length in seconds. */
+  dur: number;
+  defaults: Record<string, unknown>;
+  fields: Field[];
+}
+
+const ENTRANCES: [string, string][] = [['subir', 'Subir + desfoque'], ['escala', 'Escala'], ['desvanecer', 'Desvanecer'], ['mascara', 'Máscara'], ['esquerda', 'Da esquerda'], ['nenhuma', 'Nenhuma']];
+const EXITS: [string, string][] = [['desvanecer', 'Desvanecer'], ['descer', 'Descer'], ['escala', 'Escala'], ['nenhuma', 'Nenhuma']];
+const EASE_OPTS: [string, string][] = [['apple_out', 'Apple'], ['apple', 'Apple suave'], ['apple_pop', 'Apple pop'], ['suave', 'Suave'], ['linear', 'Linear']];
+export const COMMON: Field[] = [
+  { k: 'color', label: 'Cor principal', type: 'color' },
+  { k: 'textColor', label: 'Cor do texto', type: 'color' },
+  { k: 'font', label: 'Fonte', type: 'select', options: [['Montserrat', 'Montserrat'], ['Segoe UI Variable Display', 'Segoe UI'], ['Bahnschrift', 'Bahnschrift'], ['Georgia', 'Georgia'], ['Great Vibes', 'Great Vibes']] },
+  { k: 'entrance', label: 'Entrada', type: 'select', options: ENTRANCES },
+  { k: 'exit', label: 'Saída', type: 'select', options: EXITS },
+  { k: 'ease', label: 'Ease', type: 'select', options: EASE_OPTS },
+  { k: 'x', label: 'Posição X', type: 'number', min: 0, max: 1, step: 0.01 },
+  { k: 'y', label: 'Posição Y', type: 'number', min: 0, max: 1, step: 0.01 },
+  { k: 'scale', label: 'Escala', type: 'number', min: 0.2, max: 3, step: 0.05 },
+];
+const T = (k: string, label: string): Field => ({ k, label, type: 'text' });
+
+export const TEMPLATES: MotionTemplate[] = [
+  { id: 'titulo', label: 'Título cinema', category: 'Títulos', component: TituloCinema as never, dur: 3.5, defaults: { title: 'TÍTULO CINEMA', subtitle: 'SUBTÍTULO' }, fields: [T('title', 'Texto'), T('subtitle', 'Subtítulo')] },
+  { id: 'lower', label: 'Lower third', category: 'Lower thirds', component: LowerThird as never, dur: 4, defaults: { name: 'Nome Apelido', role: 'Consultora imobiliária', y: 0.78, entrance: 'esquerda' }, fields: [T('name', 'Nome'), T('role', 'Cargo')] },
+  { id: 'contador', label: 'Contador de preço', category: 'Números', component: ContadorPreco as never, dur: 3, defaults: { value: 350000, prefix: '', suffix: ' €', subtitle: 'T3 · 120 m² · Setúbal', countDur: 1.6 }, fields: [{ k: 'value', label: 'Valor', type: 'number', min: 0, step: 1000 }, T('prefix', 'Antes'), T('suffix', 'Depois'), T('subtitle', 'Subtítulo'), { k: 'countDur', label: 'Tempo a contar (s)', type: 'number', min: 0.2, max: 6, step: 0.1 }] },
+  { id: 'cartao', label: 'Cartão de imóvel', category: 'Imobiliário', component: CartaoImovel as never, dur: 4, defaults: { price: '350 000 €', typology: 'T3', area: '120 m²', place: 'Setúbal', y: 0.72 }, fields: [T('price', 'Preço'), T('typology', 'Tipologia'), T('area', 'Área'), T('place', 'Local')] },
+  { id: 'lista', label: 'Lista 1-2-3', category: 'Títulos', component: Lista as never, dur: 4, defaults: { title: '', items: 'Visitar o imóvel\nAnalisar a proposta\nFechar negócio', entrance: 'desvanecer' }, fields: [T('title', 'Título'), { k: 'items', label: 'Pontos (um por linha)', type: 'longtext' }] },
+  { id: 'icones', label: 'Ícones animados', category: 'Ícones', component: Icones as never, dur: 3, defaults: { icons: 'casa,pin,calendario,grafico', labels: '', entrance: 'nenhuma' }, fields: [{ k: 'icons', label: 'Ícones (casa, chave, euro, check, pin, calendario, grafico, coracao)', type: 'text' }, T('labels', 'Legendas (vírgulas)')] },
+  { id: 'seta', label: 'Seta a apontar', category: 'Setas', component: Seta as never, dur: 2.5, defaults: { label: 'Olha aqui', angle: 0, circle: true, entrance: 'nenhuma', exit: 'desvanecer' }, fields: [T('label', 'Texto'), { k: 'angle', label: 'Ângulo', type: 'number', min: -180, max: 180, step: 5 }, { k: 'circle', label: 'Círculo no fim', type: 'bool' }] },
+  { id: 'cta', label: 'CTA comenta VENDER', category: 'CTA', component: Cta as never, dur: 3, defaults: { lead: 'COMENTA', word: 'VENDER', color: '#2F7CF6', y: 0.7, entrance: 'escala' }, fields: [T('lead', 'Texto'), T('word', 'Palavra')] },
+  { id: 'progresso', label: 'Barra de progresso', category: 'Títulos', component: Progresso as never, dur: 30, defaults: { y: 0.985, height: 0.8, entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'height', label: 'Espessura', type: 'number', min: 0.2, max: 3, step: 0.1 }] },
+  { id: 'logo', label: 'Logo reveal', category: 'Títulos', component: LogoReveal as never, dur: 3, defaults: { text: 'ELITE', tagline: 'AGENCY', entrance: 'nenhuma' }, fields: [T('text', 'Marca'), T('tagline', 'Assinatura')] },
+  { id: 'transicao', label: 'Transição de luz', category: 'Transições', component: Transicao as never, dur: 1, defaults: { kind: 'luz', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['luz', 'Light leak'], ['whip', 'Whip'], ['flash', 'Flash']] }] },
+  { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
+];
+
+export const templateById = (id: string): MotionTemplate | undefined => TEMPLATES.find((t) => t.id === id);

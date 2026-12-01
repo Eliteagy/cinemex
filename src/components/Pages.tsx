@@ -342,11 +342,94 @@ const LAYOUTS: [EditLayout, string, string][] = [
   ['cima', '⬒', 'Visor em cima (vertical)'],
 ];
 
+/** Sizes of the Editar page's regions (fractions), per layout: col = the viewer's width (the
+ * timeline's width when the viewer is on top), row = the panel's height (the viewer's when on top). */
+const SPLIT_DEFAULT: Record<EditLayout, { col: number; row: number }> = { esquerda: { col: 0.425, row: 0.5 }, direita: { col: 0.425, row: 0.5 }, cima: { col: 0.72, row: 0.56 } };
+const clampF = (v: number) => Math.max(0.15, Math.min(0.85, v));
+type Split = { col: number; row: number };
+function useSplit(layout: EditLayout): [Split, (p: Partial<Split>) => void, () => void] {
+  const key = `cinemex.edit.split.${layout}`;
+  const read = (): Split => {
+    try {
+      const j = JSON.parse(localStorage.getItem(key) || 'null');
+      if (j && Number.isFinite(j.col) && Number.isFinite(j.row)) return { col: clampF(j.col), row: clampF(j.row) };
+    } catch {
+      /* private mode */
+    }
+    return SPLIT_DEFAULT[layout];
+  };
+  const [v, setV] = useState<Split>(read);
+  useEffect(() => setV(read()), [layout]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (n: Split) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(n));
+    } catch {
+      /* private mode */
+    }
+  };
+  const set = (p: Partial<Split>) =>
+    setV((o) => {
+      const n = { col: clampF(p.col ?? o.col), row: clampF(p.row ?? o.row) };
+      save(n);
+      return n;
+    });
+  const reset = () => {
+    setV(SPLIT_DEFAULT[layout]);
+    save(SPLIT_DEFAULT[layout]);
+  };
+  return [v, set, reset];
+}
+
+/** Drag bars between the regions (like DaVinci): drag to resize, double-click to reset. */
+function Splitters({ layout, split, set, reset, root }: { layout: EditLayout; split: { col: number; row: number }; set: (p: Partial<{ col: number; row: number }>) => void; reset: () => void; root: React.RefObject<HTMLDivElement | null> }) {
+  const start = (axis: 'col' | 'row') => (e: React.PointerEvent) => {
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    document.body.classList.add(axis === 'col' ? 'resizing-col' : 'resizing-row');
+    const move = (ev: PointerEvent) => {
+      const r = root.current?.getBoundingClientRect();
+      if (!r) return;
+      const fx = (ev.clientX - r.left) / r.width;
+      const fy = (ev.clientY - r.top) / r.height;
+      if (axis === 'col') set({ col: layout === 'direita' ? 1 - fx : fx });
+      else set({ row: fy });
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      document.body.classList.remove('resizing-col', 'resizing-row');
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+  };
+  const pc = (v: number) => `${v * 100}%`;
+  const { col, row } = split;
+  // Vertical bar (between the side columns) and horizontal bar (inside the side that is split).
+  const vx = layout === 'direita' ? 1 - col : col;
+  const v = layout === 'cima' ? { left: pc(col), top: pc(row), bottom: 0 } : { left: pc(vx), top: 0, bottom: 0 };
+  const h = layout === 'esquerda' ? { left: pc(col), right: 0, top: pc(row) } : layout === 'direita' ? { left: 0, right: pc(col), top: pc(row) } : { left: 0, right: 0, top: pc(row) };
+  return (
+    <>
+      <div className="pk-split v" style={v} onPointerDown={start('col')} onDoubleClick={reset} title="Arrasta para mudar a largura (duplo clique: repor)" role="separator" aria-orientation="vertical" />
+      <div className="pk-split h" style={h} onPointerDown={start('row')} onDoubleClick={reset} title="Arrasta para mudar a altura (duplo clique: repor)" role="separator" aria-orientation="horizontal" />
+    </>
+  );
+}
+
 export function EditPage() {
   const [tab, setTab] = useTab<'inspector' | 'media' | 'fonte' | 'ia' | 'effects' | 'packs' | 'voice'>('edit.right', 'inspector');
   const [layout, setLayout] = useTab<EditLayout>('edit.layout', 'esquerda');
+  const [split, setSplit, resetSplit] = useSplit(layout);
+  const root = useRef<HTMLDivElement>(null);
+  const fr = (a: number) => `minmax(0, ${a}fr) minmax(0, ${1 - a}fr)`;
+  const grid =
+    layout === 'cima'
+      ? { gridTemplateColumns: fr(split.col), gridTemplateRows: fr(split.row) }
+      : { gridTemplateColumns: layout === 'direita' ? fr(1 - split.col) : fr(split.col), gridTemplateRows: fr(split.row) };
   return (
-    <div className={`pk-page pk-edit lay-${layout}`}>
+    <div ref={root} className={`pk-page pk-edit lay-${layout}`} style={grid}>
+      <Splitters layout={layout} split={split} set={setSplit} reset={resetSplit} root={root} />
       <Box
         className="pk-viewer"
         title="Timeline"

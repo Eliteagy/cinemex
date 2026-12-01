@@ -2019,3 +2019,14 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .mo-quad { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .mo-quad polygon { fill: rgba(47,124,246,0.08); stroke: var(--accent); stroke-width: 0.004; stroke-dasharray: 0.012 0.008; vector-effect: non-scaling-stroke; }
 .mo-corner.quad { border-radius: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; cursor: move; }
+/* Editar: drag bars between viewer, panel and timeline (like DaVinci) */
+.pk-edit { position: relative; }
+.pk-split { position: absolute; z-index: 5; }
+.pk-split.v { width: 10px; margin-left: -5px; cursor: col-resize; }
+.pk-split.h { height: 10px; margin-top: -5px; cursor: row-resize; }
+.pk-split::after { content: ''; position: absolute; border-radius: 2px; background: transparent; transition: background 0.12s; }
+.pk-split.v::after { left: 4px; width: 2px; top: 0; bottom: 0; }
+.pk-split.h::after { top: 4px; height: 2px; left: 0; right: 0; }
+.pk-split:hover::after { background: var(--accent); }
+body.resizing-col, body.resizing-col * { cursor: col-resize !important; user-select: none; }
+body.resizing-row, body.resizing-row * { cursor: row-resize !important; user-select: none; }

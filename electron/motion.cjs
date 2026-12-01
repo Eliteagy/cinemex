@@ -150,12 +150,16 @@ function createMotion(userData) {
     const bin = findRaea();
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cmx-raea-'));
     try {
-      for (const f of ['kit.tsx', 'templates.tsx', 'view.tsx']) {
+      for (const f of ['kit.tsx', 'templates.tsx']) {
         let src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/from 'remotion'/g, "from 'raea'");
         if (f === 'templates.tsx') src = src.replace(/^import \{ CUSTOM_EXAMPLE, CustomMotion \} from '\.\/custom';$/m, "const CUSTOM_EXAMPLE = ''; const CustomMotion = () => null;");
-        if (f === 'view.tsx') src = src.replace(/useRenderFonts\(\);/, '');
         fs.writeFileSync(path.join(work, f), src);
       }
+      // view.tsx without the Remotion-only font loader (delayRender, staticFile): raea uses the PC's fonts.
+      fs.writeFileSync(
+        path.join(work, 'view.tsx'),
+        "import { AbsoluteFill } from 'raea';\nimport { templateById } from './templates';\nexport function MotionView({ tpl, props }: { tpl: string; props: Record<string, unknown> }) {\n  const t = templateById(tpl);\n  if (!t) return <AbsoluteFill />;\n  const C = t.component;\n  return <C {...t.defaults} {...props} />;\n}\n",
+      );
       const frames = Math.max(1, Math.round(m.dur * m.fps));
       fs.writeFileSync(
         path.join(work, 'entry.tsx'),

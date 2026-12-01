@@ -9,7 +9,7 @@ import { Base, Stage, glass, metal, rgba, shade, useProgress, useUnit, withBase 
 export interface TituloProps extends Base { title?: string; subtitle?: string }
 export function TituloCinema(raw: TituloProps) {
   const p = withBase({ title: 'TÍTULO CINEMA', subtitle: '', ...raw });
-  const { u } = useUnit();
+  const { u, W } = useUnit();
   const sweep = useProgress(0.3, 1.2, 'apple');
   const track = interpolate(useProgress(0, 2.5, 'apple_out'), [0, 1], [1.2, 0.35]);
   const line = useProgress(0.4, 0.8);
@@ -17,7 +17,7 @@ export function TituloCinema(raw: TituloProps) {
   return (
     <Stage p={p}>
       <div style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-        <div style={{ position: 'relative', fontSize: 9 * u, fontWeight: 800, letterSpacing: `${track}em`, ...metal(p.color) }}>
+        <div style={{ position: 'relative', fontSize: Math.min(9 * u, (W * 0.86) / Math.max(4, p.title.length * (0.72 + track))), fontWeight: 800, letterSpacing: `${track}em`, ...metal(p.color) }}>
           {p.title}
           <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(100deg, transparent ${sweep * 120 - 30}%, rgba(255,255,255,0.75) ${sweep * 120 - 15}%, transparent ${sweep * 120}%)`, mixBlendMode: 'overlay', WebkitBackgroundClip: 'text', backgroundClip: 'text' }} />
         </div>

@@ -8,7 +8,7 @@ import { Player, Thumbnail } from '@remotion/player';
 import { FrameCtl, MotionFrame, type Box as GBox } from './MotionFrame';
 import { checkMotionCode } from '../../motion/custom';
 import { useEditor } from '../store';
-import { applyMotion, cleanSpec, motionBehindPerson, motionEngine, pinMotion, renderMotion, ringAroundPerson, unpinMotion } from '../motionActions';
+import { DEFAULT_QUAD, applyMotion, cleanSpec, glueMotion, motionBehindPerson, motionEngine, pinMotion, renderMotion, ringAroundPerson, unglueMotion, unpinMotion } from '../motionActions';
 import { fmtTime } from '../lib/project';
 import { motionHide } from '../engine/player';
 import { Viewer } from './Viewer';
@@ -110,7 +110,7 @@ export function MotionPage() {
         onTab={(t) => setMode(t as Mode)}
         extra={<span className="pk-meta">{tpl.label} · {canvas.w}×{canvas.h}</span>}
       >
-        <Stage mode={mode} draft={draft} props={props} fps={fps} player={player} onMove={(x, y) => set({ x, y })} onScale={(scale) => set({ scale })} />
+        <Stage mode={mode} draft={draft} props={props} fps={fps} player={player} onMove={(x, y) => set({ x, y })} onScale={(scale) => set({ scale })} onQuad={(quad) => set({ quad, warp: undefined })} />
       </Box>
       <Box
         className="mo-right"
@@ -123,7 +123,7 @@ export function MotionPage() {
       >
         {right === 'props' && <BrandBar onApply={(b) => set(brandProps(b))} />}
         {right === 'props' ? <Props tpl={tpl} draft={draft} mode={mode} onProps={set} onDur={(dur) => setDraft((d) => ({ ...d, dur }))} /> : <Code draft={draft} onDraft={setDraft} />}
-        <Apply draft={draft} mode={mode} props={props} onDone={(clipId) => setDraft((d) => ({ ...d, clipId }))} />
+        <Apply draft={draft} mode={mode} props={props} onDone={(clipId) => setDraft((d) => ({ ...d, clipId }))} onDraftProps={set} />
       </Box>
       <div className="pk-bottom">
         <MotionTimeline draft={draft} fps={fps} player={player} />
@@ -271,6 +271,42 @@ function Generate({ onDraft }: { onDraft: (d: Draft) => void }) {
   );
 }
 
+/** The surface the motion is glued to: 4 corners to drag onto a wall, floor or façade. */
+function QuadBox({ quad, onQuad }: { quad: [number, number][]; onQuad: (q: [number, number][]) => void }) {
+  const drag = useRef<number | null>(null);
+  const at = (e: RPointerEvent) => {
+    const r = ((e.currentTarget as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
+    return [Math.round(((e.clientX - r.left) / r.width) * 1000) / 1000, Math.round(((e.clientY - r.top) / r.height) * 1000) / 1000] as [number, number];
+  };
+  return (
+    <>
+      <svg className="mo-quad" viewBox="0 0 1 1" preserveAspectRatio="none">
+        <polygon points={quad.map(([x, y]) => `${x},${y}`).join(' ')} />
+      </svg>
+      {quad.map(([x, y], i) => (
+        <i
+          key={i}
+          className="mo-corner quad"
+          style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+          title="Arrasta este canto para o canto da superfície"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            drag.current = i;
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (drag.current === null) return;
+            const q = quad.map((p) => [...p]) as [number, number][];
+            q[drag.current] = at(e);
+            onQuad(q);
+          }}
+          onPointerUp={() => (drag.current = null)}
+        />
+      ))}
+    </>
+  );
+}
+
 /** Corner handles around the graphic: dragging a corner scales it from its centre. */
 function ScaleBox({ box, scale, cx, cy, onScale }: { box: NonNullable<GBox>; scale: number; cx: number; cy: number; onScale: (s: number) => void }) {
   const start = useRef<{ d: number; s: number } | null>(null);
@@ -311,7 +347,7 @@ function ScaleBox({ box, scale, cx, cy, onScale }: { box: NonNullable<GBox>; sca
 }
 
 // ------------------------------------------------------------------ Stage
-function Stage({ mode, draft, props, fps, player, onMove, onScale }: { mode: Mode; draft: Draft; props: Record<string, unknown>; fps: number; player: FrameCtl; onMove: (x: number, y: number) => void; onScale: (s: number) => void }) {
+function Stage({ mode, draft, props, fps, player, onMove, onScale, onQuad }: { mode: Mode; draft: Draft; props: Record<string, unknown>; fps: number; player: FrameCtl; onMove: (x: number, y: number) => void; onScale: (s: number) => void; onQuad: (q: [number, number][]) => void }) {
   const canvas = useEditor((s) => s.project.canvas);
   const wrap = useRef<HTMLDivElement>(null);
   const [rect, setRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -407,7 +443,8 @@ function Stage({ mode, draft, props, fps, player, onMove, onScale }: { mode: Mod
           >
             <i className="mo-handle" style={{ left: `${px * 100}%`, top: `${py * 100}%` }} />
           </div>
-          {box && box.w > 0.01 && box.w < 1.2 && <ScaleBox box={box} scale={Number(props.scale ?? 1)} cx={px} cy={py} onScale={onScale} />}
+          {box && box.w > 0.01 && box.w < 1.2 && !Array.isArray(props.quad) && <ScaleBox box={box} scale={Number(props.scale ?? 1)} cx={px} cy={py} onScale={onScale} />}
+          {Array.isArray(props.quad) && <QuadBox quad={props.quad as [number, number][]} onQuad={onQuad} />}
         </div>
       )}
       <div className="mo-transport">
@@ -502,7 +539,7 @@ function Code({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => void })
 }
 
 // ------------------------------------------------------------------ Apply
-function Apply({ draft, mode, props, onDone }: { draft: Draft; mode: Mode; props: Record<string, unknown>; onDone: (clipId: string) => void }) {
+function Apply({ draft, mode, props, onDone, onDraftProps }: { draft: Draft; mode: Mode; props: Record<string, unknown>; onDone: (clipId: string) => void; onDraftProps: (p: Record<string, unknown>) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => window.ec.onMotionProgress((p) => setBusy(p.stage === 'bundle' ? `A preparar o motor… ${Math.round(p.progress * 100)} %` : `A renderizar… ${Math.round(p.progress * 100)} %`)), []);
   const spec = (): MotionSpec => ({ tpl: draft.tpl, props: mode === 'cena' ? { ...draft.props, bg: props.bg } : draft.props, dur: draft.dur });
@@ -564,6 +601,7 @@ function Apply({ draft, mode, props, onDone }: { draft: Draft; mode: Mode; props
           Exportar cena (MP4)
         </button>
       )}
+      {mode === 'video' && <GlueButtons draft={draft} busy={Boolean(busy)} setBusy={setBusy} onDraft={onDraftProps} />}
       {draft.clipId && <PinButtons clipId={draft.clipId} busy={Boolean(busy)} setBusy={setBusy} />}
       {draft.clipId && mode === 'video' && (
         <button
@@ -607,6 +645,41 @@ function Apply({ draft, mode, props, onDone }: { draft: Draft; mode: Mode; props
         <button className="btn ghost" onClick={() => (st().select(null), (motionHide.id = ''))}>
           Novo motion
         </button>
+      )}
+    </div>
+  );
+}
+
+/** Glue the motion to a surface in perspective (4 corners), then follow that surface. */
+function GlueButtons({ draft, busy, setBusy, onDraft }: { draft: Draft; busy: boolean; setBusy: (s: string | null) => void; onDraft: (p: Record<string, unknown>) => void }) {
+  const glued = Array.isArray(draft.props.quad);
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label);
+    try {
+      await fn();
+    } catch (e) {
+      st().setStatus((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="mo-row2">
+      {!glued ? (
+        <button className="btn" disabled={busy} title="O motion fica dentro de 4 cantos que arrastas para uma parede, chão ou fachada (perspetiva)" onClick={() => onDraft({ quad: DEFAULT_QUAD })}>
+          Colar a uma superfície
+        </button>
+      ) : (
+        <>
+          {draft.clipId && (
+            <button className="btn" disabled={busy} title="Segue a superfície no vídeo por baixo: o motion fica colado nela, em perspetiva. Mantém-no dentro de um só plano." onClick={() => void run('A seguir a superfície…', () => glueMotion(draft.clipId!))}>
+              Seguir a superfície
+            </button>
+          )}
+          <button className="btn ghost" disabled={busy} onClick={() => (draft.clipId ? void run('A tirar a perspetiva…', () => unglueMotion(draft.clipId!)) : undefined, onDraft({ quad: undefined, warp: undefined }))}>
+            Tirar perspetiva
+          </button>
+        </>
       )}
     </div>
   );

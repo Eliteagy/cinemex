@@ -33,7 +33,7 @@ function clean(req) {
   const tpl = String(req?.tpl || '');
   if (!/^[a-z0-9_-]{1,40}$/.test(tpl)) throw new Error('Modelo inválido.');
   const props = req?.props && typeof req.props === 'object' ? JSON.parse(JSON.stringify(req.props)) : {};
-  if (JSON.stringify(props).length > 20000) throw new Error('Propriedades demasiado grandes.');
+  if (JSON.stringify(props).length > 120000) throw new Error('Propriedades demasiado grandes.');
   const even = (n) => Math.round(n / 2) * 2;
   return { tpl, props, w: even(num(req?.w, 64, 3840, 1080)), h: even(num(req?.h, 64, 3840, 1920)), fps: Math.round(num(req?.fps, 1, 60, 30)), dur: num(req?.dur, 0.1, 120, 3) };
 }
@@ -108,7 +108,7 @@ function createMotion(userData) {
     // raea (GPU, no browser) when chosen and installed; any failure falls back to Remotion.
     // Motions written as code stay on Remotion (they are compiled in the page with sucrase).
     // raea draws with the PC's installed fonts only: motions using the shipped fonts stay on Remotion.
-    const shipped = ['neon', 'retro', 'anel3d'].includes(m.tpl) || ['Neonderthaw', 'Monoton', 'Kanit', 'Great Vibes'].includes(String(m.props.font || ''));
+    const shipped = Boolean(m.props.warp || m.props.quad) || ['neon', 'retro', 'anel3d'].includes(m.tpl) || ['Neonderthaw', 'Monoton', 'Kanit', 'Great Vibes'].includes(String(m.props.font || ''));
     if (engine === 'raea' && m.tpl !== 'custom' && !shipped && findRaea()) {
       try {
         await renderRaea(m, file, alpha, { onProgress, signal });

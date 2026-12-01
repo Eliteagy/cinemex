@@ -25,7 +25,7 @@ test('clean rejects odd template ids and clamps numbers', () => {
 });
 
 test('clean refuses huge props', () => {
-  assert.throws(() => clean({ tpl: 'titulo', props: { t: 'x'.repeat(30000) } }));
+  assert.throws(() => clean({ tpl: 'titulo', props: { t: 'x'.repeat(130000) } }));
 });
 
 test('sourceHash is stable', () => {

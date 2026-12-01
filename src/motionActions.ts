@@ -157,3 +157,41 @@ export async function ringAroundPerson(raw: MotionSpec, start = st().playhead) {
   st().setStatus('Anel à volta da pessoa: metade de trás atrás dela, metade da frente à frente.');
   return { back: back.clipId, front: front.clipId };
 }
+
+/** Default surface for "Colar a uma superfície": a wide quad in the middle of the frame. */
+export const DEFAULT_QUAD: [number, number][] = [
+  [0.22, 0.36],
+  [0.78, 0.33],
+  [0.8, 0.52],
+  [0.2, 0.55],
+];
+
+/**
+ * "Seguir a superfície": the marked quad (props.quad) is tracked as a plane in the picture under the
+ * motion (engine/track.py --quad, homographies), the motion is rendered again in perspective
+ * following it (props.warp). Keep the motion inside one shot.
+ */
+export async function glueMotion(clipId: string) {
+  const s = st();
+  const clip = s.project.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
+  if (!clip?.motion) throw new Error('Escolhe um motion que já esteja na timeline.');
+  const quad = (clip.motion.props.quad as [number, number][] | undefined) ?? DEFAULT_QUAD;
+  const { project } = underProject(s.project, clipId);
+  s.setStatus('A seguir a superfície…', true);
+  const r = await window.ec.trackMotion(project, 0.5, 0.5, quad);
+  const warp = r.keys.filter((k) => Array.isArray(k.h) && k.h.length === 9).map((k) => ({ t: Math.round(k.t * 1000) / 1000, h: k.h!.map((v) => Math.round(v * 1e6) / 1e6) }));
+  if (warp.length < 2) throw new Error('Não consegui seguir essa superfície (pouca textura?). Marca uma zona com mais detalhe.');
+  const out = await applyMotion({ ...clip.motion, props: { ...clip.motion.props, quad, warp } }, { clipId });
+  st().setStatus(`Colado à superfície (${warp.length} pontos). Vê no Editar.`);
+  return { clipId: out.clipId, keys: warp.length };
+}
+
+/** Removes the perspective and the surface tracking (re-renders flat). */
+export async function unglueMotion(clipId: string) {
+  const clip = st().project.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
+  if (!clip?.motion) return;
+  const props = { ...clip.motion.props };
+  delete props.quad;
+  delete props.warp;
+  await applyMotion({ ...clip.motion, props }, { clipId });
+}

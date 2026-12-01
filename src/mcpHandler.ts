@@ -8,7 +8,7 @@ import { useEditor } from './store';
 import { useTl } from './tlstyle';
 import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
-import { applyMotion, motionBehindPerson, motionCatalogue, pinMotion, ringAroundPerson, unpinMotion } from './motionActions';
+import { applyMotion, glueMotion, motionBehindPerson, motionCatalogue, pinMotion, ringAroundPerson, unglueMotion, unpinMotion } from './motionActions';
 import { applyShake } from './shakeActions';
 import { editorialEdit } from './youtubeActions';
 import { templateById } from '../motion/templates';
@@ -758,6 +758,18 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       return motionBehindPerson(s(a.clip_id) ?? '', n(a.x) ?? 0.5, n(a.y) ?? 0.45);
     case 'ring_around_person':
       return ringAroundPerson({ tpl: 'anel3d', props: { ...(a.props && typeof a.props === 'object' ? (a.props as Record<string, unknown>) : {}), text: s(a.text) ?? '' }, dur: n(a.duration) ?? 4 }, n(a.start) ?? S().playhead);
+    case 'glue_motion': {
+      const id = s(a.clip_id) ?? '';
+      if (a.unglue === true) {
+        await unglueMotion(id);
+        return { clip_id: id, glued: false };
+      }
+      if (Array.isArray(a.quad) && a.quad.length === 4) {
+        const clip = S().project.tracks.flatMap((t) => t.clips).find((c) => c.id === id);
+        if (clip?.motion) S().updateClip(id, { motion: { ...clip.motion, props: { ...clip.motion.props, quad: (a.quad as unknown[]).map((p) => (Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [0, 0])) } } });
+      }
+      return { clip_id: id, glued: true, ...(await glueMotion(id)) };
+    }
     case 'pin_motion': {
       const id = s(a.clip_id) ?? '';
       if (a.unpin === true) {

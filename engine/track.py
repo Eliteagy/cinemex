@@ -100,5 +100,78 @@ def main():
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and "--quad" not in sys.argv:
     sys.exit(main())
+
+
+# ---------------------------------------------------------------- perspective (planar) tracking
+def track_plane(video, quad, step=2):
+    """Homographies of a flat surface (wall, floor, façade) from the first frame to each frame.
+    quad: 4 corners (fractions) of the surface at the first frame. Keys every `step` frames with h as
+    a 3x3 list in frame fractions (maps first-frame points to frame t)."""
+    cap = cv2.VideoCapture(video)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    ok, frame = cap.read()
+    if not ok:
+        return {"error": "vídeo vazio"}
+    h0, w0 = frame.shape[:2]
+    k = 960.0 / max(w0, h0) if max(w0, h0) > 960 else 1.0
+    small = lambda f: cv2.resize(f, (int(w0 * k), int(h0 * k)), interpolation=cv2.INTER_AREA) if k != 1.0 else f
+    prev = cv2.cvtColor(small(frame), cv2.COLOR_BGR2GRAY)
+    sh, sw = prev.shape
+    poly = np.array([[x * sw, y * sh] for x, y in quad], np.float32)
+
+    def feats(gray, poly_px):
+        mask = np.zeros(gray.shape, np.uint8)
+        # A little bigger than the surface: more texture to hold on to.
+        c = poly_px.mean(axis=0)
+        grown = (c + (poly_px - c) * 1.25).astype(np.int32)
+        cv2.fillConvexPoly(mask, grown, 255)
+        p = cv2.goodFeaturesToTrack(gray, maxCorners=300, qualityLevel=0.005, minDistance=6, mask=mask, blockSize=7)
+        return p if p is not None else np.empty((0, 1, 2), np.float32)
+
+    S = np.diag([sw, sh, 1.0])
+    Sinv = np.diag([1.0 / sw, 1.0 / sh, 1.0])
+    total = np.eye(3)
+    pts = feats(prev, poly)
+    keys = [{"t": 0.0, "h": [1, 0, 0, 0, 1, 0, 0, 0, 1]}]
+    lk = dict(winSize=(21, 21), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+    n = 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        n += 1
+        gray = cv2.cvtColor(small(frame), cv2.COLOR_BGR2GRAY)
+        if len(pts) >= 8:
+            nxt, st, _ = cv2.calcOpticalFlowPyrLK(prev, gray, pts, None, **lk)
+            good = st.ravel() == 1
+            p0 = pts.reshape(-1, 2)[good]
+            p1 = nxt.reshape(-1, 2)[good]
+            if len(p1) >= 8:
+                Hs, inl = cv2.findHomography(p0, p1, cv2.RANSAC, 3.0)
+                if Hs is not None:
+                    total = Hs @ total
+                    keep = inl.ravel() == 1 if inl is not None else np.ones(len(p1), bool)
+                    pts = p1[keep].reshape(-1, 1, 2).astype(np.float32)
+                else:
+                    pts = p1.reshape(-1, 1, 2).astype(np.float32)
+            else:
+                pts = np.empty((0, 1, 2), np.float32)
+        if len(pts) < 40:
+            cur = cv2.perspectiveTransform(poly.reshape(-1, 1, 2), total).reshape(-1, 2)
+            more = feats(gray, cur.astype(np.float32))
+            pts = np.concatenate([pts, more]) if len(pts) else more
+        prev = gray
+        if n % step == 0:
+            Hf = Sinv @ total @ S
+            Hf = Hf / Hf[2, 2]
+            keys.append({"t": round(n / fps, 4), "h": [round(float(v), 6) for v in Hf.ravel()]})
+    return {"fps": fps, "w": w0, "h": h0, "keys": keys}
+
+
+if __name__ == "__main__" and "--quad" in sys.argv:
+    # usage: python engine/track.py <video> --quad x0,y0,x1,y1,x2,y2,x3,y3
+    v = sys.argv[1]
+    q = [float(x) for x in sys.argv[sys.argv.index("--quad") + 1].split(",")]
+    print(json.dumps(track_plane(v, [(q[0], q[1]), (q[2], q[3]), (q[4], q[5]), (q[6], q[7])])))

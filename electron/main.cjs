@@ -274,7 +274,7 @@ function handlers() {
   ipcMain.handle('motion:raea', () => Boolean(require('./motion.cjs').findRaea()));
   // "Prender ao cenário": render the picture under the motion (sub-project from src/lib/trackrange.js),
   // then follow the point with engine/track.py (OpenCV, in the matte venv).
-  ipcMain.handle('motion:track', async (e, sub, x, y) => {
+  ipcMain.handle('motion:track', async (e, sub, x, y, quad) => {
     const send = (msg) => !e.sender.isDestroyed() && e.sender.send('motion:progress', msg);
     const px = Number(x);
     const py = Number(y);
@@ -294,7 +294,7 @@ function handlers() {
       await runExport(sub, file, { encoder: 'libx264', quality: 'leve', onProgress: (p) => send({ stage: 'render', progress: 0.7 * (Number(p?.progress ?? p) || 0) }) });
       send({ stage: 'render', progress: 0.75, note: 'A seguir o ponto…' });
       const out = await new Promise((res, rej) =>
-        require('node:child_process').execFile(venvPy, ['-E', '-P', path.join(__dirname, '..', 'engine', 'track.py'), file, String(px), String(py)], { windowsHide: true, timeout: 600_000, maxBuffer: 16 * 1024 * 1024 }, (err, o, se) => (err ? rej(new Error(`Seguir: ${String(se || err.message).trim().split('\n').pop()}`)) : res(String(o)))),
+        require('node:child_process').execFile(venvPy, ['-E', '-P', path.join(__dirname, '..', 'engine', 'track.py'), file, ...(Array.isArray(quad) && quad.length === 4 && quad.every((p) => Array.isArray(p) && p.every((v) => Number.isFinite(Number(v)) && Number(v) >= -0.5 && Number(v) <= 1.5)) ? ['--quad', quad.flat().map(Number).join(',')] : [String(px), String(py)])], { windowsHide: true, timeout: 600_000, maxBuffer: 16 * 1024 * 1024 }, (err, o, se) => (err ? rej(new Error(`Seguir: ${String(se || err.message).trim().split('\n').pop()}`)) : res(String(o)))),
       );
       const j = JSON.parse(out);
       if (j.error) throw new Error(j.error);

@@ -670,10 +670,101 @@ export function Fita(raw: FitaProps) {
   );
 }
 
+// ---------- Colagem estilo explicador (idea from Eight Senses' Vox-style collage) ----------
+// Paper, torn strips, cut-out letters, tape and a red marker, moving on 12 fps "stop-motion" steps.
+export interface ColagemProps extends Base { kind?: 'manchete' | 'recortes' | 'citacao'; title?: string; sub?: string; paper?: boolean; marker?: string }
+export function Colagem(raw: ColagemProps) {
+  const p = withBase({ kind: 'manchete', title: 'O preço das casas subiu 40 %', sub: 'Em 5 anos, em Setúbal', paper: true, marker: '#E0352B', color: '#E9DFC8', textColor: '#1B1A17', font: 'Georgia', entrance: 'nenhuma', exit: 'nenhuma', ...raw });
+  const { W, H, u } = useUnit();
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  // Stop-motion: everything moves on 12 fps steps with a little hand jitter.
+  const step = Math.floor((f / fps) * 12);
+  const jit = (k: string, a = 1) => (random(`${k}${step}`) - 0.5) * a * 0.35 * u;
+  const tStep = step / 12;
+  const appear = (from: number) => (tStep >= from ? 1 : 0);
+  const paperBg = p.paper ? (
+    <AbsoluteFill style={{ background: `radial-gradient(120% 90% at 30% 20%, ${shade(p.color, 0.25)}, ${p.color} 55%, ${shade(p.color, -0.18)})` }}>
+      <AbsoluteFill style={{ opacity: 0.25, mixBlendMode: 'multiply', backgroundImage: `repeating-radial-gradient(circle at ${(step * 13) % 100}% ${(step * 29) % 100}%, rgba(80,60,30,0.5) 0 1px, transparent 1px 4px)` }} />
+      <AbsoluteFill style={{ opacity: 0.18, backgroundImage: 'radial-gradient(rgba(0,0,0,0.6) 1px, transparent 1.4px)', backgroundSize: `${1.6 * u}px ${1.6 * u}px`, maskImage: 'linear-gradient(135deg, transparent 55%, #000)', WebkitMaskImage: 'linear-gradient(135deg, transparent 55%, #000)' }} />
+    </AbsoluteFill>
+  ) : null;
+  const torn = (top: number, h: number, color: string, rot: number, key: string) => (
+    <div
+      style={{
+        position: 'absolute',
+        left: -0.05 * W,
+        width: 1.1 * W,
+        top: top * H,
+        height: h * H,
+        background: color,
+        transform: `rotate(${rot}deg) translate(${jit(key)}px, ${jit(key + 'y')}px)`,
+        clipPath: `polygon(${Array.from({ length: 24 }, (_, i) => `${(i / 23) * 100}% ${random(`${key}t${i}`) * 9}%`).join(',')}, ${Array.from({ length: 24 }, (_, i) => `${100 - (i / 23) * 100}% ${100 - random(`${key}b${i}`) * 9}%`).join(',')})`,
+        boxShadow: '0 6px 18px rgba(0,0,0,0.25)',
+      }}
+    />
+  );
+  const tape = (x: number, y: number, rot: number) => <div style={{ position: 'absolute', left: x, top: y, width: 16 * u, height: 4.5 * u, background: 'rgba(255,248,220,0.6)', transform: `rotate(${rot}deg)`, boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }} />;
+  let body: ReactNode = null;
+  if (p.kind === 'recortes') {
+    // Ransom-note words: each letter cut from a different paper.
+    const papers = ['#FFFFFF', '#F2E3B3', '#1B1A17', '#E0352B', '#D9D2C3', '#F7C948'];
+    const fonts = ['Georgia', 'Arial Black', 'Courier New', 'Times New Roman', 'Impact', 'Verdana'];
+    const letters = Array.from(p.title);
+    body = (
+      <div style={{ position: 'absolute', left: '50%', top: `${p.y * 100}%`, transform: 'translate(-50%,-50%)', width: 0.86 * W, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 0.8 * u }}>
+        {letters.map((ch, i) => {
+          if (ch === ' ') return <span key={i} style={{ width: 3 * u }} />;
+          const bg = papers[Math.floor(random(`p${i}`) * papers.length)]!;
+          const dark = bg === '#1B1A17' || bg === '#E0352B';
+          return (
+            <span key={i} style={{ opacity: appear(i * 0.05), padding: `${0.4 * u}px ${0.9 * u}px`, background: bg, color: dark ? '#FFFFFF' : '#1B1A17', fontFamily: fonts[Math.floor(random(`f${i}`) * fonts.length)], fontWeight: 900, fontSize: (7 + random(`s${i}`) * 4) * u, transform: `rotate(${(random(`r${i}`) - 0.5) * 14}deg) translate(${jit(`l${i}`)}px, ${jit(`m${i}`)}px)`, boxShadow: '0 3px 8px rgba(0,0,0,0.3)' }}>
+              {ch}
+            </span>
+          );
+        })}
+      </div>
+    );
+  } else if (p.kind === 'citacao') {
+    body = (
+      <div style={{ position: 'absolute', left: '50%', top: `${p.y * 100}%`, width: 0.78 * W, transform: `translate(-50%,-50%) rotate(-2deg) translate(${jit('q')}px, ${jit('qy')}px)`, background: '#FFFDF6', padding: `${5 * u}px ${5 * u}px`, boxShadow: '0 10px 30px rgba(0,0,0,0.3)', opacity: appear(0.1) }}>
+        {tape(-3 * u, -2 * u, -28)}
+        {tape(0.78 * W - 12 * u, -2 * u, 24)}
+        <div style={{ fontFamily: `'${p.font}', serif`, fontSize: 6.5 * u, lineHeight: 1.25, color: p.textColor, fontStyle: 'italic' }}>“{p.title}”</div>
+        {p.sub ? <div style={{ marginTop: 2.5 * u, fontFamily: 'Courier New, monospace', fontSize: 3.6 * u, color: shade(p.textColor, 0.3), opacity: appear(0.5) }}>— {p.sub}</div> : null}
+      </div>
+    );
+  } else {
+    const draw = Math.min(1, Math.max(0, (tStep - 0.6) / 0.7));
+    body = (
+      <>
+        {torn(p.y - 0.11, 0.2, '#FFFDF6', -2.5, 'a')}
+        <div style={{ position: 'absolute', left: '50%', top: `${(p.y - 0.01) * 100}%`, width: 0.84 * W, transform: `translate(-50%,-50%) translate(${jit('h')}px, ${jit('hy')}px)`, textAlign: 'center', opacity: appear(0.15) }}>
+          <div style={{ fontFamily: `'${p.font}', serif`, fontWeight: 700, fontSize: 8.4 * u, lineHeight: 1.08, color: p.textColor }}>{p.title}</div>
+          <svg viewBox="0 0 100 30" preserveAspectRatio="none" style={{ position: 'absolute', left: '-4%', top: '-25%', width: '108%', height: '150%', overflow: 'visible' }}>
+            <ellipse cx="50" cy="15" rx="49" ry="14" fill="none" stroke={p.marker} strokeWidth="1.1" strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} transform="rotate(-3 50 15)" />
+          </svg>
+        </div>
+        {p.sub ? (
+          <div style={{ position: 'absolute', left: '50%', top: `${(p.y + 0.13) * 100}%`, transform: `translate(-50%,-50%) rotate(1.5deg) translate(${jit('s')}px, 0)`, background: p.textColor, color: p.color, padding: `${1 * u}px ${3 * u}px`, fontFamily: 'Courier New, monospace', fontWeight: 700, fontSize: 4.2 * u, opacity: appear(0.9), whiteSpace: 'nowrap' }}>
+            {p.sub}
+          </div>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <AbsoluteFill style={{ background: p.bg && !p.paper ? p.bg : 'transparent' }}>
+      {paperBg}
+      {body}
+    </AbsoluteFill>
+  );
+}
+
 // ---------- Registry ----------
 export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
 export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
-export type MotionCategory = 'IA' | 'Néon e retro' | 'Gráficos' | 'Fundos' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
+export type MotionCategory = 'IA' | 'Néon e retro' | 'Gráficos' | 'Fundos' | 'Colagem' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
 export interface MotionTemplate {
   id: string;
   label: string;
@@ -720,6 +811,7 @@ export const TEMPLATES: MotionTemplate[] = [
   { id: 'fundo', label: 'Fundo escuro animado', category: 'Fundos', component: Fundo as never, dur: 8, defaults: { kind: 'gradiente', base: '#07070A', color: '#D4AF37', color2: '#3B4BFF', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['gradiente', 'Gradiente a mexer'], ['luz', 'Raios de luz'], ['bokeh', 'Bokeh'], ['grelha', 'Grelha retro'], ['grao', 'Grão + vinheta'], ['aurora', 'Aurora']] }, { k: 'base', label: 'Cor de base', type: 'color' }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
   { id: 'anel3d', label: 'Anel 3D à volta', category: 'Títulos', component: Anel3d as never, dur: 4, defaults: { text: 'VENDA A SUA CASA', radius: 1, tilt: 14, speed: 0.25, half: 'tudo', size: 1, repeat: 2, y: 0.42, entrance: 'desvanecer', exit: 'desvanecer' }, fields: [T('text', 'Texto'), { k: 'radius', label: 'Raio', type: 'number', min: 0.3, max: 2.5, step: 0.05 }, { k: 'tilt', label: 'Inclinação', type: 'number', min: -40, max: 40, step: 1 }, { k: 'speed', label: 'Voltas por segundo', type: 'number', min: -2, max: 2, step: 0.05 }, { k: 'repeat', label: 'Repetir texto', type: 'number', min: 1, max: 5, step: 1 }, { k: 'size', label: 'Tamanho das letras', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'half', label: 'Metade', type: 'select', options: [['tudo', 'Anel inteiro'], ['tras', 'Só a de trás'], ['frente', 'Só a da frente']] }] },
   { id: 'fita', label: 'Fita de vidro', category: 'Títulos', component: Fita as never, dur: 4, defaults: { text: 'A SUA CASA · O SEU FUTURO · ', thick: 1, wave: 1, speed: 1, color: '#9B7BFF', color2: '#D9FF5B', y: 0.45, entrance: 'nenhuma', exit: 'desvanecer' }, fields: [T('text', 'Texto na fita'), { k: 'thick', label: 'Espessura', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'wave', label: 'Ondulação', type: 'number', min: 0, max: 3, step: 0.05 }, { k: 'speed', label: 'Velocidade do texto', type: 'number', min: -4, max: 4, step: 0.1 }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
+  { id: 'colagem', label: 'Colagem (explicador)', category: 'Colagem', component: Colagem as never, dur: 4, defaults: { kind: 'manchete', title: 'O preço das casas subiu 40 %', sub: 'Em 5 anos, em Setúbal', paper: true, marker: '#E0352B', color: '#E9DFC8', textColor: '#1B1A17', font: 'Georgia', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['manchete', 'Manchete em papel rasgado'], ['recortes', 'Letras recortadas'], ['citacao', 'Citação com fita-cola']] }, T('title', 'Texto'), T('sub', 'Linha de baixo'), { k: 'paper', label: 'Fundo de papel', type: 'bool' }, { k: 'marker', label: 'Cor do marcador', type: 'color' }] },
   { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
 ];
 

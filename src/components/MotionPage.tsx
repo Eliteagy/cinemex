@@ -24,8 +24,8 @@ import { BrandBar } from './BrandBar';
 
 const st = useEditor.getState;
 /** Size of each template in the 16:9 library tiles (graphics scale from the shorter side). */
-const THUMB_SCALE: Record<string, number> = { fita: 1, anel3d: 0.9, grafico: 1.1, fundo: 1, neon: 1.1, retro: 1.0, titulo: 1.25, lower: 1.5, lista: 1.4, icones: 1.35, logo: 1.2, mapa: 1.15, seta: 1.6, cta: 1.6, progresso: 1, transicao: 1, contador: 1.6, cartao: 1.6 };
-const CATS: ('Todos' | MotionCategory)[] = ['Todos', 'IA', 'Néon e retro', 'Gráficos', 'Fundos', 'Títulos', 'Lower thirds', 'Números', 'Imobiliário', 'Ícones', 'Setas', 'CTA', 'Transições'];
+const THUMB_SCALE: Record<string, number> = { colagem: 1, fita: 1, anel3d: 0.9, grafico: 1.1, fundo: 1, neon: 1.1, retro: 1.0, titulo: 1.25, lower: 1.5, lista: 1.4, icones: 1.35, logo: 1.2, mapa: 1.15, seta: 1.6, cta: 1.6, progresso: 1, transicao: 1, contador: 1.6, cartao: 1.6 };
+const CATS: ('Todos' | MotionCategory)[] = ['Todos', 'IA', 'Néon e retro', 'Gráficos', 'Fundos', 'Colagem', 'Títulos', 'Lower thirds', 'Números', 'Imobiliário', 'Ícones', 'Setas', 'CTA', 'Transições'];
 type Mode = 'video' | 'cena';
 
 /** The motion being edited: a template, its props, length, and the timeline clip it came from (if any). */

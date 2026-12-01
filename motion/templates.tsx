@@ -627,6 +627,49 @@ export function Anel3d(raw: Anel3dProps) {
   );
 }
 
+// ---------- Fita de vidro (a glass ribbon waving across the frame, text running along it) ----------
+export interface FitaProps extends Base { text?: string; thick?: number; wave?: number; speed?: number; color2?: string }
+export function Fita(raw: FitaProps) {
+  const p = withBase({ text: 'A SUA CASA · O SEU FUTURO · ', thick: 1, wave: 1, speed: 1, color: '#9B7BFF', color2: '#D9FF5B', y: 0.45, entrance: 'nenhuma', exit: 'desvanecer', ...raw });
+  const { W, H, u } = useUnit();
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = f / fps;
+  const draw = useProgress(0, 0.9, 'apple_out');
+  const cy = p.y * H;
+  const amp = 9 * u * p.wave;
+  const pts = Array.from({ length: 9 }, (_, i) => {
+    const x = -0.1 * W + (i / 8) * 1.2 * W;
+    const y = cy + amp * Math.sin(i * 0.9 + t * 1.6) + (i - 4) * 1.2 * u;
+    return [x, y] as const;
+  });
+  const d = pts.map(([x, y], i) => (i === 0 ? `M${x},${y}` : `S${x - 0.07 * W},${y} ${x},${y}`)).join(' ');
+  const th = 9 * u * p.thick;
+  const id = `fita-${Math.round(p.y * 1000)}`;
+  const text = Array(6).fill(p.text).join('');
+  return (
+    <AbsoluteFill style={{ background: p.bg || 'transparent' }}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+        <defs>
+          <linearGradient id={`${id}-g`} x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor={p.color} stopOpacity="0.85" />
+            <stop offset="0.5" stopColor={p.color2} stopOpacity="0.85" />
+            <stop offset="1" stopColor={p.color} stopOpacity="0.85" />
+          </linearGradient>
+          <path id={id} d={d} />
+        </defs>
+        <use href={`#${id}`} fill="none" stroke={`url(#${id}-g)`} strokeWidth={th} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} style={{ filter: `drop-shadow(0 ${u}px ${3 * u}px rgba(0,0,0,0.45))` }} />
+        <use href={`#${id}`} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={th * 0.12} transform={`translate(0 ${-th * 0.28})`} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+        <text fontFamily={`'${p.font}', sans-serif`} fontWeight={800} fontSize={th * 0.5} fill={p.textColor} dominantBaseline="middle" opacity={draw}>
+          <textPath href={`#${id}`} startOffset={`${-((t * 6 * p.speed) % 50)}%`}>
+            {text}
+          </textPath>
+        </text>
+      </svg>
+    </AbsoluteFill>
+  );
+}
+
 // ---------- Registry ----------
 export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
 export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
@@ -676,6 +719,7 @@ export const TEMPLATES: MotionTemplate[] = [
   { id: 'grafico', label: 'Gráfico animado', category: 'Gráficos', component: Grafico as never, dur: 4, defaults: { kind: 'barras', title: 'Preço médio por m²', data: '2022:2100, 2023:2350, 2024:2600, 2025:2900, 2026:3150', suffix: ' €', percent: 72, color2: '#FFFFFF', entrance: 'subir' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['barras', 'Barras'], ['linha', 'Linha'], ['anel', 'Anel (%)'], ['comparar', 'Comparar 2 valores']] }, T('title', 'Título'), { k: 'data', label: 'Dados (nome:valor, …)', type: 'longtext' }, T('suffix', 'Unidade'), { k: 'percent', label: 'Percentagem (anel)', type: 'number', min: 0, max: 100, step: 1 }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
   { id: 'fundo', label: 'Fundo escuro animado', category: 'Fundos', component: Fundo as never, dur: 8, defaults: { kind: 'gradiente', base: '#07070A', color: '#D4AF37', color2: '#3B4BFF', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['gradiente', 'Gradiente a mexer'], ['luz', 'Raios de luz'], ['bokeh', 'Bokeh'], ['grelha', 'Grelha retro'], ['grao', 'Grão + vinheta'], ['aurora', 'Aurora']] }, { k: 'base', label: 'Cor de base', type: 'color' }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
   { id: 'anel3d', label: 'Anel 3D à volta', category: 'Títulos', component: Anel3d as never, dur: 4, defaults: { text: 'VENDA A SUA CASA', radius: 1, tilt: 14, speed: 0.25, half: 'tudo', size: 1, repeat: 2, y: 0.42, entrance: 'desvanecer', exit: 'desvanecer' }, fields: [T('text', 'Texto'), { k: 'radius', label: 'Raio', type: 'number', min: 0.3, max: 2.5, step: 0.05 }, { k: 'tilt', label: 'Inclinação', type: 'number', min: -40, max: 40, step: 1 }, { k: 'speed', label: 'Voltas por segundo', type: 'number', min: -2, max: 2, step: 0.05 }, { k: 'repeat', label: 'Repetir texto', type: 'number', min: 1, max: 5, step: 1 }, { k: 'size', label: 'Tamanho das letras', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'half', label: 'Metade', type: 'select', options: [['tudo', 'Anel inteiro'], ['tras', 'Só a de trás'], ['frente', 'Só a da frente']] }] },
+  { id: 'fita', label: 'Fita de vidro', category: 'Títulos', component: Fita as never, dur: 4, defaults: { text: 'A SUA CASA · O SEU FUTURO · ', thick: 1, wave: 1, speed: 1, color: '#9B7BFF', color2: '#D9FF5B', y: 0.45, entrance: 'nenhuma', exit: 'desvanecer' }, fields: [T('text', 'Texto na fita'), { k: 'thick', label: 'Espessura', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'wave', label: 'Ondulação', type: 'number', min: 0, max: 3, step: 0.05 }, { k: 'speed', label: 'Velocidade do texto', type: 'number', min: -4, max: 4, step: 0.1 }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
   { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
 ];
 

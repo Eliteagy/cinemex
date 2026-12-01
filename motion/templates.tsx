@@ -1,6 +1,6 @@
 // The 12 motion templates of the Motion page (Remotion components). Each one is a pure function of the
 // frame and its props; the registry at the end describes their editable fields for the Properties panel.
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { AbsoluteFill, interpolate, random, useCurrentFrame, useVideoConfig } from 'remotion';
 import { CUSTOM_EXAMPLE, CustomMotion } from './custom';
 import { Base, Stage, glass, metal, rgba, shade, useProgress, useUnit, withBase } from './kit';
@@ -392,10 +392,191 @@ export function Retro(raw: RetroProps) {
   );
 }
 
+// ---------- Fundos escuros animados (idea from Eight Senses' dark backgrounds; drawn in code, loop-friendly) ----------
+export interface FundoProps extends Base { kind?: 'gradiente' | 'luz' | 'bokeh' | 'grelha' | 'grao' | 'aurora'; base?: string; color2?: string }
+export function Fundo(raw: FundoProps) {
+  const p = withBase({ kind: 'gradiente', base: '#07070A', color: '#D4AF37', color2: '#3B4BFF', entrance: 'nenhuma', exit: 'nenhuma', ...raw });
+  const f = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+  const { W, H, u } = useUnit();
+  const t = f / fps;
+  const loop = (f / Math.max(1, durationInFrames)) * Math.PI * 2;
+  const vignette = <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0,0,0,0.75) 100%)' }} />;
+  const grain = (
+    <AbsoluteFill style={{ opacity: 0.08, mixBlendMode: 'overlay', backgroundImage: `repeating-radial-gradient(circle at ${(f * 37) % 100}% ${(f * 53) % 100}%, #fff 0 1px, transparent 1px 3px)` }} />
+  );
+  let layer: ReactNode = null;
+  if (p.kind === 'gradiente') {
+    layer = (
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(60% 45% at ${50 + 22 * Math.cos(loop)}% ${40 + 15 * Math.sin(loop)}%, ${rgba(p.color, 0.32)}, transparent 70%), radial-gradient(55% 40% at ${50 - 25 * Math.sin(loop)}% ${65 + 12 * Math.cos(loop)}%, ${rgba(p.color2, 0.28)}, transparent 70%)`,
+          filter: `blur(${3 * u}px)`,
+        }}
+      />
+    );
+  } else if (p.kind === 'luz') {
+    layer = (
+      <AbsoluteFill style={{ overflow: 'hidden' }}>
+        {[0, 1, 2].map((i) => {
+          const x = ((t * 0.12 + i / 3) % 1) * 160 - 30;
+          return <div key={i} style={{ position: 'absolute', top: '-20%', left: `${x}%`, width: 18 * u, height: '140%', transform: 'rotate(18deg)', background: `linear-gradient(90deg, transparent, ${rgba(p.color, 0.22)}, transparent)`, filter: `blur(${2 * u}px)` }} />;
+        })}
+      </AbsoluteFill>
+    );
+  } else if (p.kind === 'bokeh') {
+    layer = (
+      <AbsoluteFill>
+        {Array.from({ length: 22 }, (_, i) => {
+          const r = (4 + random(`r${i}`) * 14) * u;
+          const x = random(`x${i}`) * W + Math.sin(loop + i) * 3 * u;
+          const y = ((random(`y${i}`) * H - t * (8 + 20 * random(`s${i}`)) * u) % H + H) % H;
+          const c = random(`c${i}`) > 0.5 ? p.color : p.color2;
+          return <div key={i} style={{ position: 'absolute', left: x - r, top: y - r, width: 2 * r, height: 2 * r, borderRadius: '50%', background: `radial-gradient(circle, ${rgba(c, 0.35)}, ${rgba(c, 0.05)} 60%, transparent 70%)`, filter: `blur(${0.4 * u}px)` }} />;
+        })}
+      </AbsoluteFill>
+    );
+  } else if (p.kind === 'grelha') {
+    const off = (t * 6 * u) % (8 * u);
+    layer = (
+      <AbsoluteFill style={{ perspective: 60 * u }}>
+        <div style={{ position: 'absolute', left: '-50%', right: '-50%', bottom: '-10%', height: '70%', transform: 'rotateX(68deg)', transformOrigin: '50% 100%', backgroundImage: `linear-gradient(${rgba(p.color, 0.5)} 1px, transparent 1px), linear-gradient(90deg, ${rgba(p.color, 0.5)} 1px, transparent 1px)`, backgroundSize: `${8 * u}px ${8 * u}px`, backgroundPosition: `0 ${off}px`, maskImage: 'linear-gradient(transparent, #000 60%)', WebkitMaskImage: 'linear-gradient(transparent, #000 60%)' }} />
+        <div style={{ position: 'absolute', left: 0, right: 0, top: '40%', height: 0.3 * u, background: rgba(p.color, 0.8), boxShadow: `0 0 ${4 * u}px ${rgba(p.color, 0.9)}` }} />
+      </AbsoluteFill>
+    );
+  } else if (p.kind === 'aurora') {
+    layer = (
+      <AbsoluteFill style={{ filter: `blur(${5 * u}px)` }}>
+        {[0, 1, 2].map((i) => (
+          <div key={i} style={{ position: 'absolute', left: '-20%', right: '-20%', top: `${25 + i * 14 + 6 * Math.sin(loop + i * 2)}%`, height: 14 * u, borderRadius: '50%', transform: `rotate(${-8 + 6 * Math.sin(loop * 0.5 + i)}deg)`, background: `linear-gradient(90deg, transparent, ${rgba(i % 2 ? p.color2 : p.color, 0.35)}, transparent)` }} />
+        ))}
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill style={{ background: p.bg || p.base }}>
+      {layer}
+      {p.kind === 'grao' ? <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 40%, ${rgba(p.color, 0.12)}, transparent 70%)` }} /> : null}
+      {grain}
+      {vignette}
+    </AbsoluteFill>
+  );
+}
+
+// ---------- Infografias animadas (bars, line, ring, comparison) ----------
+function parseData(s: string): { k: string; v: number }[] {
+  return String(s || '')
+    .split(/[,;\n]/)
+    .map((x) => x.split(':'))
+    .map(([k, v]) => ({ k: String(k ?? '').trim(), v: Number(String(v ?? '').replace(',', '.')) }))
+    .filter((d) => d.k && Number.isFinite(d.v))
+    .slice(0, 12);
+}
+const fmt = (n: number, dec = 0) => n.toLocaleString('pt-PT', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace(/ | /g, ' ');
+
+export interface GraficoProps extends Base { kind?: 'barras' | 'linha' | 'anel' | 'comparar'; title?: string; data?: string; suffix?: string; percent?: number; color2?: string }
+export function Grafico(raw: GraficoProps) {
+  const p = withBase({ kind: 'barras', title: 'Preço médio por m²', data: '2022:2100, 2023:2350, 2024:2600, 2025:2900, 2026:3150', suffix: ' €', percent: 72, color2: '#FFFFFF', entrance: 'subir', ...raw });
+  const { u } = useUnit();
+  const data = parseData(p.data);
+  const max = Math.max(1, ...data.map((d) => d.v));
+  const head = useProgress(0.1, 0.5);
+  const draw = useProgress(0.35, 1.4, 'apple_out');
+  const panel = { ...glass(u, p.color), padding: `${3 * u}px ${3.5 * u}px`, width: 74 * u } as const;
+  const title = p.title ? <div style={{ fontSize: 4.4 * u, fontWeight: 700, marginBottom: 2.2 * u, opacity: head }}>{p.title}</div> : null;
+  if (p.kind === 'anel') {
+    const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
+    const R = 40;
+    const C = 2 * Math.PI * R;
+    return (
+      <Stage p={p}>
+        <div style={{ ...panel, width: 56 * u, textAlign: 'center' }}>
+          {title}
+          <div style={{ position: 'relative', width: 40 * u, height: 40 * u, margin: '0 auto' }}>
+            <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ transform: 'rotate(-90deg)' }}>
+              <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="9" />
+              <circle cx="50" cy="50" r={R} fill="none" stroke={p.color} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${C * (pct / 100) * draw} ${C}`} style={{ filter: `drop-shadow(0 0 ${0.8 * u}px ${rgba(p.color, 0.8)})` }} />
+            </svg>
+            <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 10 * u, fontWeight: 800, ...metal(p.color) }}>{fmt(pct * draw)}%</div>
+          </div>
+        </div>
+      </Stage>
+    );
+  }
+  if (p.kind === 'comparar') {
+    const [a, b] = data;
+    return (
+      <Stage p={p}>
+        <div style={{ ...panel, width: 'auto', minWidth: 60 * u, display: 'flex', flexDirection: 'column', gap: 2 * u }}>
+          {title}
+          <div style={{ display: 'flex', gap: 3 * u, alignItems: 'flex-end', justifyContent: 'space-around' }}>
+            {[a, b].filter(Boolean).map((d, i) => (
+              <div key={i} style={{ textAlign: 'center', flex: 1 }}>
+                <div style={{ fontSize: 6.2 * u, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', ...(i === 0 ? metal(p.color) : { color: p.color2 }) }}>
+                  {fmt(d!.v * draw)}
+                  {p.suffix}
+                </div>
+                <div style={{ fontSize: 3.6 * u, opacity: 0.85 }}>{d!.k}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Stage>
+    );
+  }
+  if (p.kind === 'linha') {
+    const n = Math.max(2, data.length);
+    const pts = data.map((d, i) => [5 + (90 * i) / (n - 1), 92 - (d.v / max) * 80] as const);
+    const path = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
+    const shown = Math.floor(draw * (data.length - 1) + 1e-6);
+    return (
+      <Stage p={p}>
+        <div style={panel}>
+          {title}
+          <svg viewBox="0 0 100 100" width="100%" height={40 * u} preserveAspectRatio="none" style={{ overflow: 'visible' }}>
+            <path d={path} fill="none" stroke={p.color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} style={{ filter: `drop-shadow(0 0 ${0.6 * u}px ${rgba(p.color, 0.9)})` }} />
+            {pts.map(([x, y], i) => (i <= shown ? <circle key={i} cx={x} cy={y} r="1.8" fill={p.color2} /> : null))}
+          </svg>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 3 * u, opacity: 0.8, marginTop: u }}>
+            {data.map((d, i) => (
+              <span key={i}>{d.k}</span>
+            ))}
+          </div>
+          {data.length ? (
+            <div style={{ fontSize: 7 * u, fontWeight: 800, marginTop: 1.4 * u, ...metal(p.color) }}>
+              {fmt(data[Math.min(shown, data.length - 1)]!.v)}
+              {p.suffix}
+            </div>
+          ) : null}
+        </div>
+      </Stage>
+    );
+  }
+  return (
+    <Stage p={p}>
+      <div style={panel}>
+        {title}
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2 * u, height: 42 * u }}>
+          {data.map((d, i) => {
+            const k = Math.max(0, Math.min(1, draw * data.length - i * 0.6));
+            return (
+              <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                <div style={{ fontSize: 2.8 * u, fontWeight: 700, marginBottom: 0.6 * u, opacity: k }}>{fmt(d.v * k)}</div>
+                <div style={{ width: '100%', height: `${(d.v / max) * 80 * k}%`, borderRadius: `${u}px ${u}px 0 0`, background: `linear-gradient(180deg, ${shade(p.color, 0.3)}, ${p.color})`, boxShadow: `0 0 ${1.5 * u}px ${rgba(p.color, 0.5)}` }} />
+                <div style={{ fontSize: 3 * u, opacity: 0.8, marginTop: 0.8 * u }}>{d.k}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
 // ---------- Registry ----------
 export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
 export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
-export type MotionCategory = 'IA' | 'Néon e retro' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
+export type MotionCategory = 'IA' | 'Néon e retro' | 'Gráficos' | 'Fundos' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
 export interface MotionTemplate {
   id: string;
   label: string;
@@ -438,6 +619,8 @@ export const TEMPLATES: MotionTemplate[] = [
   { id: 'custom', label: 'Motion em código', category: 'IA', component: CustomMotion as never, dur: 3, defaults: { code: CUSTOM_EXAMPLE, text: 'Olá' }, fields: [{ k: 'text', label: 'Texto', type: 'text' }] },
   { id: 'neon', label: 'Néon', category: 'Néon e retro', component: Neon as never, dur: 3, defaults: { text: 'Dale!', text2: '', color: '#FF4FD8', font: 'Neonderthaw', tilt: -6, flicker: true, size: 1, entrance: 'nenhuma', exit: 'desvanecer' }, fields: [T('text', 'Texto'), T('text2', 'Segunda linha'), { k: 'tilt', label: 'Inclinação', type: 'number', min: -30, max: 30, step: 1 }, { k: 'size', label: 'Tamanho', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'flicker', label: 'Tremeluzir', type: 'bool' }] },
   { id: 'retro', label: 'Retro anos 80', category: 'Néon e retro', component: Retro as never, dur: 3, defaults: { big: '305', top: 'Welcome to the', color: '#FF2BD6', color2: '#7B2BFF', font: 'Kanit', topFont: 'Georgia', entrance: 'nenhuma' }, fields: [T('big', 'Texto grande'), T('top', 'Linha por cima'), { k: 'color2', label: 'Cor 2 (gradiente)', type: 'color' }, { k: 'topFont', label: 'Fonte da linha', type: 'select', options: [['Georgia', 'Georgia'], ['Cormorant Garamond Medium', 'Cormorant'], ['Great Vibes', 'Great Vibes'], ['Neonderthaw', 'Néon']] }] },
+  { id: 'grafico', label: 'Gráfico animado', category: 'Gráficos', component: Grafico as never, dur: 4, defaults: { kind: 'barras', title: 'Preço médio por m²', data: '2022:2100, 2023:2350, 2024:2600, 2025:2900, 2026:3150', suffix: ' €', percent: 72, color2: '#FFFFFF', entrance: 'subir' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['barras', 'Barras'], ['linha', 'Linha'], ['anel', 'Anel (%)'], ['comparar', 'Comparar 2 valores']] }, T('title', 'Título'), { k: 'data', label: 'Dados (nome:valor, …)', type: 'longtext' }, T('suffix', 'Unidade'), { k: 'percent', label: 'Percentagem (anel)', type: 'number', min: 0, max: 100, step: 1 }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
+  { id: 'fundo', label: 'Fundo escuro animado', category: 'Fundos', component: Fundo as never, dur: 8, defaults: { kind: 'gradiente', base: '#07070A', color: '#D4AF37', color2: '#3B4BFF', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['gradiente', 'Gradiente a mexer'], ['luz', 'Raios de luz'], ['bokeh', 'Bokeh'], ['grelha', 'Grelha retro'], ['grao', 'Grão + vinheta'], ['aurora', 'Aurora']] }, { k: 'base', label: 'Cor de base', type: 'color' }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
   { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
 ];
 

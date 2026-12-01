@@ -30,6 +30,12 @@ export const ANIM_LABELS = {
   colorsweep: 'Cor a cor',
   scaleword: 'Palavra grande',
   popin: 'Palavra a saltar',
+  esquerda: 'Da esquerda',
+  direita: 'Da direita',
+  cima: 'De cima',
+  baixo: 'De baixo',
+  popup: 'Pop-up suave',
+  mola: 'Mola',
 };
 
 /**
@@ -48,7 +54,29 @@ export const INTROS = {
   drop: { dur: 220, dy: -0.08, fade: 150 },
   rise: { dur: 320, dy: 0.06, fade: 320, blur: 0.12, bord: true },
   blur: { dur: 300, fade: 200, blur: 0.2, bord: true },
+  // Directions (dx/dy: fractions of the frame height, the start offset) and springy pops.
+  // sk: scale keys [u, scale] over the intro (u 0..1), each segment eased out like ASS \t accel 0.5.
+  esquerda: { dur: 240, dx: -0.06, fade: 160 },
+  direita: { dur: 240, dx: 0.06, fade: 160 },
+  cima: { dur: 240, dy: -0.05, fade: 160 },
+  baixo: { dur: 240, dy: 0.05, fade: 160 },
+  popup: { dur: 300, fade: 110, sk: [[0, 0.3], [0.62, 1.08], [1, 1]] },
+  mola: { dur: 440, fade: 100, sk: [[0, 0.2], [0.42, 1.16], [0.7, 0.95], [1, 1]] },
 };
+
+/** ASS \t acceleration used by the scale keys (progress ** ACC: < 1 = eases out). */
+export const ACC = 0.5;
+
+/** Scale of a scale-key intro at u (0..1). */
+export function keyScale(sk, u) {
+  if (u <= sk[0][0]) return sk[0][1];
+  for (let i = 1; i < sk.length; i++) {
+    const [u1, v1] = sk[i];
+    const [u0, v0] = sk[i - 1];
+    if (u <= u1) return v0 + (v1 - v0) * Math.pow((u - u0) / Math.max(1e-6, u1 - u0), ACC);
+  }
+  return sk[sk.length - 1][1];
+}
 
 /** Stepped effects: the caption jumps every `step` ms (offsets: fractions of the frame height). */
 export const STEPS = {
@@ -80,11 +108,13 @@ export const hidesWords = (anim) => anim === 'words' || anim === 'bounce' || ani
 /** State of the whole-caption intro `t` seconds after the caption starts. */
 export function introAt(anim, t) {
   const I = INTROS[anim];
-  if (!I) return { sx: 1, sy: 1, dy: 0, alpha: 1, blur: 0, bord: 1 };
+  if (!I) return { sx: 1, sy: 1, dx: 0, dy: 0, alpha: 1, blur: 0, bord: 1 };
   const u = clamp01((t * 1000) / I.dur);
+  const k = I.sk ? keyScale(I.sk, u) : null;
   return {
-    sx: lerp(I.sx ?? 1, 1, u),
-    sy: lerp(I.sy ?? 1, 1, u),
+    sx: k ?? lerp(I.sx ?? 1, 1, u),
+    sy: k ?? lerp(I.sy ?? 1, 1, u),
+    dx: lerp(I.dx ?? 0, 0, u),
     dy: lerp(I.dy ?? 0, 0, u),
     alpha: I.fade ? clamp01((t * 1000) / I.fade) : 1,
     blur: lerp(I.blur ?? 0, 0, u),
@@ -159,16 +189,30 @@ export function introAss(anim, o, { x, y, H, size, bord, glowBlur = 0 }) {
   if (!I || o >= I.dur) return out;
   const s = introAt(anim, o / 1000);
   const rest = Math.round(I.dur - o);
-  if (I.dy) {
+  if (I.dy || I.dx) {
+    const x0 = Math.round(x + s.dx * H);
     const y0 = Math.round(y + s.dy * H);
-    out.pos = `\\move(${x},${y0},${x},${y},0,${rest})`;
+    out.pos = `\\move(${x0},${y0},${x},${y},0,${rest})`;
   }
   if (I.fade && o < I.fade) {
     const a = Math.round(255 * (1 - s.alpha));
     const r = Math.round(I.fade - o);
     out.fade = `\\fade(${a},0,0,0,${r},${r},${r})`;
   }
-  if (I.sx !== undefined || I.sy !== undefined) out.scale = `\\fscx${n2(s.sx * 100)}\\fscy${n2(s.sy * 100)}\\t(0,${rest},\\fscx100\\fscy100)`;
+  if (I.sk) {
+    // Each remaining scale segment as its own eased \t, from where the intro is at o ms.
+    const at = o / I.dur;
+    let tags = `\\fscx${n2(s.sx * 100)}\\fscy${n2(s.sy * 100)}`;
+    for (let i = 1; i < I.sk.length; i++) {
+      const [u0] = I.sk[i - 1];
+      const [u1, v1] = I.sk[i];
+      if (u1 <= at) continue;
+      const a = Math.max(0, Math.round((Math.max(u0, at) * I.dur) - o));
+      const b = Math.round(u1 * I.dur - o);
+      tags += `\\t(${a},${b},${ACC},\\fscx${n2(v1 * 100)}\\fscy${n2(v1 * 100)})`;
+    }
+    out.scale = tags;
+  } else if (I.sx !== undefined || I.sy !== undefined) out.scale = `\\fscx${n2(s.sx * 100)}\\fscy${n2(s.sy * 100)}\\t(0,${rest},\\fscx100\\fscy100)`;
   if (I.bord) out.bord = `\\bord${n2(bord * s.bord)}\\t(0,${rest},\\bord${bord})`;
   if (I.blur) out.blur = `\\blur${n2(Math.max(glowBlur, s.blur * size))}\\t(0,${rest},\\blur${glowBlur})`;
   return out;

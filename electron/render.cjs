@@ -517,6 +517,12 @@ function assTime(t) {
 }
 
 /** #RRGGBB -> &H00BBGGRR (ASS colour, opaque). */
+/** Scale tags of a keyword-style line: its squeeze, growing from rise.pop when the line pops in (ease-out, \\t accel 0.5 like emphasis.js riseAt). */
+function popTags(sq, rise, ms) {
+  if (!rise?.pop) return `\\fscx${sq}\\fscy100`;
+  return `\\fscx${Math.round(sq * rise.pop)}\\fscy${Math.round(100 * rise.pop)}\\t(0,${ms},0.5,\\fscx${sq}\\fscy100)`;
+}
+
 function assColor(hex, alpha = 0) {
   const h = String(hex || '#FFFFFF').replace('#', '').padEnd(6, 'F');
   return `&H${alpha.toString(16).padStart(2, '0').toUpperCase()}${h.slice(4, 6)}${h.slice(2, 4)}${h.slice(0, 2)}`.toUpperCase();
@@ -650,10 +656,10 @@ function emphasisEvents(c, st, name, W, H, end, events, files, userFonts) {
     const pass = (layer, colour, alpha, sigma, ox, oy, clip) => {
       const px = x + ox;
       const py = yc + oy;
-      const place = rise ? `\\move(${f1(px)},${f1(py + rise.dist * unit)},${f1(px)},${f1(py)},0,${ms})\\fad(${ms},0)` : `\\pos(${f1(px)},${f1(py)})`;
+      const place = rise ? `\\move(${f1(px + (rise.dx || 0) * unit)},${f1(py + rise.dist * unit)},${f1(px)},${f1(py)},0,${ms})\\fad(${ms},0)` : `\\pos(${f1(px)},${f1(py)})`;
       const riseBlur = rise ? rise.blur * unit : 0;
       const blur = sigma + riseBlur > 0.05 ? `\\blur${assBlur(sigma + riseBlur)}${riseBlur ? `\\t(0,${ms},\\blur${assBlur(sigma)})` : ''}` : '';
-      const head = `{\\an5${place}\\fn${String(font.family).replace(/[{}\\,]/g, ' ')}\\fs${f1(S)}\\fsp${f1((L.tracking || 0) * unit)}\\fscx${Math.round((L.squeezeX ?? 1) * 100)}\\fscy100\\bord0\\shad0\\1c${assColor(colour)}\\1a${a255(alpha)}${blur}${clip || ''}}`;
+      const head = `{\\an5${place}\\fn${String(font.family).replace(/[{}\\,]/g, ' ')}\\fs${f1(S)}\\fsp${f1((L.tracking || 0) * unit)}${popTags(Math.round((L.squeezeX ?? 1) * 100), rise, ms)}\\bord0\\shad0\\1c${assColor(colour)}\\1a${a255(alpha)}${blur}${clip || ''}}`;
       marks.forEach((mk, mi) => {
         const e = Math.min(end, mi + 1 < marks.length ? marks[mi + 1].t : end);
         if (e - mk.t > 0.005) events.push(`Dialogue: ${layer},${assTime(mk.t)},${assTime(e)},${name},,0,0,0,,${head}${body(mk.j)}`);
@@ -707,11 +713,11 @@ function oneLineEvents({ c, em, name, W, H, end, events, files, userFonts, words
   const rise = anim === 'rise' ? B.rise || { dist: 0.015, dur: 0.15, blur: 0 } : null;
   const ms = rise ? Math.round(rise.dur * 1000) : 0;
   const head = (s, colour, alpha, sigma) =>
-    `\\fn${String(s.font.family).replace(/[{}\\,]/g, ' ')}\\fs${f1(s.S)}\\fsp${f1((s.L.tracking || 0) * unit)}\\fscx${Math.round((s.L.squeezeX ?? 1) * 100)}\\1c${assColor(colour)}\\1a${a255(alpha)}${sigma > 0.05 ? `\\blur${assBlur(sigma)}` : '\\blur0'}`;
+    `\\fn${String(s.font.family).replace(/[{}\\,]/g, ' ')}\\fs${f1(s.S)}\\fsp${f1((s.L.tracking || 0) * unit)}${popTags(Math.round((s.L.squeezeX ?? 1) * 100), rise, ms)}\\1c${assColor(colour)}\\1a${a255(alpha)}${sigma > 0.05 ? `\\blur${assBlur(sigma)}` : '\\blur0'}`;
   const pass = (layer, look, ox, oy) => {
     const px = x + ox;
     const py = yc + oy;
-    const place = rise ? `\\move(${f1(px)},${f1(py + rise.dist * unit)},${f1(px)},${f1(py)},0,${ms})\\fad(${ms},0)` : `\\pos(${f1(px)},${f1(py)})`;
+    const place = rise ? `\\move(${f1(px + (rise.dx || 0) * unit)},${f1(py + rise.dist * unit)},${f1(px)},${f1(py)},0,${ms})\\fad(${ms},0)` : `\\pos(${f1(px)},${f1(py)})`;
     const body = (j) =>
       words
         .map((w, q) => {

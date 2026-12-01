@@ -8,11 +8,18 @@
 import { cleanColors } from './capcolor.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
-export const ANIMS = ['pop', 'fade', 'slide', 'words', 'bounce', 'karaoke', 'marker', 'typewriter', 'blur', 'zoom', 'flip', 'stretch', 'drop', 'rise', 'shake', 'glitch', 'colorsweep', 'scaleword', 'popin'];
+export const ANIMS = ['pop', 'fade', 'slide', 'words', 'bounce', 'karaoke', 'marker', 'typewriter', 'blur', 'zoom', 'flip', 'stretch', 'drop', 'rise', 'shake', 'glitch', 'colorsweep', 'scaleword', 'popin', 'esquerda', 'direita', 'cima', 'baixo', 'popup', 'mola'];
 /** Gallery groups, in the order the gallery shows them. */
 export const CATEGORIES = ['Básicas', 'Reels/TikTok', 'Karaoke', 'Destaque', 'Néon', 'Cinema', 'Caixa', 'Palavra-chave', 'Gaming', 'Minimal'];
-export const OVERRIDE_KEYS = ['color', 'highlight', 'outlineColor', 'font', 'keywordColor', 'keywordFont', 'layout', 'lineGap', 'textAnim', 'keywordAnim'];
-const LAYER_ANIMS = ['reveal', 'rise', 'none'];
+export const OVERRIDE_KEYS = ['color', 'highlight', 'outlineColor', 'font', 'keywordColor', 'keywordFont', 'layout', 'lineGap', 'textAnim', 'keywordAnim', 'anim'];
+const LAYER_ANIMS = ['reveal', 'rise', 'none', 'esquerda', 'direita', 'cima', 'pop'];
+/** Keyword-style layers (Felipe, Marta): directions and pop are a 'rise' with its own start (src/lib/emphasis.js riseAt). */
+const LAYER_MOVES = {
+  esquerda: { dist: 0, dx: -0.05, dur: 0.22, blur: 0 },
+  direita: { dist: 0, dx: 0.05, dur: 0.22, blur: 0 },
+  cima: { dist: -0.04, dur: 0.22, blur: 0 },
+  pop: { dist: 0, dur: 0.26, blur: 0, pop: 0.45 },
+};
 /** Id the old project-level style ('custom', "O meu estilo") is migrated to. */
 export const MY_STYLE_ID = 'o-meu-estilo';
 
@@ -31,6 +38,7 @@ export function cleanOverride(o) {
   if (o.layout === 'line' || o.layout === 'stack') out.layout = o.layout;
   if (num(o.lineGap, 0.3, 3) !== undefined && Math.abs(o.lineGap - 1) > 1e-3) out.lineGap = Math.round(num(o.lineGap, 0.3, 3) * 1000) / 1000;
   for (const k of ['textAnim', 'keywordAnim']) if (LAYER_ANIMS.includes(o[k])) out[k] = o[k];
+  if (ANIMS.includes(o.anim)) out.anim = o.anim;
   // A colour per word and a gradient (src/lib/capcolor.js).
   Object.assign(out, cleanColors(o));
   return Object.keys(out).length ? out : undefined;
@@ -48,6 +56,7 @@ export function applyOverride(st, o) {
   if (o.highlight) out.highlight = o.highlight;
   if (o.outlineColor) out.outlineColor = o.outlineColor;
   if (o.font) out.font = o.font;
+  if (o.anim && !st.emphasis) out.anim = o.anim;
   if (st.emphasis) {
     const em = { ...st.emphasis };
     const solid = (layer, colour) => {
@@ -70,7 +79,7 @@ export function applyOverride(st, o) {
       em.pitch = (em.pitch ?? 0.05) * o.lineGap;
       if (em.slots) em.slots = Object.fromEntries(Object.entries(em.slots).map(([r, v]) => [r, { dx: v.dx, dy: v.dy * o.lineGap }]));
     }
-    const withAnim = (layer, anim) => (layer ? { ...layer, anim, ...(anim === 'rise' && !layer.rise ? { rise: { dist: 0.015, dur: 0.15, blur: 0 } } : {}) } : layer);
+    const withAnim = (layer, anim) => (!layer ? layer : LAYER_MOVES[anim] ? { ...layer, anim: 'rise', rise: { ...LAYER_MOVES[anim] } } : { ...layer, anim, ...(anim === 'rise' && !layer.rise ? { rise: { dist: 0.015, dur: 0.15, blur: 0 } } : {}) });
     if (o.textAnim) {
       em.base = withAnim(em.base, o.textAnim);
       if (em.rest) em.rest = withAnim(em.rest, o.textAnim);

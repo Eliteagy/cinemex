@@ -29,6 +29,6 @@ export function metricsOf(font: string): FontMetrics;
 export const USER_FONTS: Record<string, { file: RegExp; fallback: string }>;
 export const REVEAL_RATE: number;
 export function revealDur(word: string): number;
-export function riseAt(local: number, rise?: { dist?: number; dur?: number; blur?: number }): { dy: number; blur: number; alpha: number };
+export function riseAt(local: number, rise?: { dist?: number; dx?: number; dur?: number; blur?: number; pop?: number }): { dx: number; dy: number; blur: number; alpha: number; scale: number };
 export function mixHex(a: string, b: string, t: number): string;
 export function registerMetrics(font: string, m: FontMetrics | null | undefined): void;

@@ -159,7 +159,8 @@ export function revealDur(word) {
 export function riseAt(local, rise) {
   const dur = Math.max(0.01, rise?.dur ?? 0.15);
   const u = Math.max(0, Math.min(1, local / dur));
-  return { dy: (1 - u) * (rise?.dist ?? 0), blur: (1 - u) * (rise?.blur ?? 0), alpha: u };
+  const pop = rise?.pop ? rise.pop + (1 - rise.pop) * Math.pow(u, 0.5) : 1;
+  return { dx: (1 - u) * (rise?.dx ?? 0), dy: (1 - u) * (rise?.dist ?? 0), blur: (1 - u) * (rise?.blur ?? 0), alpha: u, scale: pop };
 }
 
 /** #RRGGBB between two colours. */

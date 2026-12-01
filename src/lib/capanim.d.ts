@@ -4,14 +4,17 @@ export interface Intro {
   dur: number;
   sx?: number;
   sy?: number;
+  dx?: number;
   dy?: number;
   fade?: number;
+  sk?: [number, number][];
   blur?: number;
   bord?: boolean;
 }
 export interface IntroState {
   sx: number;
   sy: number;
+  dx: number;
   dy: number;
   alpha: number;
   blur: number;
@@ -31,6 +34,8 @@ export const SCALEWORD: { to: number; dur: number };
 export const TYPE: { rate: number; min: number; untimed: number };
 export function hidesWords(anim: string): boolean;
 export function introAt(anim: string, t: number): IntroState;
+export const ACC: number;
+export function keyScale(sk: [number, number][], u: number): number;
 export function stepAt(anim: string, t: number): { dx: number; dy: number; flash: string | null };
 export function stepTimes(anim: string): number[];
 export function typeRate(words: TimedWord[], i: number): number;

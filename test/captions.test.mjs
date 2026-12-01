@@ -29,7 +29,7 @@ test('emphasis layout: Felipe rows, Marta slots with a stack', () => {
   assert.deepEqual(emphasisLines(4, 1, mar).map((l) => [l.role, l.from, l.to]), [['base', 0, 1], ['kw', 1, 2], ['rest', 2, 4]]);
   assert.deepEqual(emphasisLines(4, -1, mar).map((l) => [l.role, l.from, l.to]), [['base', 0, 2], ['rest', 2, 4]], 'no keyword: base + stack');
   assert.equal(revealDur('Elite'), 0.04);
-  assert.deepEqual(riseAt(0.05, { dist: 0.02, dur: 0.1, blur: 0.004 }), { dy: 0.01, blur: 0.002, alpha: 0.5 });
+  assert.deepEqual(riseAt(0.05, { dist: 0.02, dur: 0.1, blur: 0.004 }), { dx: 0, dy: 0.01, blur: 0.002, alpha: 0.5, scale: 1 });
 });
 
 test('AutoSubs grouping: density, lines, case, punctuation, censored words', () => {

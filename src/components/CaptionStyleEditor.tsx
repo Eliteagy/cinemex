@@ -173,6 +173,7 @@ export function CaptionLook({ clip }: { clip: Clip }) {
       </div>
       {em ? <p className="panel-sub">Cor por palavra e gradiente: nos estilos sem palavra-chave (Básicas, Reels…). Aqui muda a cor da palavra-chave.</p> : <WordPaint clip={clip} o={o} set={set} uppercase={st.uppercase} />}
       {em && <LayoutFields o={o} stacked={!st.emphasis!.oneLine} marta={base.emphasis?.mode === 'slots'} set={set} />}
+      {!em && <MoveField o={o} styleAnim={base.anim} set={set} />}
       <LinePlaces clip={clip} keywordStyle={em} marta={st.emphasis?.mode === 'slots'} scope={scope} />
       <div className="row">
         <button className="btn sm" onClick={() => s().setStatus(`${s().copyCaptionLook(clip.id)} legendas com este aspeto (Ctrl+Z desfaz)`)} title="Todas as legendas ficam com estas cores, fontes, tamanho e posições">
@@ -325,9 +326,51 @@ function LinePlaces({ clip, keywordStyle, marta, scope }: { clip: Clip; keywordS
 
 const ANIM_OPTIONS = [
   ['reveal', 'Varrer'],
-  ['rise', 'Subir'],
+  ['rise', 'De baixo'],
+  ['cima', 'De cima'],
+  ['esquerda', 'Da esquerda'],
+  ['direita', 'Da direita'],
+  ['pop', 'Pop-up'],
   ['none', 'Sem'],
 ] as const;
+
+/** Movements for plain caption styles (src/lib/capanim.js INTROS), shown as chips with an arrow. */
+const MOVES: [CaptionAnim, string][] = [
+  ['popup', '✦ Pop-up suave'],
+  ['mola', '✦ Mola'],
+  ['esquerda', '→ Da esquerda'],
+  ['direita', '← Da direita'],
+  ['cima', '↓ De cima'],
+  ['baixo', '↑ De baixo'],
+  ['zoom', 'Zoom'],
+  ['fade', 'Aparecer'],
+  ['blur', 'Desfocado'],
+  ['pop', 'Pop rápido'],
+];
+
+/** "Movimento" of a plain caption: how it comes in, per caption or for all (override.anim). */
+function MoveField({ o, styleAnim, set }: { o: CaptionOverride; styleAnim?: CaptionAnim; set: (p: CaptionOverride) => void }) {
+  const cur = o.anim ?? styleAnim ?? 'pop';
+  return (
+    <div className="field">
+      <label className="row-label">
+        <span>Movimento</span>
+        {o.anim && (
+          <button className="btn sm ghost" onClick={() => set({ anim: undefined })} title="Volta ao efeito do estilo">
+            Do estilo
+          </button>
+        )}
+      </label>
+      <div className="seg wrap">
+        {MOVES.map(([k, l]) => (
+          <button key={k} className={cur === k ? 'on' : ''} aria-pressed={cur === k} onClick={() => set({ anim: k })}>
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** Felipe/Marta layout: one line or stacked, the gap between lines and how text and keyword come in. */
 export function LayoutFields({ o, stacked, marta, set }: { o: CaptionOverride; stacked: boolean; marta: boolean; set: (p: CaptionOverride) => void }) {
@@ -356,7 +399,7 @@ export function LayoutFields({ o, stacked, marta, set }: { o: CaptionOverride; s
       )}
       <div className="field">
         <label>{stacked ? 'Movimento do texto' : 'Movimento'}</label>
-        <div className="seg">
+        <div className="seg wrap">
           {ANIM_OPTIONS.map(([k, l]) => (
             <button key={k} className={o.textAnim === k ? 'on' : ''} aria-pressed={o.textAnim === k} onClick={() => set({ textAnim: k })}>
               {l}
@@ -367,7 +410,7 @@ export function LayoutFields({ o, stacked, marta, set }: { o: CaptionOverride; s
       {stacked && (
         <div className="field">
           <label>Movimento da palavra-chave</label>
-          <div className="seg">
+          <div className="seg wrap">
             {ANIM_OPTIONS.map(([k, l]) => (
               <button key={k} className={o.keywordAnim === k ? 'on' : ''} aria-pressed={o.keywordAnim === k} onClick={() => set({ keywordAnim: k })}>
                 {l}

@@ -76,8 +76,9 @@ test('preview timing: intros, steps, typewriter and word scales at start, middle
     const s0 = introAt(a, 0);
     const mid = introAt(a, I.dur / 2000);
     const end = introAt(a, I.dur / 1000);
-    assert.deepEqual(end, { sx: 1, sy: 1, dy: 0, alpha: 1, blur: 0, bord: 1 }, `${a} lands on the plain caption`);
-    for (const k of ['sx', 'sy', 'dy', 'blur']) {
+    assert.deepEqual(end, { sx: 1, sy: 1, dx: 0, dy: 0, alpha: 1, blur: 0, bord: 1 }, `${a} lands on the plain caption`);
+    // Scale-key intros (pop-up, mola) ease out per segment, like ASS 	 with accel: not linear.
+    for (const k of I.sk ? ['dx', 'dy', 'blur'] : ['sx', 'sy', 'dx', 'dy', 'blur']) {
       assert.ok(Number.isFinite(s0[k]) && Number.isFinite(mid[k]), `${a}.${k}`);
       assert.ok(Math.abs(mid[k] - (s0[k] + end[k]) / 2) < 1e-9, `${a}.${k} is linear (like ASS \\t)`);
     }
@@ -86,7 +87,7 @@ test('preview timing: intros, steps, typewriter and word scales at start, middle
   assert.equal(introAt('zoom', 0).sx, 1.6);
   assert.equal(introAt('flip', 0).sy, 0);
   assert.ok(introAt('drop', 0).dy < 0 && introAt('rise', 0).dy > 0, 'drop comes from above, rise from below');
-  assert.deepEqual(introAt('words', 0.01), { sx: 1, sy: 1, dy: 0, alpha: 1, blur: 0, bord: 1 }, 'no intro');
+  assert.deepEqual(introAt('words', 0.01), { sx: 1, sy: 1, dx: 0, dy: 0, alpha: 1, blur: 0, bord: 1 }, 'no intro');
 
   for (const a of Object.keys(STEPS)) {
     assert.notEqual(stepAt(a, 0).dx, 0, `${a} moves at once`);
@@ -187,4 +188,17 @@ test('MCP tool descriptions list the styles from styles.json', () => {
   for (const c of CATEGORIES) assert.ok(desc.includes(c), c);
   const save = TOOLS.find((t) => t.name === 'save_caption_style').inputSchema.properties.style.description;
   for (const a of NEW_ANIMS) assert.ok(save.includes(a), a);
+});
+
+test('new movements: directions start off to the side, pop-up and mola overshoot and settle', async () => {
+  const { introAt: at, introAss, INTROS: I } = await import('../src/lib/capanim.js');
+  assert.ok(at('esquerda', 0).dx < 0 && at('direita', 0).dx > 0, 'left starts on the left, right on the right');
+  assert.ok(at('cima', 0).dy < 0 && at('baixo', 0).dy > 0);
+  const peak = at('popup', (I.popup.dur * 0.62) / 1000).sx;
+  assert.ok(peak > 1.05, 'pop-up overshoots');
+  assert.equal(at('popup', I.popup.dur / 1000).sx, 1);
+  const ass = introAss('direita', 0, { x: 540, y: 1500, H: 1920, size: 80, bord: 4 });
+  assert.equal(ass.pos, '\\move(655,1500,540,1500,0,240)');
+  const pop = introAss('mola', 0, { x: 540, y: 1500, H: 1920, size: 80, bord: 4 });
+  assert.equal(pop.scale.split('\\t(').length - 1, 3, 'one eased \\t per scale segment');
 });

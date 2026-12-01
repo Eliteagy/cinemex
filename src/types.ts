@@ -493,8 +493,10 @@ export interface CaptionOverride {
   /** Space between the lines, times the style's own (0.3-3). */
   lineGap?: number;
   /** How the words / the keyword come in: reveal (left to right as spoken), rise (slide up), none (all at once). */
-  textAnim?: 'reveal' | 'rise' | 'none';
-  keywordAnim?: 'reveal' | 'rise' | 'none';
+  textAnim?: LayerMove;
+  keywordAnim?: LayerMove;
+  /** Movement of this caption (plain styles): replaces the style's effect. */
+  anim?: CaptionAnim;
   /** A colour per word: word index -> #RRGGBB (src/lib/capcolor.js). */
   wordColors?: Record<string, string>;
   /** Gradient on chosen words (or all): h = letter by letter, v = top to bottom. */
@@ -557,7 +559,7 @@ export interface TextLayer {
   shadow?: { color: string; alpha: number; blur: number; x: number; y: number };
   /** reveal: letters appear left to right as each word is spoken; rise: the line rises in with blur. */
   anim?: 'reveal' | 'rise' | 'none';
-  rise?: { dist: number; dur: number; blur: number };
+  rise?: { dist: number; dur: number; blur: number; dx?: number; pop?: number };
   uppercase?: boolean;
 }
 
@@ -578,6 +580,9 @@ export interface Emphasis {
   rest?: TextLayer;
 }
 
+/** How a keyword-style layer comes in: reveal, rise (from below), from the left / right / top, pop, or all at once. */
+export type LayerMove = 'reveal' | 'rise' | 'none' | 'esquerda' | 'direita' | 'cima' | 'pop';
+
 export type CaptionAnim =
   | 'pop'
   | 'fade'
@@ -597,7 +602,13 @@ export type CaptionAnim =
   | 'glitch'
   | 'colorsweep'
   | 'scaleword'
-  | 'popin';
+  | 'popin'
+  | 'esquerda'
+  | 'direita'
+  | 'cima'
+  | 'baixo'
+  | 'popup'
+  | 'mola';
 
 /** Gallery groups of the caption styles (styles.json category). */
 export type CaptionCategory = 'Básicas' | 'Reels/TikTok' | 'Karaoke' | 'Destaque' | 'Néon' | 'Cinema' | 'Caixa' | 'Palavra-chave' | 'Gaming' | 'Minimal';

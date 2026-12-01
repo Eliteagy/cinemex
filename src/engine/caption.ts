@@ -184,7 +184,7 @@ export function drawCaption(ctx: CanvasRenderingContext2D, c: CaptionInput, st: 
   const S = stepAt(anim, local);
   ctx.globalAlpha *= I.alpha;
   if (I.blur > 0) ctx.filter = `blur(${I.blur * lineSize}px)`;
-  ctx.translate((c.x ?? 0.5) * cw + S.dx * ch, (c.y ?? st.y) * ch + (I.dy + S.dy) * ch);
+  ctx.translate((c.x ?? 0.5) * cw + (I.dx + S.dx) * ch, (c.y ?? st.y) * ch + (I.dy + S.dy) * ch);
   ctx.scale(I.sx, I.sy);
 
   const wordScale = (i: number) => {
@@ -375,11 +375,15 @@ function drawEmphasis(ctx: CanvasRenderingContext2D, c: CaptionInput, st: Captio
     let baseline = ay + pos[i]!.dy * ch * k + off.y * ch;
     let alpha = 1;
     let extraBlur = 0;
+    let lx = x;
+    let pop = 1;
     if (L.anim === 'rise') {
       const r = riseAt(local - t0, L.rise);
       baseline += r.dy * ch * k;
+      lx += r.dx * ch * k;
       alpha = r.alpha;
       extraBlur = r.blur * ch * k;
+      pop = r.scale;
     }
     // Reveal: everything left of the frontier of the word being spoken (later words hidden).
     let reveal: { upto: number; frac: number } | null = null;
@@ -388,7 +392,14 @@ function drawEmphasis(ctx: CanvasRenderingContext2D, c: CaptionInput, st: Captio
       ws.forEach((w, j) => local >= w.s && (cur = j));
       reveal = { upto: cur, frac: Math.max(0, Math.min(1, (local - ws[cur]!.s) / revealDur(up(ws[cur]!.w)))) };
     }
-    drawLayer(ctx, ws.map((w) => up(w.w)), text, L, x, baseline, alpha, extraBlur, reveal, ch * k);
+    if (pop !== 1) {
+      ctx.save();
+      ctx.translate(lx, baseline);
+      ctx.scale(pop, pop);
+      ctx.translate(-lx, -baseline);
+    }
+    drawLayer(ctx, ws.map((w) => up(w.w)), text, L, lx, baseline, alpha, extraBlur, reveal, ch * k);
+    if (pop !== 1) ctx.restore();
   }
 }
 
@@ -438,11 +449,15 @@ function drawOneLine(ctx: CanvasRenderingContext2D, c: CaptionInput, em: NonNull
   let baseline = ay + off.y * fh;
   let alpha = 1;
   let extraBlur = 0;
+  let shiftX = 0;
+  let pop = 1;
   if (B.anim === 'rise') {
     const r = riseAt(local - words[0]!.s, B.rise);
     baseline += r.dy * unit;
+    shiftX = r.dx * unit;
     alpha = r.alpha;
     extraBlur = r.blur * unit;
+    pop = r.scale;
   }
   // Word being spoken (reveal sweeps across the whole line).
   let cur = words.length - 1;
@@ -453,7 +468,14 @@ function drawOneLine(ctx: CanvasRenderingContext2D, c: CaptionInput, em: NonNull
     const L = segs.find((s) => cur >= s.from && cur < s.to)!.L;
     frac = Math.max(0, Math.min(1, (local - words[cur]!.s) / revealDur(L.uppercase ? words[cur]!.w.toUpperCase() : words[cur]!.w)));
   }
-  let x = ax + off.x * cw - total / 2;
+  let x = ax + off.x * cw - total / 2 + shiftX;
+  const pivot = ax + off.x * cw + shiftX;
+  if (pop !== 1) {
+    ctx.save();
+    ctx.translate(pivot, baseline);
+    ctx.scale(pop, pop);
+    ctx.translate(-pivot, -baseline);
+  }
   for (const s of segs) {
     const parts = words.slice(s.from, s.to).map((w) => (s.L.uppercase ? w.w.toUpperCase() : w.w));
     const centre = x + s.w / 2;
@@ -465,6 +487,7 @@ function drawOneLine(ctx: CanvasRenderingContext2D, c: CaptionInput, em: NonNull
     delete solid.grad;
     drawLayer(ctx, parts, parts.join(' '), solid, centre, baseline, alpha, extraBlur, reveal, unit);
   }
+  if (pop !== 1) ctx.restore();
 }
 
 /** Box of one caption line on the canvas (pixels), for picking and dragging it on the viewer. */

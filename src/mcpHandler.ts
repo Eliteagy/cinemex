@@ -27,7 +27,7 @@ import { LOOKS as DEV_LOOKS, autoTone, autoWhiteBalance, type DevSettings } from
 import { sourcePixels } from './engine/glcolor';
 import { estimateAirlight } from './lib/detail.js';
 import { addWatermark, dubCaptions, type Corner, aiChapters, checkCaptionTrack, findHotclips, fixCaptionTrack, hotclipState, makeShorts, translateCaptions } from './aiActions';
-import type { BlendMode, Ease, Effect, KeyProp, Modifier } from './types';
+import type { BlendMode, CaptionAnim, Ease, Effect, KeyProp, LayerMove, Modifier } from './types';
 import type { AutoCaptionOptions } from './actions';
 import type { CanvasPreset, Hotclip } from './types';
 import { LOOKS, PRESETS, STYLES, findClip, parseSrt, toSrt } from './lib/project';
@@ -728,6 +728,15 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const outDir = await window.ec.youtubeOutDir(r.title);
       const out = await makeShorts(clips, { mediaId: m.id, outDir, style: s(a.style) ?? 'felipe', reframe: 'face', cards: true, preset: '9:16', gpu: true });
       return { video: r.file, folder: outDir, shorts: (out ?? []).map((x) => ({ file: x.file, project: x.project, hook: x.hook, score: x.score })) };
+    }
+    case 'set_caption_motion': {
+      const anim = s(a.anim) ?? '';
+      if (!ANIMS.includes(anim)) throw new Error(`anim: ${ANIMS.join(', ')}`);
+      // Keyword styles (Felipe, Marta) move their text layer the same way.
+      const layer = ({ esquerda: 'esquerda', direita: 'direita', cima: 'cima', baixo: 'rise', drop: 'cima', rise: 'rise', slide: 'rise', popup: 'pop', mola: 'pop', pop: 'pop', zoom: 'pop' } as Record<string, LayerMove>)[anim];
+      const ids = Array.isArray(a.clip_ids) ? (a.clip_ids as unknown[]).map(String) : s(a.clip_id) ? [s(a.clip_id)!] : 'all';
+      const n = S().setCaptionOverride(ids, { anim: anim as CaptionAnim, ...(layer ? { textAnim: layer } : {}) });
+      return { captions: n, anim };
     }
     case 'list_motions':
       return motionCatalogue();

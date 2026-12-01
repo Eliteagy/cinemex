@@ -27,3 +27,9 @@ test('empty text is refused; control characters go; long text is cut', () => {
 test('the voice list has the PT-PT voices first', () => {
   assert.deepEqual(EDGE_VOICES.slice(0, 2).map((v) => v.id), ['pt-PT-DuarteNeural', 'pt-PT-RaquelNeural']);
 });
+
+test('Piper: local engine, unknown voices fall back to the PT-PT voice', () => {
+  const r = cleanRequest({ text: 'x', engine: 'piper', voice: '../../evil' });
+  assert.equal(r.engine, 'piper');
+  assert.equal(r.voice, 'pt_PT-tugão-medium');
+});

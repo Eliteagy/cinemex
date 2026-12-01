@@ -22,7 +22,7 @@ function loadPrefs(): { engine: Engine; voice: string; rate: number; pitch: numb
 export function VoiceGenPanel() {
   const [prefs, setPrefs] = useState(loadPrefs);
   const [text, setText] = useState('');
-  const [voices, setVoices] = useState<{ edge: { id: string; name: string }[]; elevenlabs: { id: string; name: string }[] }>({ edge: [], elevenlabs: [] });
+  const [voices, setVoices] = useState<{ edge: { id: string; name: string }[]; elevenlabs: { id: string; name: string }[]; piper?: { id: string; name: string }[] }>({ edge: [], elevenlabs: [], piper: [] });
   const [busy, setBusy] = useState<'ouvir' | 'pôr' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -43,7 +43,7 @@ export function VoiceGenPanel() {
       /* no storage */
     }
   };
-  const list = prefs.engine === 'edge' ? voices.edge : voices.elevenlabs;
+  const list = prefs.engine === 'edge' ? voices.edge : prefs.engine === 'piper' ? (voices.piper ?? []) : voices.elevenlabs;
   const req = (): VoiceRequest => ({ engine: prefs.engine, text, voice: prefs.voice, rate: prefs.rate, pitch: prefs.pitch });
 
   const listen = async () => {
@@ -80,6 +80,9 @@ export function VoiceGenPanel() {
       <div className="seg sm" role="radiogroup" aria-label="Motor de voz">
         <button role="radio" aria-checked={prefs.engine === 'edge'} className={prefs.engine === 'edge' ? 'on' : ''} onClick={() => set({ engine: 'edge', voice: voices.edge[0]?.id ?? 'pt-PT-DuarteNeural' })}>
           Grátis (Edge)
+        </button>
+        <button role="radio" aria-checked={prefs.engine === 'piper'} className={prefs.engine === 'piper' ? 'on' : ''} title="Voz neural no teu PC, sem internet (Piper). Na 1.ª vez baixa a voz (63 MB)." onClick={() => set({ engine: 'piper', voice: voices.piper?.[0]?.id ?? 'pt_PT-tugão-medium' })}>
+          Local (Piper)
         </button>
         <button
           role="radio"

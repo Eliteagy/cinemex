@@ -398,7 +398,7 @@ export interface Learned {
 /** Caption model ("Modelos de legendas", src/lib/capmodels.js). */
 /** Voice generator request (electron/tts.cjs checks every field). */
 export interface VoiceRequest {
-  engine?: 'edge' | 'elevenlabs';
+  engine?: 'edge' | 'elevenlabs' | 'piper';
   text: string;
   voice?: string;
   /** -50..100 % */
@@ -687,7 +687,7 @@ export interface EcBridge {
   cancelAi(): Promise<void>;
   dubVoices(): Promise<{ id: string; name: string; labels: Record<string, string> }[]>;
   /** Voice generator: Edge voices always, ElevenLabs ones when the key is set. */
-  ttsVoices(): Promise<{ edge: { id: string; name: string; lang: string }[]; elevenlabs: { id: string; name: string }[] }>;
+  ttsVoices(): Promise<{ edge: { id: string; name: string; lang: string }[]; elevenlabs: { id: string; name: string }[]; piper?: { id: string; name: string; lang: string }[] }>;
   ttsSpeak(req: VoiceRequest): Promise<{ file: string; engine: string; voice: string; cached: boolean }>;
   dub(cues: { start: number; end: number; text: string }[], opts: { total: number; voiceId?: string; maxSpeed?: number }): Promise<{ file: string; lines: number; sped: number; overflow: number }>;
   onAiProgress(cb: (p: { step: number; of: number }) => void): () => void;

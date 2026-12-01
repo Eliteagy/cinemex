@@ -10,6 +10,7 @@ import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
 import { applyMotion, motionBehindPerson, motionCatalogue, pinMotion, ringAroundPerson, unpinMotion } from './motionActions';
 import { applyShake } from './shakeActions';
+import { editorialEdit } from './youtubeActions';
 import { templateById } from '../motion/templates';
 import { applyEditPack } from './packs';
 import { generateVoice } from './actions';
@@ -724,6 +725,7 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       if (!r.media) throw new Error(r.errors.join(' · ') || 'Não consegui importar o vídeo');
       S().addMedia([r.media]);
       const m = S().project.media.find((x) => x.path === r.file) ?? r.media;
+      if (s(a.format) === '16:9') return { video: r.file, ...(await editorialEdit(m, r.title)) };
       const clips = await findHotclips({ mediaId: m.id, count: Math.max(1, Math.min(10, n(a.count) ?? 5)), min: n(a.min) ?? 30, max: n(a.max) ?? 60 });
       if (a.only_find === true || !clips.length) return { video: r.file, title: r.title, moments: clips.map((c) => ({ start: c.start, end: c.end, score: c.score, hook: c.hook })) };
       const outDir = await window.ec.youtubeOutDir(r.title);

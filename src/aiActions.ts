@@ -64,14 +64,20 @@ export async function aiChapters(opts: { mediaId?: string; markers?: boolean } =
   try {
     const json = await window.ec.aiAsk(chaptersPrompt(transcriptLines(words)));
     const r = parseChapters(json, m.duration);
-    // Chapters become markers at their timeline time (the source's first clip on the timeline).
+    // Chapters become markers at their timeline time: the clip of this source that holds that moment
+    // (after cutting pauses the source is in many pieces); a moment that was cut out goes on the
+    // start of the next piece.
     if (opts.markers !== false) {
-      const clip = S()
-        .project.tracks.flatMap((t) => t.clips)
-        .find((c) => c.mediaId === m.id);
+      const pieces = S()
+        .project.tracks.filter((t) => t.kind === 'video')
+        .flatMap((t) => t.clips)
+        .filter((c) => c.mediaId === m.id)
+        .sort((a, b) => a.in - b.in);
       for (const c of r.chapters) {
-        if (!clip || c.start < clip.in || c.start > clip.out) continue;
-        S().addMarker(clip.start + (c.start - clip.in) / (clip.speed ?? 1), `Capítulo: ${c.title}`, '#2b72e6');
+        const clip = pieces.find((k) => c.start >= k.in - 0.05 && c.start <= k.out) ?? pieces.find((k) => k.in >= c.start);
+        if (!clip) continue;
+        const at = Math.max(clip.in, c.start);
+        S().addMarker(clip.start + (at - clip.in) / (clip.speed ?? 1), `Capítulo: ${c.title}`, '#2b72e6');
       }
     }
     S().setStatus(`${r.chapters.length} capítulos`);

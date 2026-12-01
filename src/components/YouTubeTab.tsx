@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../store';
 import { findHotclips, makeShorts } from '../aiActions';
 import { ensureTranscript, openProject } from '../actions';
+import { editorialEdit } from '../youtubeActions';
 import { fmtShort, mediaUrl } from '../lib/project';
 import { Icon } from './Icon';
 import type { Hotclip, Media } from '../types';
@@ -59,6 +60,7 @@ export function YouTubeTab() {
   const [len, setLen] = useSaved('len', 1);
   const [style, setStyle] = useSaved('style', 'felipe');
   const [face, setFace] = useSaved('face', true);
+  const [format, setFormat] = useSaved<'shorts' | 'h'>('format', 'shorts');
   const [media, setMedia] = useState<Media | null>(null);
   const [clips, setClips] = useState<Hotclip[]>([]);
   const [pick, setPick] = useState<Set<number>>(new Set());
@@ -106,6 +108,12 @@ export function YouTubeTab() {
       go('transcrever');
       await ensureTranscript(st().project.media.find((x) => x.id === m!.id) ?? m);
       mark('transcrever');
+      if (format === 'h') {
+        go('montar');
+        const r = await editorialEdit(st().project.media.find((x) => x.id === m!.id) ?? m, m.name);
+        if (r) mark('montar');
+        return;
+      }
       go('escolher');
       const [, min, max] = LENGTHS[len] ?? LENGTHS[1]!;
       const found = await findHotclips({ mediaId: m.id, count, min, max });
@@ -166,8 +174,15 @@ export function YouTubeTab() {
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" onKeyDown={(e) => e.key === 'Enter' && !busy && url.trim() && void find()} />
           </span>
         </label>
+        <label className="yt-opt">
+          Formato
+          <select value={format} onChange={(e) => setFormat(e.target.value === 'h' ? 'h' : 'shorts')}>
+            <option value="shorts">Shorts 9:16</option>
+            <option value="h">Edição 16:9 (podcast)</option>
+          </select>
+        </label>
         <button className="btn primary" disabled={busy || !url.trim()} onClick={find}>
-          <Icon name="spark" /> Encontrar momentos
+          <Icon name="spark" /> {format === 'h' ? 'Montar edição 16:9' : 'Encontrar momentos'}
         </button>
         <label className="yt-opt">
           Quantos

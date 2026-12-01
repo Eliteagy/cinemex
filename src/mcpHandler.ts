@@ -8,7 +8,7 @@ import { useEditor } from './store';
 import { useTl } from './tlstyle';
 import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
-import { applyMotion, motionCatalogue, pinMotion, unpinMotion } from './motionActions';
+import { applyMotion, motionBehindPerson, motionCatalogue, pinMotion, ringAroundPerson, unpinMotion } from './motionActions';
 import { applyShake } from './shakeActions';
 import { templateById } from '../motion/templates';
 import { applyEditPack } from './packs';
@@ -750,6 +750,10 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const r = await applyMotion({ tpl, props, dur: n(a.duration) ?? templateById(tpl)?.dur ?? 3 }, { start: n(a.start), scene: a.scene === true });
       return { clip_id: r.clipId, file: r.file };
     }
+    case 'motion_behind_person':
+      return motionBehindPerson(s(a.clip_id) ?? '', n(a.x) ?? 0.5, n(a.y) ?? 0.45);
+    case 'ring_around_person':
+      return ringAroundPerson({ tpl: 'anel3d', props: { ...(a.props && typeof a.props === 'object' ? (a.props as Record<string, unknown>) : {}), text: s(a.text) ?? '' }, dur: n(a.duration) ?? 4 }, n(a.start) ?? S().playhead);
     case 'pin_motion': {
       const id = s(a.clip_id) ?? '';
       if (a.unpin === true) {

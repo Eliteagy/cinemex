@@ -573,6 +573,60 @@ export function Grafico(raw: GraficoProps) {
   );
 }
 
+// ---------- Anel 3D à volta da pessoa (idea from Eight Senses' 3D text around the speaker) ----------
+// The text runs around a tilted ring that turns. half: 'frente' = only the letters on the near side,
+// 'tras' = only the far side (the page puts the far side behind the person and the near side in front).
+export interface Anel3dProps extends Base { text?: string; radius?: number; tilt?: number; speed?: number; half?: 'tudo' | 'frente' | 'tras'; size?: number; repeat?: number }
+export function Anel3d(raw: Anel3dProps) {
+  const p = withBase({ text: 'VENDA A SUA CASA', radius: 1, tilt: 14, speed: 0.25, half: 'tudo', size: 1, repeat: 2, y: 0.42, entrance: 'desvanecer', exit: 'desvanecer', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const turn = (f / fps) * 360 * p.speed;
+  const chars = Array.from(`${p.text} · `.repeat(Math.max(1, Math.round(p.repeat))));
+  const R = 30 * u * p.radius;
+  const step = 360 / chars.length;
+  const fs = 6.5 * u * p.size;
+  return (
+    <Stage p={p}>
+      <div style={{ position: 'relative', width: 2 * R, height: 2 * R, perspective: 140 * u }}>
+        <div style={{ position: 'absolute', inset: 0, transformStyle: 'preserve-3d', transform: `rotateX(${-p.tilt}deg)` }}>
+          {chars.map((ch, i) => {
+            const a = i * step + turn;
+            const z = Math.cos((a * Math.PI) / 180);
+            const near = z > 0;
+            if ((p.half === 'frente' && !near) || (p.half === 'tras' && near)) return null;
+            return (
+              <span
+                key={i}
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  width: fs,
+                  marginLeft: -fs / 2,
+                  marginTop: -fs / 2,
+                  fontSize: fs,
+                  fontWeight: 900,
+                  lineHeight: 1,
+                  textAlign: 'center',
+                  color: near ? p.textColor : shade(p.textColor, -0.35),
+                  textShadow: near ? `0 0 ${1.2 * u}px ${rgba(p.color, 0.8)}` : 'none',
+                  transform: `rotateY(${a}deg) translateZ(${R}px)`,
+                  backfaceVisibility: 'visible',
+                  opacity: near ? 1 : 0.75,
+                }}
+              >
+                {ch === ' ' ? ' ' : ch}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
 // ---------- Registry ----------
 export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
 export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
@@ -621,6 +675,7 @@ export const TEMPLATES: MotionTemplate[] = [
   { id: 'retro', label: 'Retro anos 80', category: 'Néon e retro', component: Retro as never, dur: 3, defaults: { big: '305', top: 'Welcome to the', color: '#FF2BD6', color2: '#7B2BFF', font: 'Kanit', topFont: 'Georgia', entrance: 'nenhuma' }, fields: [T('big', 'Texto grande'), T('top', 'Linha por cima'), { k: 'color2', label: 'Cor 2 (gradiente)', type: 'color' }, { k: 'topFont', label: 'Fonte da linha', type: 'select', options: [['Georgia', 'Georgia'], ['Cormorant Garamond Medium', 'Cormorant'], ['Great Vibes', 'Great Vibes'], ['Neonderthaw', 'Néon']] }] },
   { id: 'grafico', label: 'Gráfico animado', category: 'Gráficos', component: Grafico as never, dur: 4, defaults: { kind: 'barras', title: 'Preço médio por m²', data: '2022:2100, 2023:2350, 2024:2600, 2025:2900, 2026:3150', suffix: ' €', percent: 72, color2: '#FFFFFF', entrance: 'subir' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['barras', 'Barras'], ['linha', 'Linha'], ['anel', 'Anel (%)'], ['comparar', 'Comparar 2 valores']] }, T('title', 'Título'), { k: 'data', label: 'Dados (nome:valor, …)', type: 'longtext' }, T('suffix', 'Unidade'), { k: 'percent', label: 'Percentagem (anel)', type: 'number', min: 0, max: 100, step: 1 }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
   { id: 'fundo', label: 'Fundo escuro animado', category: 'Fundos', component: Fundo as never, dur: 8, defaults: { kind: 'gradiente', base: '#07070A', color: '#D4AF37', color2: '#3B4BFF', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['gradiente', 'Gradiente a mexer'], ['luz', 'Raios de luz'], ['bokeh', 'Bokeh'], ['grelha', 'Grelha retro'], ['grao', 'Grão + vinheta'], ['aurora', 'Aurora']] }, { k: 'base', label: 'Cor de base', type: 'color' }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
+  { id: 'anel3d', label: 'Anel 3D à volta', category: 'Títulos', component: Anel3d as never, dur: 4, defaults: { text: 'VENDA A SUA CASA', radius: 1, tilt: 14, speed: 0.25, half: 'tudo', size: 1, repeat: 2, y: 0.42, entrance: 'desvanecer', exit: 'desvanecer' }, fields: [T('text', 'Texto'), { k: 'radius', label: 'Raio', type: 'number', min: 0.3, max: 2.5, step: 0.05 }, { k: 'tilt', label: 'Inclinação', type: 'number', min: -40, max: 40, step: 1 }, { k: 'speed', label: 'Voltas por segundo', type: 'number', min: -2, max: 2, step: 0.05 }, { k: 'repeat', label: 'Repetir texto', type: 'number', min: 1, max: 5, step: 1 }, { k: 'size', label: 'Tamanho das letras', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'half', label: 'Metade', type: 'select', options: [['tudo', 'Anel inteiro'], ['tras', 'Só a de trás'], ['frente', 'Só a da frente']] }] },
   { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
 ];
 

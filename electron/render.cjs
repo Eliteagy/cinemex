@@ -1204,7 +1204,10 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
           if (tin?.type === 'fade') fc.push(`fade=t=in:st=0:d=${fx(tin.d)}:alpha=1`);
           if (tout?.type === 'fade') fc.push(`fade=t=out:st=${fx(dur - tout.d)}:d=${fx(tout.d)}:alpha=1`);
           fc.push(`setpts=PTS+${start}/TB`);
-          filters.push(`[${pre}b][${union}]alphamerge,${fc.join(',')}[fr${layer}]`);
+          // The clip's own alpha (transparent motions, cut-outs) times the masks: alphamerge alone
+          // would make a transparent overlay opaque (black) over the whole front area.
+          filters.push(`[${pre}b]format=rgba,split=2[${pre}c][${pre}d]`, `[${pre}d]alphaextract[${pre}e]`, `[${pre}e][${union}]blend=all_mode=multiply[${pre}m]`);
+          filters.push(`[${pre}c][${pre}m]alphamerge,${fc.join(',')}[fr${layer}]`);
           front = `fr${layer}`;
         }
         // Hold the last frame a little: frame-rate conversion can end the stream one frame early,

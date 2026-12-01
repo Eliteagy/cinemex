@@ -1,7 +1,7 @@
 // Motion page actions shared by the page and the MCP tools: render a motion (electron/motion.cjs)
 // and put it on the timeline as a clip on the "Motion" track (or replace an existing motion clip).
 import { useEditor } from './store';
-import { importPaths } from './actions';
+import { importPaths, personMatte } from './actions';
 import { end } from './lib/project';
 import { COMMON, TEMPLATES, templateById } from '../motion/templates';
 import { checkMotionCode, SCOPE_NAMES } from '../motion/custom';
@@ -106,4 +106,54 @@ export function unpinMotion(clipId: string) {
   if (!clip) return;
   const rest = Object.fromEntries(Object.entries(clip.keyframes ?? {}).filter(([k]) => !['px', 'py', 'scale'].includes(k)));
   st().updateClip(clipId, { keyframes: rest });
+}
+
+/** Video clips drawn under a motion clip during its time (tracks before it), with picture. */
+function clipsUnder(clipId: string): Clip[] {
+  const p = st().project;
+  const ti = p.tracks.findIndex((t) => t.clips.some((c) => c.id === clipId));
+  const clip = p.tracks[ti]?.clips.find((c) => c.id === clipId);
+  if (!clip) return [];
+  const s = clip.start;
+  const e = clip.start + (clip.out - clip.in);
+  return p.tracks
+    .slice(0, Math.max(0, ti))
+    .filter((t) => t.kind === 'video' && !t.hidden)
+    .flatMap((t) => t.clips.filter((c) => c.mediaId && !c.motion && c.start < e - 1e-3 && c.start + (c.out - c.in) / (c.speed || 1) > s + 1e-3))
+    .filter((c) => p.media.find((m) => m.id === c.mediaId)?.kind === 'video');
+}
+
+/**
+ * "Atrás da pessoa": the person in the video under the motion is cut out (engine/matte.py) and drawn
+ * again over the motions and captions ("front" person mask), so the motion passes behind them.
+ * x, y: a point on the person (frame fractions), by default the centre of the frame.
+ */
+export async function motionBehindPerson(clipId: string, x = 0.5, y = 0.45) {
+  const under = clipsUnder(clipId);
+  if (!under.length) throw new Error('Não há vídeo com pessoa por baixo deste motion.');
+  let made = 0;
+  for (const c of under) {
+    const fresh = st().project.tracks.flatMap((t) => t.clips).find((k) => k.id === c.id);
+    if (fresh?.masks?.some((m) => m.shape === 'person' && m.mode === 'front' && m.matte)) continue;
+    const id = st().addMask(c.id, 'person', 'front');
+    await personMatte(c.id, id, x, y);
+    made++;
+  }
+  st().setStatus(made ? 'O motion passa atrás da pessoa (e as legendas também).' : 'A pessoa já estava recortada: o motion passa atrás dela.');
+  return { clips: under.length, cut: made };
+}
+
+/**
+ * "Anel à volta da pessoa" (template anel3d): the far half of the ring behind the person, the near
+ * half drawn again in front of them (a full-frame "front" mask on its clip puts it over the person).
+ */
+export async function ringAroundPerson(raw: MotionSpec, start = st().playhead) {
+  const spec = cleanSpec({ ...raw, tpl: 'anel3d' });
+  const back = await applyMotion({ ...spec, props: { ...spec.props, half: 'tras' } }, { start });
+  const front = await applyMotion({ ...spec, props: { ...spec.props, half: 'frente' } }, { start });
+  const m = st().addMask(front.clipId, 'rect', 'front');
+  st().updateMask(front.clipId, m, { x: 0.5, y: 0.5, w: 1, h: 1, feather: 0 });
+  await motionBehindPerson(back.clipId);
+  st().setStatus('Anel à volta da pessoa: metade de trás atrás dela, metade da frente à frente.');
+  return { back: back.clipId, front: front.clipId };
 }

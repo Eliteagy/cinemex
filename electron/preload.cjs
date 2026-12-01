@@ -27,6 +27,10 @@ contextBridge.exposeInMainWorld('ec', {
   },
   cancelMotion: () => ipcRenderer.invoke('motion:cancel'),
   hasRaea: () => ipcRenderer.invoke('motion:raea'),
+  listBrands: () => ipcRenderer.invoke('brands:list'),
+  saveBrand: (id, kit) => ipcRenderer.invoke('brands:save', id, kit),
+  deleteBrand: (id) => ipcRenderer.invoke('brands:delete', id),
+  pickBrandLogo: () => ipcRenderer.invoke('brands:pick-logo'),
   generateMotions: (request, opts) => ipcRenderer.invoke('motion:generate', request, opts),
   cancelGenerateMotions: () => ipcRenderer.invoke('motion:gencancel'),
   onMotionGenResult: (cb) => {

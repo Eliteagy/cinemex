@@ -173,6 +173,16 @@ export interface MotionSpec {
   dur: number;
 }
 
+/** Brand kit of a client (electron/brands.cjs): colours #RRGGBB, font family, logo file. */
+export interface BrandKit {
+  name: string;
+  primary: string;
+  secondary: string;
+  text: string;
+  font: string;
+  logo?: string;
+}
+
 /** earshot critique of the mix (electron/earshot.cjs). */
 export interface EarshotReport {
   verdict: string;
@@ -463,6 +473,8 @@ export interface Project {
   /** Sound page master: gain, limiter ceiling (src/lib/audiofx.js). */
   master?: Partial<import('./lib/audiofx.js').MasterMix>;
   markers?: Marker[];
+  /** The client's brand kit (copy), used by motions and the AI. */
+  brand?: BrandKit;
 }
 
 /** Per-caption changes over its style. Colours #RRGGBB. */
@@ -665,13 +677,17 @@ export interface EcBridge {
   openMusicFolder(): Promise<string>;
   renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number; engine?: 'remotion' | 'raea' }): Promise<{ file: string; cached: boolean; alpha: boolean; engine?: string }>;
   hasRaea(): Promise<boolean>;
+  listBrands(): Promise<Record<string, BrandKit>>;
+  saveBrand(id: string | null, kit: BrandKit): Promise<{ id: string; kit: BrandKit }>;
+  deleteBrand(id: string): Promise<void>;
+  pickBrandLogo(): Promise<string | null>;
   cancelMotion(): Promise<void>;
   youtubeDownload(url: string): Promise<{ file: string; title: string; duration: number; media: Media | null; errors: string[] }>;
   youtubeCancel(): Promise<void>;
   youtubeVersion(): Promise<string | null>;
   youtubeOutDir(title: string): Promise<string>;
   onYoutubeProgress(cb: (p: { stage: 'download'; progress: number; title?: string }) => void): () => void;
-  generateMotions(request: string, opts: { providers?: string[]; catalogue: unknown[]; canvas: { w: number; h: number } }): Promise<MotionGenResult[]>;
+  generateMotions(request: string, opts: { providers?: string[]; catalogue: unknown[]; canvas: { w: number; h: number }; style?: string }): Promise<MotionGenResult[]>;
   cancelGenerateMotions(): Promise<void>;
   onMotionGenResult(cb: (r: MotionGenResult) => void): () => void;
   onMotionProgress(cb: (p: { id?: string; stage: 'bundle' | 'render'; progress: number }) => void): () => void;

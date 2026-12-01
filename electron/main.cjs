@@ -15,6 +15,7 @@ const { createMotion } = require('./motion.cjs');
 const { generateMotions } = require('./motiongen.cjs');
 const youtube = require('./youtube.cjs');
 const earshot = require('./earshot.cjs');
+const { createBrandStore } = require('./brands.cjs');
 const { createReframeEngine } = require('./reframe.cjs');
 const { createModelStore } = require('./capmodels.cjs');
 const { createLearnStore } = require('./learn.cjs');
@@ -279,7 +280,7 @@ function handlers() {
     const canvas = { w: Number(opts.canvas?.w) || 1080, h: Number(opts.canvas?.h) || 1920 };
     const providers = Array.isArray(opts.providers) ? opts.providers.map(String) : undefined;
     try {
-      return await generateMotions(String(request || ''), { providers, catalogue, canvas, signal: ac.signal, onResult: (r) => !e.sender.isDestroyed() && e.sender.send('motion:genresult', r) });
+      return await generateMotions(String(request || ''), { providers, catalogue, canvas, style: String(opts.style || '').slice(0, 400), signal: ac.signal, onResult: (r) => !e.sender.isDestroyed() && e.sender.send('motion:genresult', r) });
     } finally {
       if (motionGenAbort === ac) motionGenAbort = null;
     }
@@ -719,6 +720,25 @@ function handlers() {
     if (typeof file !== 'string' || !/\.srt$/i.test(file) || !fs.existsSync(file)) throw new Error('Ficheiro .srt não encontrado');
     if (fs.statSync(file).size > 5 * 1024 * 1024) throw new Error('Ficheiro grande demais');
     return fs.readFileSync(file, 'utf8');
+  });
+  // Brand kits per client (electron/brands.cjs).
+  const brands = createBrandStore(path.join(app.getPath('userData'), 'brand-kits.json'));
+  const allowKits = (kits) => {
+    for (const k of Object.values(kits)) if (k.logo && fs.existsSync(k.logo)) allow(k.logo);
+    return kits;
+  };
+  ipcMain.handle('brands:list', () => allowKits(brands.list()));
+  ipcMain.handle('brands:save', (_e, id, kit) => {
+    const r = brands.save(id ?? null, kit);
+    if (r.kit.logo && fs.existsSync(r.kit.logo)) allow(r.kit.logo);
+    return r;
+  });
+  ipcMain.handle('brands:delete', (_e, id) => brands.delete(String(id)));
+  ipcMain.handle('brands:pick-logo', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Logótipo da marca', properties: ['openFile'], filters: [{ name: 'Imagem', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    allow(r.filePaths[0]);
+    return r.filePaths[0];
   });
   ipcMain.handle('lut:pick', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Escolher LUT', properties: ['openFile'], filters: [{ name: 'LUT 3D', extensions: ['cube'] }] });

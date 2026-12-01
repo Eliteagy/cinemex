@@ -50,11 +50,11 @@ function validateMotion(raw, ids) {
   return out;
 }
 
-async function generateMotions(request, { providers = PROVIDERS, catalogue = [], canvas, ask = ASK, onResult, signal } = {}) {
+async function generateMotions(request, { providers = PROVIDERS, catalogue = [], canvas, style = '', ask = ASK, onResult, signal } = {}) {
   const text = String(request || '').trim().slice(0, 2000);
   if (!text) throw new Error('Escreve o motion que queres.');
   const ids = catalogue.map((c) => String(c.id));
-  const prompt = motionPrompt(text, { catalogue, canvas });
+  const prompt = motionPrompt(text, { catalogue, canvas, style });
   return Promise.all(
     providers.filter((p) => PROVIDERS.includes(p)).map(async (provider) => {
       const t0 = Date.now();

@@ -16,7 +16,8 @@ import { Box } from './Pages';
 import { Icon } from './Icon';
 import { MotionView } from '../../motion/view';
 import { COMMON, TEMPLATES, templateById, type Field, type MotionCategory, type MotionTemplate } from '../../motion/templates';
-import type { MotionGenResult, MotionSpec } from '../types';
+import type { BrandKit, MotionGenResult, MotionSpec } from '../types';
+import { BrandBar } from './BrandBar';
 
 const st = useEditor.getState;
 /** Size of each template in the 16:9 library tiles (graphics scale from the shorter side). */
@@ -28,7 +29,9 @@ type Mode = 'video' | 'cena';
 interface Draft extends MotionSpec {
   clipId: string | null;
 }
-const fresh = (t: MotionTemplate): Draft => ({ tpl: t.id, props: { ...t.defaults }, dur: t.dur, clipId: null });
+/** A new motion from a template, in the colours and font of the project's brand kit (if any). */
+const brandProps = (b?: BrandKit | null): Record<string, unknown> => (b ? { color: b.primary, textColor: b.text, font: b.font } : {});
+const fresh = (t: MotionTemplate, b?: BrandKit | null): Draft => ({ tpl: t.id, props: { ...t.defaults, ...brandProps(b) }, dur: t.dur, clipId: null });
 
 function useLocal<T>(key: string, first: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => {
@@ -92,7 +95,7 @@ export function MotionPage() {
         tab={left}
         onTab={(t) => setLeft(t as 'lib' | 'ia')}
       >
-        {left === 'lib' ? <Library current={draft.tpl} onPick={(t) => setDraft(fresh(t))} canvas={canvas} /> : <Generate onDraft={(d) => setDraft(d)} />}
+        {left === 'lib' ? <Library current={draft.tpl} onPick={(t) => setDraft(fresh(t, st().project.brand))} canvas={canvas} /> : <Generate onDraft={(d) => setDraft(d)} />}
       </Box>
       <Box
         className="mo-center"
@@ -115,6 +118,7 @@ export function MotionPage() {
         tab={right}
         onTab={(t) => setRight(t as 'props' | 'code')}
       >
+        {right === 'props' && <BrandBar onApply={(b) => set(brandProps(b))} />}
         {right === 'props' ? <Props tpl={tpl} draft={draft} mode={mode} onProps={set} onDur={(dur) => setDraft((d) => ({ ...d, dur }))} /> : <Code draft={draft} onDraft={setDraft} />}
         <Apply draft={draft} mode={mode} props={props} onDone={(clipId) => setDraft((d) => ({ ...d, clipId }))} />
       </Box>
@@ -183,7 +187,8 @@ function Generate({ onDraft }: { onDraft: (d: Draft) => void }) {
     setResults([]);
     try {
       const catalogue = TEMPLATES.filter((t) => t.id !== 'custom').map((t) => ({ id: t.id, label: t.label, dur: t.dur, fields: [...t.fields, ...COMMON].map((f) => ({ k: f.k, label: f.label, type: f.type, options: f.options?.map((o) => o[0]) })), defaults: t.defaults }));
-      const all = await window.ec.generateMotions(text, { providers: who, catalogue, canvas: { w: canvas.w, h: canvas.h } });
+      const b = st().project.brand;
+      const all = await window.ec.generateMotions(text, { providers: who, catalogue, canvas: { w: canvas.w, h: canvas.h }, style: b ? `Marca do cliente ${b.name}: cor principal ${b.primary}, fundo ${b.secondary}, texto ${b.text}, fonte ${b.font}. Usa estas cores e esta fonte.` : '' });
       setResults(all);
       if (!all.some((r) => r.ok)) setErr('Nenhuma IA devolveu um motion válido.');
     } catch (e) {

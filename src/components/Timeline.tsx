@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { TL_KINDS, savedTlColors, waveTint } from '../lib/accent';
 import { createPortal } from 'react-dom';
 import { useEditor } from '../store';
 import { dur, end, fmtTime, isText, projectDuration, r3, speedOf } from '../lib/project';
@@ -41,7 +42,12 @@ function roleOf(t: Track, tracks: Track[]) {
   return tracks.filter((x) => x.kind === 'audio' && !x.of)[0] === t ? 'music' : 'fx';
 }
 
-const WAVE: Record<string, string> = { voice: 'rgba(160,222,255,0.92)', fx: 'rgba(255,160,135,0.9)', music: 'rgba(110,231,183,0.9)' };
+/** Waveform colour of each audio role: a light tint of that role's colour (Definições > Cores da timeline). */
+function waveColors(): Record<string, string> {
+  const c = savedTlColors();
+  const def = Object.fromEntries(TL_KINDS.map((t) => [t.k, t.def]));
+  return { voice: waveTint(c.voice || def.voice!), fx: waveTint(c.fx || def.fx!), music: waveTint(c.music || def.music!) };
+}
 
 type Drag = { kind: 'move' | 'left' | 'right'; id: string; x0: number; start: number; in: number; out: number; speed: number; trackKind: string };
 /** Trim tool drag: the edit is applied bit by bit (each op returns how far it really went). */
@@ -359,6 +365,12 @@ export function Timeline() {
   const [addOpen, setAddOpen] = useState(false);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [WAVE, setWave] = useState(waveColors);
+  useEffect(() => {
+    const on = () => setWave(waveColors());
+    window.addEventListener('cinemex:tlcolors', on);
+    return () => window.removeEventListener('cinemex:tlcolors', on);
+  }, []);
   // Heights of the video and audio rows (DaVinci-style blue bar between them), remembered.
   const [rowH, setRowH] = useState<{ v: number; a: number }>(() => {
     try {

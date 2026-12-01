@@ -1798,11 +1798,11 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .tls-davinci .tl-head .h-eye { order: 2; }
 .tls-davinci .tl-head > button:not(.h-lock):not(.h-eye) { order: 3; }
 .clip { top: 4px; bottom: 4px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
-.clip.video { background: #20324f; }
+.clip.video { background: color-mix(in srgb, var(--c-video) 30%, #0b0b0c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-video) 75%, transparent); }
 .clip .cut-tiles { opacity: 1; }
 .clip.video .label { position: relative; z-index: 2; margin: 2px 4px; padding: 1px 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.55); font-size: 11px; }
-.clip.text, .clip.r-text { background: color-mix(in srgb, #8a63ff 55%, #1b1530); box-shadow: inset 0 0 0 1px #9b7bff; }
-.clip.audio { background: #0f2a1d; box-shadow: inset 0 0 0 1px rgba(47, 203, 138, 0.45); }
+.clip.text, .clip.r-text { background: color-mix(in srgb, var(--c-caption) 55%, #1b1530); box-shadow: inset 0 0 0 1px var(--c-caption); }
+.clip.audio { background: color-mix(in srgb, var(--c) 20%, #0b0b0c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent); }
 .clip.audio .label { position: relative; z-index: 2; font-size: 10.5px; color: rgba(255, 255, 255, 0.8); }
 .clip.sel { box-shadow: 0 0 0 2px #fff; }
 .playhead { width: 2px; background: var(--accent); }
@@ -2098,3 +2098,15 @@ body.glass .pk-box .viewer,body.glass .pk-box .stage,body.glass .pk-box .viewer-
 body.glass .pk-box::before {content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(135deg, rgba(255,255,255,0.10), transparent 35%, transparent 70%, rgba(255,255,255,0.05)); }
 body.glass .pk-box {position: relative; }
 .settings-glass { margin-top: 10px; font-size: 12px; }
+.settings-tl { display: grid; gap: 7px; }
+.settings-tl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-tl-name { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.settings-tl-name i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.settings-tl-sw { display: flex; align-items: center; gap: 4px; }
+.settings-tl-sw > button:not(.settings-tl-reset) { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid transparent; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
+.settings-tl-sw > button.on { border-color: var(--text); }
+.settings-custom.sm { width: 15px; height: 15px; border-width: 1.5px; }
+.settings-tl-reset { width: 18px; height: 18px; border: 0; border-radius: 4px; background: none; color: var(--text-3); cursor: pointer; font-size: 12px; padding: 0; }
+.settings-tl-reset:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
+.settings-pop { width: 380px; }
+.clip.video::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; z-index: 3; background: var(--c-video); pointer-events: none; }

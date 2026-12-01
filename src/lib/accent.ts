@@ -75,3 +75,46 @@ export function setGlass(on: boolean, save = true) {
     /* private mode */
   }
 }
+
+/** Colours of the timeline clips by kind (Definições > Cores da timeline). */
+export const TL_KINDS: { k: 'video' | 'voice' | 'music' | 'fx' | 'caption'; label: string; def: string }[] = [
+  { k: 'video', label: 'Vídeo', def: '#4f8ef7' },
+  { k: 'voice', label: 'Som do vídeo', def: '#38a9dd' },
+  { k: 'music', label: 'Música', def: '#2fcb8a' },
+  { k: 'fx', label: 'Efeitos sonoros', def: '#f2785c' },
+  { k: 'caption', label: 'Textos e legendas', def: '#9b7bff' },
+];
+export type TlColors = Partial<Record<(typeof TL_KINDS)[number]['k'], string>>;
+
+export function savedTlColors(): TlColors {
+  try {
+    return JSON.parse(localStorage.getItem('cinemex.tlcolors') || '{}') as TlColors;
+  } catch {
+    return {};
+  }
+}
+
+/** Light tint of a colour for waveforms (mixed 45 % with white). */
+export function waveTint(hex: string) {
+  const h = hex.replace('#', '');
+  const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) || 0).map((v) => Math.round(v + (255 - v) * 0.45));
+  return `rgba(${c.join(',')},0.92)`;
+}
+
+export function applyTlColors(c: TlColors = savedTlColors()) {
+  const s = document.documentElement.style;
+  for (const t of TL_KINDS) s.setProperty(`--c-${t.k}`, c[t.k] || t.def);
+}
+
+export function setTlColor(k: (typeof TL_KINDS)[number]['k'], hex: string | null) {
+  const c = savedTlColors();
+  if (hex) c[k] = hex;
+  else delete c[k];
+  try {
+    localStorage.setItem('cinemex.tlcolors', JSON.stringify(c));
+  } catch {
+    /* private mode */
+  }
+  applyTlColors(c);
+  window.dispatchEvent(new CustomEvent('cinemex:tlcolors'));
+}

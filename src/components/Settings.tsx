@@ -1,6 +1,6 @@
 // Definições (the gear at the bottom left): the app's colour, the extra shortcuts and a few repairs.
 import { useEffect, useRef, useState } from 'react';
-import { ACCENTS, DEFAULT_ACCENT, savedAccent, savedGlass, setAccent, setGlass } from '../lib/accent';
+import { ACCENTS, DEFAULT_ACCENT, TL_KINDS, savedAccent, savedGlass, savedTlColors, setAccent, setGlass, setTlColor } from '../lib/accent';
 import { useKeys } from '../keys';
 import { useEditor } from '../store';
 
@@ -40,6 +40,7 @@ export function SettingsButton() {
   const [open, setOpen] = useState(false);
   const [accent, setA] = useState(savedAccent);
   const [glass, setG] = useState(savedGlass);
+  const [tlc, setTlc] = useState(savedTlColors);
   const [done, setDone] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -93,6 +94,38 @@ export function SettingsButton() {
               <input type="checkbox" checked={glass} onChange={(e) => (setG(e.target.checked), setGlass(e.target.checked))} />
               <span>Vidro (estilo cristal da Apple). Desliga se o PC ficar lento.</span>
             </label>
+          </section>
+
+          <section>
+            <h5>Cores da timeline</h5>
+            <div className="settings-tl">
+              {TL_KINDS.map((t) => {
+                const cur = (tlc[t.k] || t.def).toLowerCase();
+                const set = (hex: string | null) => {
+                  setTlColor(t.k, hex);
+                  setTlc(savedTlColors());
+                };
+                return (
+                  <div className="settings-tl-row" key={t.k}>
+                    <span className="settings-tl-name">
+                      <i style={{ background: cur }} />
+                      {t.label}
+                    </span>
+                    <div className="settings-tl-sw">
+                      {ACCENTS.slice(0, 8).map((a) => (
+                        <button key={a.hex} className={cur === a.hex ? 'on' : ''} style={{ background: a.hex }} title={a.name} aria-label={`${t.label}: ${a.name}`} onClick={() => set(a.hex)} />
+                      ))}
+                      <label className="settings-custom sm" title="Qualquer cor">
+                        <input type="color" value={cur} onChange={(e) => set(e.target.value)} aria-label={`${t.label}: outra cor`} />
+                      </label>
+                      <button className="settings-tl-reset" style={{ visibility: tlc[t.k] ? 'visible' : 'hidden' }} title="Cor de origem" aria-label={`${t.label}: cor de origem`} onClick={() => set(null)}>
+                        ↺
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           <section>

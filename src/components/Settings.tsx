@@ -1,0 +1,133 @@
+// Definições (the gear at the bottom left): the app's colour, the extra shortcuts and a few repairs.
+import { useEffect, useRef, useState } from 'react';
+import { ACCENTS, DEFAULT_ACCENT, savedAccent, setAccent } from '../lib/accent';
+import { useKeys } from '../keys';
+import { useEditor } from '../store';
+
+/** Opens or closes the Definições panel from anywhere (the gear, the Ctrl+, shortcut). */
+export const toggleSettings = () => window.dispatchEvent(new CustomEvent('cinemex:settings'));
+
+const EXTRA_KEYS: [string, string][] = [
+  ['Ctrl + ,', 'Abrir as Definições'],
+  ['Alt + 1', 'Editar: visor grande à esquerda'],
+  ['Alt + 2', 'Editar: visor grande à direita'],
+  ['Alt + 3', 'Editar: visor em cima'],
+  ['Ctrl + Shift + V', 'Nova pista de vídeo'],
+  ['Ctrl + Shift + A', 'Nova pista de áudio'],
+];
+
+function removeKeys(test: (k: string) => boolean) {
+  try {
+    for (const k of Object.keys(localStorage)) if (test(k)) localStorage.removeItem(k);
+  } catch {
+    /* private mode: nothing was saved */
+  }
+}
+
+function reload(what: string) {
+  if (useEditor.getState().dirty && !window.confirm(`O projeto tem alterações por guardar. ${what} recarrega a janela e perde-as. Continuar?`)) return;
+  location.reload();
+}
+
+const GearIcon = () => (
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </svg>
+);
+
+export function SettingsButton() {
+  const [open, setOpen] = useState(false);
+  const [accent, setA] = useState(savedAccent);
+  const [done, setDone] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = () => setOpen((o) => !o);
+    window.addEventListener('cinemex:settings', t);
+    return () => window.removeEventListener('cinemex:settings', t);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const pick = (hex: string) => {
+    setA(hex);
+    setAccent(hex);
+  };
+  const say = (m: string) => {
+    setDone(m);
+    window.setTimeout(() => setDone(null), 2500);
+  };
+  return (
+    <div className="settings" ref={box}>
+      <button className={`pill settings-btn${open ? ' open' : ''}`} onClick={() => setOpen((o) => !o)} title="Definições: cor, atalhos e reparações (Ctrl+,)" aria-label="Definições" aria-expanded={open}>
+        <GearIcon />
+      </button>
+      {open && (
+        <div className="settings-pop" role="dialog" aria-label="Definições">
+          <h4>Definições</h4>
+
+          <section>
+            <h5>Cor do programa</h5>
+            <div className="settings-swatches" role="radiogroup" aria-label="Cor">
+              {ACCENTS.map((a) => (
+                <button key={a.hex} role="radio" aria-checked={accent.toLowerCase() === a.hex} className={accent.toLowerCase() === a.hex ? 'on' : ''} style={{ background: a.hex }} title={a.name} aria-label={a.name} onClick={() => pick(a.hex)} />
+              ))}
+              <label className="settings-custom" title="Qualquer cor">
+                <input type="color" value={accent} onChange={(e) => pick(e.target.value)} aria-label="Escolher outra cor" />
+                <span>+</span>
+              </label>
+            </div>
+            <p className="settings-note">Muda os botões, as barras, a cabeça de leitura e tudo o que hoje é azul.</p>
+          </section>
+
+          <section>
+            <h5>Atalhos novos</h5>
+            <ul className="settings-keys">
+              {EXTRA_KEYS.map(([k, l]) => (
+                <li key={k}>
+                  <kbd>{k}</kbd>
+                  <span>{l}</span>
+                </li>
+              ))}
+            </ul>
+            <button className="btn sm" onClick={() => (setOpen(false), useKeys.getState().setOpen(true))}>
+              Ver e mudar todos os atalhos
+            </button>
+          </section>
+
+          <section>
+            <h5>Reparações</h5>
+            <div className="settings-fix">
+              <button className="btn sm" title="Tamanhos e posições dos painéis de todas as páginas como vieram" onClick={() => (removeKeys((k) => k.startsWith('cinemex.dock.')), reload('Repor os painéis'))}>
+                Repor os painéis de todas as páginas
+              </button>
+              <button className="btn sm" title="Posição do visor, barras de divisão e altura das pistas" onClick={() => (removeKeys((k) => k.startsWith('cinemex.edit.split.') || k === 'cinemex.tl.rows' || k === 'cinemex.tab.edit.layout'), reload('Repor o Editar'))}>
+                Repor o Editar e a timeline
+              </button>
+              <button className="btn sm" onClick={() => (pick(DEFAULT_ACCENT), say('Cor reposta: azul'))}>
+                Repor a cor (azul)
+              </button>
+              <button className="btn sm" title="Abre as separadores e escolhas guardadas como vieram" onClick={() => (removeKeys((k) => k.startsWith('cinemex.tab.')), reload('Repor os separadores'))}>
+                Repor os separadores escolhidos
+              </button>
+              <button className="btn sm" title="Se algo ficar preso ou em branco" onClick={() => reload('Recarregar')}>
+                Recarregar a janela
+              </button>
+            </div>
+            {done && <p className="settings-note ok">{done}</p>}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

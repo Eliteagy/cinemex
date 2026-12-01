@@ -421,6 +421,11 @@ export function EditPage() {
   const [tab, setTab] = useTab<'inspector' | 'media' | 'fonte' | 'ia' | 'effects' | 'packs' | 'voice'>('edit.right', 'inspector');
   const [layout, setLayout] = useTab<EditLayout>('edit.layout', 'esquerda');
   const [split, setSplit, resetSplit] = useSplit(layout);
+  useEffect(() => {
+    const on = (e: Event) => setLayout((e as CustomEvent<EditLayout>).detail);
+    window.addEventListener('cinemex:layout', on);
+    return () => window.removeEventListener('cinemex:layout', on);
+  }, [setLayout]);
   const root = useRef<HTMLDivElement>(null);
   const fr = (a: number) => `minmax(0, ${a}fr) minmax(0, ${1 - a}fr)`;
   const grid =

@@ -12,6 +12,7 @@ import { initCollab } from './collab';
 import { useChat } from './chat';
 import { handleKey, useKeys } from './keys';
 import { Shortcuts } from './components/Shortcuts';
+import { SettingsButton } from './components/Settings';
 import { SoundFull } from './components/SoundFull';
 import { CaptionsPage, ColorPage, DeliverPage, EditPage, FusionPage, MediaPage } from './components/Pages';
 import { CutFull } from './components/CutPage';
@@ -125,6 +126,7 @@ export function App() {
           </span>
         ))}
         </div>
+        <SettingsButton />
         <button
           className="pill dock-reset"
           title="Põe os painéis desta página como vieram (tamanhos e posições)"

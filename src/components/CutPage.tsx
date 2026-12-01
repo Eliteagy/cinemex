@@ -9,6 +9,7 @@ import { dur, end, fmtTime, isText, projectDuration } from '../lib/project';
 import { editPoints, mainTrack } from '../lib/tlstyles.js';
 import { exportVideo } from '../actions';
 import { Icon } from './Icon';
+import { YouTubeTab } from './YouTubeTab';
 import { Viewer } from './Viewer';
 import { Tiles } from './Tiles';
 import type { Clip } from '../types';
@@ -310,6 +311,37 @@ function SourcePick() {
 
 /** The Cut page laid out like the approved mock (docs/design/som-cut-mock.png, bottom half). */
 export function CutFull() {
+  const [tab, setTab] = useState<'cut' | 'youtube'>(() => {
+    try {
+      return localStorage.getItem('cinemex.cut.tab') === 'youtube' ? 'youtube' : 'cut';
+    } catch {
+      return 'cut';
+    }
+  });
+  const choose = (t: 'cut' | 'youtube') => {
+    setTab(t);
+    try {
+      localStorage.setItem('cinemex.cut.tab', t);
+    } catch {
+      /* private mode */
+    }
+  };
+  return (
+    <div className="cut-wrap">
+      <nav className="pk-tabs cut-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'cut'} className={tab === 'cut' ? 'on' : ''} onClick={() => choose('cut')}>
+          Cut
+        </button>
+        <button role="tab" aria-selected={tab === 'youtube'} className={tab === 'youtube' ? 'on' : ''} onClick={() => choose('youtube')}>
+          YouTube
+        </button>
+      </nav>
+      {tab === 'cut' ? <CutMain /> : <YouTubeTab />}
+    </div>
+  );
+}
+
+function CutMain() {
   const canvas = useEditor((s) => s.project.canvas);
   return (
     <section className="cut-full" aria-label="Cut">

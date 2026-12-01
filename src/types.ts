@@ -640,6 +640,11 @@ export interface EcBridge {
   openMusicFolder(): Promise<string>;
   renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number }): Promise<{ file: string; cached: boolean; alpha: boolean }>;
   cancelMotion(): Promise<void>;
+  youtubeDownload(url: string): Promise<{ file: string; title: string; duration: number; media: Media | null; errors: string[] }>;
+  youtubeCancel(): Promise<void>;
+  youtubeVersion(): Promise<string | null>;
+  youtubeOutDir(title: string): Promise<string>;
+  onYoutubeProgress(cb: (p: { stage: 'download'; progress: number; title?: string }) => void): () => void;
   generateMotions(request: string, opts: { providers?: string[]; catalogue: unknown[]; canvas: { w: number; h: number } }): Promise<MotionGenResult[]>;
   cancelGenerateMotions(): Promise<void>;
   onMotionGenResult(cb: (r: MotionGenResult) => void): () => void;

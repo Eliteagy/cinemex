@@ -13,6 +13,7 @@ const { transcribe, captionClipsFor } = require('./captions.cjs');
 const { createMatteEngine } = require('./matte.cjs');
 const { createMotion } = require('./motion.cjs');
 const { generateMotions } = require('./motiongen.cjs');
+const youtube = require('./youtube.cjs');
 const { createReframeEngine } = require('./reframe.cjs');
 const { createModelStore } = require('./capmodels.cjs');
 const { createLearnStore } = require('./learn.cjs');
@@ -282,6 +283,23 @@ function handlers() {
     }
   });
   ipcMain.handle('motion:gencancel', () => motionGenAbort?.abort());
+  // YouTube tab (Cut page): link -> video in Vídeos\Cinemex YouTube, imported into the project.
+  let ytAbort = null;
+  ipcMain.handle('youtube:download', async (e, url) => {
+    ytAbort?.abort();
+    const ac = new AbortController();
+    ytAbort = ac;
+    try {
+      const r = await youtube.download(url, path.join(app.getPath('videos'), 'Cinemex YouTube'), { signal: ac.signal, onProgress: (p) => !e.sender.isDestroyed() && e.sender.send('youtube:progress', p) });
+      const imp = await importPaths([r.file]);
+      return { ...r, media: imp.media[0] ?? null, errors: imp.errors };
+    } finally {
+      if (ytAbort === ac) ytAbort = null;
+    }
+  });
+  ipcMain.handle('youtube:cancel', () => ytAbort?.abort());
+  ipcMain.handle('youtube:version', () => youtube.version());
+  ipcMain.handle('youtube:outdir', (_e, title) => path.join(app.getPath('videos'), 'Cinemex Shorts', youtube.safeName(title)));
   ipcMain.handle('export:run', async (_e, project, opts = {}) => {
     let out = opts.path;
     if (!out && opts.ask !== false) {
@@ -501,7 +519,13 @@ function handlers() {
     if (!outDir) return null;
     exportAbort = new AbortController();
     try {
-      return await shorts.buildShorts(media, clips, path.resolve(String(outDir)), shortsOptions(opts, e));
+      const out = await shorts.buildShorts(media, clips, path.resolve(String(outDir)), shortsOptions(opts, e));
+      // The finished shorts (and covers) may be played in the app (YouTube tab, Shorts panel).
+      for (const r of out || []) {
+        if (r.file) allow(r.file);
+        if (r.cover) allow(r.cover);
+      }
+      return out;
     } finally {
       exportAbort = null;
     }

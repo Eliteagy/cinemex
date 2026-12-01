@@ -718,6 +718,17 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       if (path && !/^(?:[a-zA-Z]:[\\/]|\/)/.test(path)) throw new Error('Usa um caminho completo (ex.: C:\\Users\\...\\video.mp4 ou /Users/.../video.mp4)');
       return { path: await exportVideo({ path, gpu: a.gpu === true, ask: false }) };
     }
+    case 'youtube_shorts': {
+      const r = await window.ec.youtubeDownload(s(a.url) ?? '');
+      if (!r.media) throw new Error(r.errors.join(' · ') || 'Não consegui importar o vídeo');
+      S().addMedia([r.media]);
+      const m = S().project.media.find((x) => x.path === r.file) ?? r.media;
+      const clips = await findHotclips({ mediaId: m.id, count: Math.max(1, Math.min(10, n(a.count) ?? 5)), min: n(a.min) ?? 30, max: n(a.max) ?? 60 });
+      if (a.only_find === true || !clips.length) return { video: r.file, title: r.title, moments: clips.map((c) => ({ start: c.start, end: c.end, score: c.score, hook: c.hook })) };
+      const outDir = await window.ec.youtubeOutDir(r.title);
+      const out = await makeShorts(clips, { mediaId: m.id, outDir, style: s(a.style) ?? 'felipe', reframe: 'face', cards: true, preset: '9:16', gpu: true });
+      return { video: r.file, folder: outDir, shorts: (out ?? []).map((x) => ({ file: x.file, project: x.project, hook: x.hook, score: x.score })) };
+    }
     case 'list_motions':
       return motionCatalogue();
     case 'add_motion': {

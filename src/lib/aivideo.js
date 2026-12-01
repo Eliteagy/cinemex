@@ -84,6 +84,7 @@ export function hotclipsPrompt(lines, { count = 8, min = 20, max = 60, language 
   return `# Melhores momentos para shorts
 
 És editor de shorts (Reels, TikTok, YouTube Shorts). Lê a transcrição com tempos e escolhe até ${count} momentos com potencial para se tornarem virais.
+Julga cada momento como um ESTRANHO que nunca viu este canal e está a fazer scroll: ficava a ver até ao fim? (critério do PeakCut, MIT)
 Cada momento tem de:
 - durar entre ${min} e ${max} segundos;
 - fazer sentido sozinho (início e fim completos, sem depender do resto do vídeo);
@@ -92,10 +93,10 @@ Cada momento tem de:
 
 Para cada momento devolve:
 - "start" e "end": HH:MM:SS, tirados dos tempos da transcrição;
-- "hook": uma frase de gancho para o início (máx. 12 palavras);
+- "hook": o texto grande no ecrã: uma frase curta e completa de 3 a 7 palavras (máx. 40 caracteres) que faz parar o scroll e querer ver como acaba; tem de ser verdade sobre o que acontece no momento;
 - "outro": uma frase final ou chamada à ação ligada a ESTE momento (máx. 12 palavras), nada genérico como "segue para mais";
 - "why_viral": numa frase, porque é que este momento resulta;
-- "score": 1 a 10 (força do gancho, densidade de informação, emoção, ser completo);
+- "score": 1 a 10 (força do gancho, densidade de informação, emoção, ser completo); sê honesto: a maioria fica entre 5 e 8;
 - "title": título do short (máx. 12 palavras);
 - "hashtags": 3 a 5, com #.
 

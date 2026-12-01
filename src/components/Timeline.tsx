@@ -366,6 +366,16 @@ export function Timeline() {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [WAVE, setWave] = useState(waveColors);
+  // Tracks centred like DaVinci: video tracks stack up from the middle, audio tracks down from it.
+  const [tlBox, setTlBox] = useState({ h: 0, ruler: 30 });
+  useEffect(() => {
+    const el = scroll.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setTlBox({ h: el.clientHeight, ruler: (el.querySelector('.ruler') as HTMLElement | null)?.offsetHeight ?? 30 }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const nVideo = project.tracks.filter((t) => t.kind !== 'audio').length;
   useEffect(() => {
     const on = () => setWave(waveColors());
     window.addEventListener('cinemex:tlcolors', on);
@@ -420,6 +430,7 @@ export function Timeline() {
       /* private mode */
     }
   };
+  const midPad = Math.max(0, Math.round(tlBox.h / 2 - tlBox.ruler - 24 - nVideo * rowH.v - 4));
   const sep = <div className="tl-vasep" onPointerDown={startRows} onDoubleClick={resetRows} title="Arrasta: mais altura ao vídeo ou ao áudio (duplo clique: repor)" role="separator" aria-orientation="horizontal" />;
   const [clipMenu, setClipMenu] = useState<{ x: number; y: number; clipId: string } | null>(null);
   const linked = useEditor((s) => s.linked);
@@ -834,6 +845,7 @@ export function Timeline() {
       <div className={`tl-body st-${tlStyle}`} style={{ ['--vh' as string]: `${rowH.v}px`, ['--ah' as string]: `${rowH.a}px` }}>
         {tlStyle === 'premiere' && <PremiereTools />}
         <div className="tl-heads" ref={heads} onContextMenu={(e) => openMenu(e, null)}>
+          <div style={{ height: midPad }} aria-hidden="true" />
           <div className="tl-addrow">
             <button className="tl-addtrack" onClick={() => st().addTrack('video')} title="Nova pista de vídeo por cima">
               + Vídeo
@@ -940,6 +952,7 @@ export function Timeline() {
                 />
               ))}
             </div>
+            <div style={{ height: midPad }} aria-hidden="true" />
             <div className="tl-addrow" />
             {tracks.map((t) => (
               <div

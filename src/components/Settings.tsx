@@ -1,6 +1,6 @@
 // Definições (the gear at the bottom left): the app's colour, the extra shortcuts and a few repairs.
 import { useEffect, useRef, useState } from 'react';
-import { ACCENTS, DEFAULT_ACCENT, savedAccent, setAccent } from '../lib/accent';
+import { ACCENTS, DEFAULT_ACCENT, savedAccent, savedGlass, setAccent, setGlass } from '../lib/accent';
 import { useKeys } from '../keys';
 import { useEditor } from '../store';
 
@@ -39,6 +39,7 @@ const GearIcon = () => (
 export function SettingsButton() {
   const [open, setOpen] = useState(false);
   const [accent, setA] = useState(savedAccent);
+  const [glass, setG] = useState(savedGlass);
   const [done, setDone] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -88,6 +89,10 @@ export function SettingsButton() {
               </label>
             </div>
             <p className="settings-note">Muda os botões, as barras, a cabeça de leitura e tudo o que hoje é azul.</p>
+            <label className="check settings-glass">
+              <input type="checkbox" checked={glass} onChange={(e) => (setG(e.target.checked), setGlass(e.target.checked))} />
+              <span>Vidro (estilo cristal da Apple). Desliga se o PC ficar lento.</span>
+            </label>
           </section>
 
           <section>

@@ -2072,3 +2072,29 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; user-sel
 .pagebar .settings-btn svg { transition: transform 0.4s ease; }
 .pagebar .settings-btn.open svg { transform: rotate(60deg); }
 .pagebar .settings-btn svg { width: 16px; height: 16px; flex: none; min-width: 16px; }
+
+/* Cristal (Apple Liquid Glass, option B approved 01/12): glass controls, translucent panels over an accent-lit background. Off with Definições > Vidro. */
+body.glass .app {background:
+  radial-gradient(55% 55% at 8% 5%, rgba(var(--accent-rgb), 0.45), transparent 70%),
+  radial-gradient(45% 50% at 100% 95%, rgba(var(--accent-rgb), 0.35), transparent 70%),
+  radial-gradient(35% 35% at 55% 55%, rgba(120,180,255,0.10), transparent 70%),
+  #060608 !important; }
+body.glass .topbar {background: transparent !important; }
+body.glass .pk-box {background: rgba(20, 20, 26, 0.38) !important; -webkit-backdrop-filter: blur(36px) saturate(190%); backdrop-filter: blur(36px) saturate(190%);
+  border: 1px solid rgba(255,255,255,0.16) !important; border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 1px 0 0 rgba(255,255,255,0.06), 0 24px 50px -24px rgba(0,0,0,0.9) !important; }
+body.glass .pk-head {background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)) !important; border-bottom-color: rgba(255,255,255,0.08) !important; }
+body.glass .pagebar .pages,body.glass .pagebar .pill,body.glass .settings-pop {background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.05)) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(200%); backdrop-filter: blur(26px) saturate(200%);
+  border: 1px solid rgba(255,255,255,0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(255,255,255,0.08), 0 14px 34px -12px rgba(0,0,0,0.8) !important; }
+body.glass .pagebar button.on {box-shadow: 0 0 22px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.45); }
+body.glass .topbar .pill,body.glass .topbar .seg,body.glass .topbar .btn {background: rgba(255,255,255,0.10) !important; border: 1px solid rgba(255,255,255,0.18) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+body.glass .lane::before {background: rgba(255,255,255,0.035) !important; }
+body.glass .pk-box {--bg-1: rgba(255,255,255,0.015); --bg-2: rgba(255,255,255,0.04); --bg-0: rgba(0,0,0,0.18); }
+body.glass .pk-box .tl-heads {background: rgba(255,255,255,0.025) !important; }
+body.glass .pk-box .ruler {background: rgba(12,12,16,0.55) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+body.glass .pk-box .viewer,body.glass .pk-box .stage,body.glass .pk-box .viewer-stage {background: transparent !important; }
+body.glass .pk-box::before {content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(135deg, rgba(255,255,255,0.10), transparent 35%, transparent 70%, rgba(255,255,255,0.05)); }
+body.glass .pk-box {position: relative; }
+.settings-glass { margin-top: 10px; font-size: 12px; }

@@ -56,3 +56,22 @@ export function setAccent(hex: string) {
     /* private mode: the colour still applies until the app closes */
   }
 }
+
+/** Cristal look (Apple Liquid Glass): on by default, switched off in Definições when the PC is slow. */
+export function savedGlass(): boolean {
+  try {
+    return localStorage.getItem('cinemex.glass') !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function setGlass(on: boolean, save = true) {
+  document.body.classList.toggle('glass', on);
+  if (!save) return;
+  try {
+    localStorage.setItem('cinemex.glass', on ? 'on' : 'off');
+  } catch {
+    /* private mode */
+  }
+}

@@ -8,10 +8,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build -c vite.frame.config.ts && node tools/inline-frame.mjs",
     "start": "electron .",
-    "app": "vite build && electron .",
-    "test": "node --test test/backend.test.mjs test/fusion.test.mjs test/captions.test.mjs test/capstyle.test.mjs test/capanim.test.mjs test/claude.test.mjs test/fx.test.mjs test/ae.test.mjs test/ai.test.mjs test/apple.test.mjs test/collab.test.mjs test/crop.test.mjs test/links.test.mjs test/generators.test.mjs test/frame.test.mjs test/develop.test.mjs test/blend.test.mjs test/detail.test.mjs test/pslayer.test.mjs test/aivideo.test.mjs test/edit.test.mjs test/autoedit.test.mjs test/capmodels.test.mjs test/effects.test.mjs test/learn.test.mjs test/polish.test.mjs test/music.test.mjs test/broll.test.mjs test/editpacks.test.mjs test/batch.test.mjs test/tlstyles.test.mjs test/tts.test.mjs test/audiofx.test.mjs test/capcolor.test.mjs test/motion.test.mjs"
+    "app": "vite build && vite build -c vite.frame.config.ts && node tools/inline-frame.mjs && electron .",
+    "test": "node --test test/backend.test.mjs test/fusion.test.mjs test/captions.test.mjs test/capstyle.test.mjs test/capanim.test.mjs test/claude.test.mjs test/fx.test.mjs test/ae.test.mjs test/ai.test.mjs test/apple.test.mjs test/collab.test.mjs test/crop.test.mjs test/links.test.mjs test/generators.test.mjs test/frame.test.mjs test/develop.test.mjs test/blend.test.mjs test/detail.test.mjs test/pslayer.test.mjs test/aivideo.test.mjs test/edit.test.mjs test/autoedit.test.mjs test/capmodels.test.mjs test/effects.test.mjs test/learn.test.mjs test/polish.test.mjs test/music.test.mjs test/broll.test.mjs test/editpacks.test.mjs test/batch.test.mjs test/tlstyles.test.mjs test/tts.test.mjs test/audiofx.test.mjs test/capcolor.test.mjs test/motion.test.mjs test/motiongen.test.mjs"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.545",
@@ -23,6 +23,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "remotion": "4.0.545",
+    "sucrase": "3.35.0",
     "zod": "3.22.3",
     "zustand": "^5.0.0"
   },

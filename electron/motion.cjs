@@ -47,17 +47,41 @@ function createMotion(userData) {
     if (!bundling) {
       bundling = (async () => {
         const { bundle } = require('@remotion/bundler');
-        const url = await bundle({
-          entryPoint: path.join(ROOT, 'Root.tsx'),
-          outDir: dir,
-          publicDir: path.join(ROOT, 'public'),
-          onProgress: (p) => onProgress?.({ stage: 'bundle', progress: p / 100 }),
-        });
-        // Old bundles go.
-        for (const d of fs.existsSync(bundleDir) ? fs.readdirSync(bundleDir) : []) if (d !== hash) fs.rmSync(path.join(bundleDir, d), { recursive: true, force: true });
-        bundleUrl = url;
+        // Bundled into a fresh folder and renamed when complete: a half-written folder (Windows
+        // locks, antivirus) is never taken for a good bundle. One retry on a lock error.
+        const make = async (attempt) => {
+          const tmp = `${dir}.part-${process.pid}-${attempt}`;
+          fs.rmSync(tmp, { recursive: true, force: true });
+          try {
+            await bundle({
+              entryPoint: path.join(ROOT, 'Root.tsx'),
+              outDir: tmp,
+              publicDir: path.join(ROOT, 'public'),
+              onProgress: (p) => onProgress?.({ stage: 'bundle', progress: p / 100 }),
+            });
+            fs.rmSync(dir, { recursive: true, force: true });
+            fs.renameSync(tmp, dir);
+          } catch (e) {
+            if (attempt < 1 && /EPERM|EBUSY|EACCES/.test(String(e?.message || e))) {
+              await new Promise((r) => setTimeout(r, 800));
+              return make(attempt + 1);
+            }
+            throw e;
+          }
+        };
+        await make(0);
+        // Old bundles go (a locked one stays until next time).
+        for (const d of fs.existsSync(bundleDir) ? fs.readdirSync(bundleDir) : []) {
+          if (d === hash) continue;
+          try {
+            fs.rmSync(path.join(bundleDir, d), { recursive: true, force: true });
+          } catch {
+            /* in use */
+          }
+        }
+        bundleUrl = dir;
         bundleHash = hash;
-        return url;
+        return dir;
       })().finally(() => { bundling = null; });
     }
     return bundling;

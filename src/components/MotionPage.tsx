@@ -4,22 +4,24 @@
 // Right: properties from the template's fields. Bottom: the motion's timing and the Motion track.
 // "Aplicar ao reel" renders the motion (electron/motion.cjs, cached) and puts the file on the timeline.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
+import { Player, Thumbnail } from '@remotion/player';
+import { FrameCtl, MotionFrame, type Box as GBox } from './MotionFrame';
+import { checkMotionCode } from '../../motion/custom';
 import { useEditor } from '../store';
-import { importPaths } from '../actions';
-import { end, fmtTime } from '../lib/project';
+import { applyMotion, cleanSpec, renderMotion } from '../motionActions';
+import { fmtTime } from '../lib/project';
 import { motionHide } from '../engine/player';
 import { Viewer } from './Viewer';
 import { Box } from './Pages';
 import { Icon } from './Icon';
 import { MotionView } from '../../motion/view';
 import { COMMON, TEMPLATES, templateById, type Field, type MotionCategory, type MotionTemplate } from '../../motion/templates';
-import type { Clip, MotionSpec } from '../types';
+import type { MotionGenResult, MotionSpec } from '../types';
 
 const st = useEditor.getState;
 /** Size of each template in the 16:9 library tiles (graphics scale from the shorter side). */
 const THUMB_SCALE: Record<string, number> = { titulo: 1.25, lower: 1.5, lista: 1.4, icones: 1.35, logo: 1.2, mapa: 1.15, seta: 1.6, cta: 1.6, progresso: 1, transicao: 1, contador: 1.6, cartao: 1.6 };
-const CATS: ('Todos' | MotionCategory)[] = ['Todos', 'Títulos', 'Lower thirds', 'Números', 'Imobiliário', 'Ícones', 'Setas', 'CTA', 'Transições'];
+const CATS: ('Todos' | MotionCategory)[] = ['Todos', 'IA', 'Títulos', 'Lower thirds', 'Números', 'Imobiliário', 'Ícones', 'Setas', 'CTA', 'Transições'];
 type Mode = 'video' | 'cena';
 
 /** The motion being edited: a template, its props, length, and the timeline clip it came from (if any). */
@@ -58,7 +60,7 @@ export function MotionPage() {
   const [left, setLeft] = useLocal<'lib' | 'ia'>('left', 'lib');
   const [right, setRight] = useLocal<'props' | 'code'>('right', 'props');
   const [draft, setDraft] = useState<Draft>(() => fresh(templateById('contador')!));
-  const player = useRef<PlayerRef>(null);
+  const player = useMemo(() => new FrameCtl(), []);
   const fps = canvas.fps || 30;
 
   // Selecting a motion clip on the timeline opens it here.
@@ -102,7 +104,7 @@ export function MotionPage() {
         onTab={(t) => setMode(t as Mode)}
         extra={<span className="pk-meta">{tpl.label} · {canvas.w}×{canvas.h}</span>}
       >
-        <Stage mode={mode} draft={draft} props={props} fps={fps} player={player} onMove={(x, y) => set({ x, y })} />
+        <Stage mode={mode} draft={draft} props={props} fps={fps} player={player} onMove={(x, y) => set({ x, y })} onScale={(scale) => set({ scale })} />
       </Box>
       <Box
         className="mo-right"
@@ -164,69 +166,144 @@ function Library({ current, onPick, canvas }: { current: string; onPick: (t: Mot
 }
 
 // ------------------------------------------------------------------ Gerar com IA
-/** Claude picks the template that fits the request and fills its texts, colours and timing. */
+const WHO_LABEL: Record<string, string> = { claude: 'Claude', gemini: 'Gemini', gpt: 'ChatGPT' };
+
+/** Claude, Gemini and ChatGPT each make one motion: a template filled in, or new code (sandboxed). */
 function Generate({ onDraft }: { onDraft: (d: Draft) => void }) {
+  const canvas = useEditor((s) => s.project.canvas);
   const [text, setText] = useLocal('prompt', '');
+  const [who, setWho] = useLocal<string[]>('providers', ['claude', 'gemini', 'gpt']);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [results, setResults] = useState<Draft[]>([]);
+  const [results, setResults] = useState<MotionGenResult[]>([]);
+  useEffect(() => window.ec.onMotionGenResult((r) => setResults((x) => [...x.filter((y) => y.provider !== r.provider), r])), []);
   const go = async () => {
     setBusy(true);
     setErr('');
+    setResults([]);
     try {
-      const catalogue = TEMPLATES.map((t) => ({ id: t.id, label: t.label, dur: t.dur, fields: [...t.fields, ...COMMON].map((f) => ({ k: f.k, label: f.label, type: f.type, options: f.options?.map((o) => o[0]) })), defaults: t.defaults }));
-      const prompt = `És motion designer de um editor de vídeo (Remotion). Pedido do utilizador: "${text.trim()}".
-Modelos disponíveis (JSON): ${JSON.stringify(catalogue)}
-Escolhe até 3 propostas DIFERENTES (modelos, cores ou estilo diferentes) que cumpram o pedido. Usa só campos que existem no modelo; textos em português de Portugal; cores #RRGGBB; x e y de 0 a 1 (centro do grafismo no ecrã 9:16; y 0.72 = terço de baixo); dur em segundos.
-Responde SÓ com JSON: {"options":[{"tpl":"id","dur":3,"props":{...},"why":"uma frase"}]}`;
-      const r = (await window.ec.aiAsk(prompt, { model: 'sonnet' })) as { options?: { tpl: string; dur?: number; props?: Record<string, unknown> }[] };
-      const ok = (r.options ?? [])
-        .filter((o) => templateById(o.tpl))
-        .slice(0, 3)
-        .map((o) => {
-          const t = templateById(o.tpl)!;
-          const allowed = new Set([...t.fields, ...COMMON].map((f) => f.k));
-          const props = Object.fromEntries(Object.entries(o.props ?? {}).filter(([k]) => allowed.has(k)));
-          return { tpl: t.id, props: { ...t.defaults, ...props }, dur: Math.min(60, Math.max(0.5, Number(o.dur) || t.dur)), clipId: null } satisfies Draft;
-        });
-      if (!ok.length) throw new Error('A IA não devolveu nenhuma proposta válida.');
-      setResults(ok);
+      const catalogue = TEMPLATES.filter((t) => t.id !== 'custom').map((t) => ({ id: t.id, label: t.label, dur: t.dur, fields: [...t.fields, ...COMMON].map((f) => ({ k: f.k, label: f.label, type: f.type, options: f.options?.map((o) => o[0]) })), defaults: t.defaults }));
+      const all = await window.ec.generateMotions(text, { providers: who, catalogue, canvas: { w: canvas.w, h: canvas.h } });
+      setResults(all);
+      if (!all.some((r) => r.ok)) setErr('Nenhuma IA devolveu um motion válido.');
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  const toDraft = (r: MotionGenResult): Draft | null => {
+    const m = r.motion;
+    const t = m && templateById(m.tpl);
+    if (!m || !t) return null;
+    return { tpl: t.id, props: { ...t.defaults, ...m.props }, dur: m.dur, clipId: null };
+  };
   return (
     <div className="mo-gen">
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="Ex.: contador 350 mil € a subir com brilho dourado e T3 em Setúbal por baixo" />
-      <button className="btn primary" disabled={busy || !text.trim()} onClick={go}>
-        <Icon name="spark" /> {busy ? 'A gerar…' : 'Gerar 3 propostas'}
-      </button>
+      <div className="mo-chips">
+        {(['claude', 'gemini', 'gpt'] as const).map((p) => (
+          <button key={p} className={who.includes(p) ? 'on' : ''} onClick={() => setWho(who.includes(p) ? who.filter((x) => x !== p) : [...who, p])}>
+            {WHO_LABEL[p]}
+          </button>
+        ))}
+      </div>
+      <div className="mo-row2">
+        <button className="btn primary" disabled={busy || !text.trim() || !who.length} onClick={go}>
+          <Icon name="spark" /> {busy ? 'A gerar…' : `Gerar com ${who.length} IA${who.length === 1 ? '' : 's'}`}
+        </button>
+        {busy && (
+          <button className="btn ghost" onClick={() => void window.ec.cancelGenerateMotions()}>
+            Cancelar
+          </button>
+        )}
+      </div>
       {err && <p className="panel-sub err">{err}</p>}
-      <div className="mo-grid">
-        {results.map((d, i) => {
-          const t = templateById(d.tpl)!;
-          const frames = Math.round(d.dur * 30);
+      <div className="mo-results">
+        {results.map((r) => {
+          const d = toDraft(r);
+          const bad = d?.tpl === 'custom' ? checkMotionCode(String(d.props.code ?? '')) : null;
           return (
-            <button key={i} className="mo-card" onClick={() => onDraft(d)} title="Usar esta">
-              <span className="mo-thumb">
-                <Player component={MotionView as never} inputProps={{ tpl: d.tpl, props: { ...d.props, scale: Number(d.props.scale ?? 1) * (THUMB_SCALE[d.tpl] ?? 1.5), x: 0.5, y: d.tpl === 'progresso' ? 0.9 : 0.5 } }} durationInFrames={frames} compositionWidth={960} compositionHeight={540} fps={30} autoPlay loop style={{ width: '100%', height: '100%' }} />
-              </span>
-              <span className="mo-name">
-                {i + 1}. {t.label}
-              </span>
-            </button>
+            <div key={r.provider} className="mo-result">
+              <header>
+                <strong>{r.label}</strong>
+                <span className="pk-meta">{r.ms ? `${(r.ms / 1000).toFixed(0)} s` : ''}</span>
+              </header>
+              {r.ok && d ? (
+                <button className="mo-card" onClick={() => onDraft(d)} title="Usar este" disabled={Boolean(bad)}>
+                  <span className="mo-thumb">
+                    <MotionFrame spec={{ tpl: d.tpl, props: { ...d.props, scale: Number(d.props.scale ?? 1) * (THUMB_SCALE[d.tpl] ?? 1.5), x: 0.5, y: d.tpl === 'progresso' ? 0.9 : 0.5 }, w: 960, h: 540, fps: 30, dur: d.dur }} />
+                  </span>
+                  <span className="mo-name">
+                    {d.tpl === 'custom' ? 'Motion novo (código)' : templateById(d.tpl)?.label}
+                    {bad ? ` · ${bad}` : r.motion?.why ? ` · ${r.motion.why}` : ''}
+                  </span>
+                </button>
+              ) : (
+                <p className="panel-sub err">{r.error}</p>
+              )}
+            </div>
           );
         })}
+        {busy &&
+          who
+            .filter((p) => !results.some((r) => r.provider === p))
+            .map((p) => (
+              <div key={p} className="mo-result wait">
+                <header>
+                  <strong>{WHO_LABEL[p]}</strong>
+                  <span className="pk-meta">a pensar…</span>
+                </header>
+                <span className="mo-thumb" />
+              </div>
+            ))}
       </div>
-      <p className="panel-sub">A IA escolhe o modelo e preenche textos, cores e tempos. Clica numa proposta para a editar.</p>
+      <p className="panel-sub">Cada IA escolhe um modelo ou escreve um motion novo em código (corre isolado). Clica para editar e aplicar.</p>
     </div>
   );
 }
 
+/** Corner handles around the graphic: dragging a corner scales it from its centre. */
+function ScaleBox({ box, scale, cx, cy, onScale }: { box: NonNullable<GBox>; scale: number; cx: number; cy: number; onScale: (s: number) => void }) {
+  const start = useRef<{ d: number; s: number } | null>(null);
+  const corners: [number, number][] = [
+    [box.x, box.y],
+    [box.x + box.w, box.y],
+    [box.x, box.y + box.h],
+    [box.x + box.w, box.y + box.h],
+  ];
+  // Distance from the graphic's centre in pixels of the overlay.
+  const dist = (e: RPointerEvent) => {
+    const r = ((e.currentTarget as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
+    return Math.hypot(e.clientX - (r.left + cx * r.width), e.clientY - (r.top + cy * r.height));
+  };
+  return (
+    <>
+      <div className="mo-box" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} />
+      {corners.map(([x, y], i) => (
+        <i
+          key={i}
+          className="mo-corner"
+          style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+          title="Arrasta para escalar"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            start.current = { d: Math.max(4, dist(e)), s: scale };
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (!start.current) return;
+            onScale(Math.round(Math.max(0.2, Math.min(4, (start.current.s * dist(e)) / start.current.d)) * 100) / 100);
+          }}
+          onPointerUp={() => (start.current = null)}
+        />
+      ))}
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ Stage
-function Stage({ mode, draft, props, fps, player, onMove }: { mode: Mode; draft: Draft; props: Record<string, unknown>; fps: number; player: React.RefObject<PlayerRef | null>; onMove: (x: number, y: number) => void }) {
+function Stage({ mode, draft, props, fps, player, onMove, onScale }: { mode: Mode; draft: Draft; props: Record<string, unknown>; fps: number; player: FrameCtl; onMove: (x: number, y: number) => void; onScale: (s: number) => void }) {
   const canvas = useEditor((s) => s.project.canvas);
   const wrap = useRef<HTMLDivElement>(null);
   const [rect, setRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -261,21 +338,23 @@ function Stage({ mode, draft, props, fps, player, onMove }: { mode: Mode; draft:
     return () => (ro.disconnect(), window.clearInterval(t));
   }, [mode, canvas.w, canvas.h]);
 
+  const [box, setBox] = useState<GBox>(null);
   useEffect(() => {
-    const p = player.current;
-    if (!p) return;
-    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
+    const onFrame = (e: Event) => setFrame((e as CustomEvent<{ frame: number }>).detail.frame);
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
-    p.addEventListener('frameupdate', onFrame);
-    p.addEventListener('play', onPlay);
-    p.addEventListener('pause', onPause);
+    const onBox = (e: Event) => setBox((e as CustomEvent<GBox>).detail);
+    player.addEventListener('frameupdate', onFrame);
+    player.addEventListener('play', onPlay);
+    player.addEventListener('pause', onPause);
+    player.addEventListener('box', onBox);
     return () => {
-      p.removeEventListener('frameupdate', onFrame);
-      p.removeEventListener('play', onPlay);
-      p.removeEventListener('pause', onPause);
+      player.removeEventListener('frameupdate', onFrame);
+      player.removeEventListener('play', onPlay);
+      player.removeEventListener('pause', onPause);
+      player.removeEventListener('box', onBox);
     };
-  });
+  }, [player]);
 
   // Drag the graphic: x/y are the centre of the graphic in the frame (0..1).
   const drag = useRef<{ dx: number; dy: number } | null>(null);
@@ -297,19 +376,7 @@ function Stage({ mode, draft, props, fps, player, onMove }: { mode: Mode; draft:
       )}
       {rect && (
         <div className="mo-over" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}>
-          <Player
-            ref={player}
-            component={MotionView as never}
-            inputProps={{ tpl: draft.tpl, props }}
-            durationInFrames={frames}
-            compositionWidth={canvas.w}
-            compositionHeight={canvas.h}
-            fps={fps}
-            autoPlay
-            loop
-            acknowledgeRemotionLicense
-            style={{ width: '100%', height: '100%' }}
-          />
+          <MotionFrame spec={{ tpl: draft.tpl, props, w: canvas.w, h: canvas.h, fps, dur: draft.dur, boxes: true }} ctl={player} />
           {vertical && mode === 'video' && <div className="mo-safe" aria-hidden />}
           <div
             className="mo-drag"
@@ -332,17 +399,18 @@ function Stage({ mode, draft, props, fps, player, onMove }: { mode: Mode; draft:
           >
             <i className="mo-handle" style={{ left: `${px * 100}%`, top: `${py * 100}%` }} />
           </div>
+          {box && box.w > 0.01 && box.w < 1.2 && <ScaleBox box={box} scale={Number(props.scale ?? 1)} cx={px} cy={py} onScale={onScale} />}
         </div>
       )}
       <div className="mo-transport">
         <span className="mo-tc">{fmtTime(frame / fps, fps)}</span>
-        <button className="icon-btn" title="Início" onClick={() => player.current?.seekTo(0)}>
+        <button className="icon-btn" title="Início" onClick={() => player.seekTo(0)}>
           <Icon name="start" />
         </button>
-        <button className="icon-btn play" title={playing ? 'Pausa' : 'Reproduzir'} onClick={() => player.current?.toggle()}>
+        <button className="icon-btn play" title={playing ? 'Pausa' : 'Reproduzir'} onClick={() => player.toggle()}>
           <Icon name={playing ? 'pause' : 'play'} />
         </button>
-        <input type="range" min={0} max={frames - 1} value={Math.min(frame, frames - 1)} onChange={(e) => (player.current?.pause(), player.current?.seekTo(Number(e.target.value)))} aria-label="Tempo do motion" />
+        <input type="range" min={0} max={frames - 1} value={Math.min(frame, frames - 1)} onChange={(e) => (player.pause(), player.seekTo(Number(e.target.value)))} aria-label="Tempo do motion" />
         <span className="mo-tc">{fmtTime(draft.dur, fps)}</span>
       </div>
     </div>
@@ -382,18 +450,31 @@ function Props({ tpl, draft, mode, onProps, onDur }: { tpl: MotionTemplate; draf
 const COMMON_DEFAULTS = { color: '#D4AF37', textColor: '#FFFFFF', font: 'Montserrat', x: 0.5, y: 0.5, scale: 1, entrance: 'subir', exit: 'desvanecer', ease: 'apple_out' };
 
 function Code({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => void }) {
-  const [text, setText] = useState(() => JSON.stringify({ tpl: draft.tpl, dur: draft.dur, props: draft.props }, null, 2));
+  const custom = draft.tpl === 'custom';
+  const src = custom ? String(draft.props.code ?? '') : JSON.stringify({ tpl: draft.tpl, dur: draft.dur, props: draft.props }, null, 2);
+  const [text, setText] = useState(src);
   const [err, setErr] = useState('');
-  useEffect(() => setText(JSON.stringify({ tpl: draft.tpl, dur: draft.dur, props: draft.props }, null, 2)), [draft.tpl, draft.dur, draft.props]);
+  useEffect(() => setText(src), [src]);
+  const toCode = () => {
+    const t = templateById(draft.tpl);
+    onDraft({ ...draft, tpl: 'custom', props: { ...draft.props, code: templateById('custom')!.defaults.code, text: draft.props.text ?? draft.props.title ?? t?.label } });
+  };
   return (
     <div className="mo-code">
       <textarea
         spellCheck={false}
         value={text}
         onChange={(e) => {
-          setText(e.target.value);
+          const v = e.target.value;
+          setText(v);
+          if (custom) {
+            const bad = checkMotionCode(v);
+            setErr(bad ?? '');
+            if (!bad) onDraft({ ...draft, props: { ...draft.props, code: v } });
+            return;
+          }
           try {
-            const j = JSON.parse(e.target.value) as Partial<MotionSpec>;
+            const j = JSON.parse(v) as Partial<MotionSpec>;
             if (!j.tpl || !templateById(j.tpl)) throw new Error('tpl desconhecido');
             onDraft({ tpl: j.tpl, dur: Number(j.dur) || 3, props: j.props ?? {}, clipId: draft.clipId });
             setErr('');
@@ -402,61 +483,43 @@ function Code({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => void })
           }
         }}
       />
-      {err ? <p className="panel-sub err">{err}</p> : <p className="panel-sub">Componente: motion/templates.tsx · {draft.tpl}</p>}
+      {err ? <p className="panel-sub err">{err}</p> : <p className="panel-sub">{custom ? 'function Motion(p) em JSX, sem imports: React, Remotion e o kit (Stage, useProgress, useUnit, glass, metal…).' : `Modelo ${draft.tpl}: propriedades em JSON.`}</p>}
+      {!custom && (
+        <button className="btn ghost" onClick={toCode}>
+          Escrever um motion em código
+        </button>
+      )}
     </div>
   );
 }
 
 // ------------------------------------------------------------------ Apply
 function Apply({ draft, mode, props, onDone }: { draft: Draft; mode: Mode; props: Record<string, unknown>; onDone: (clipId: string) => void }) {
-  const canvas = useEditor((s) => s.project.canvas);
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => window.ec.onMotionProgress((p) => setBusy(p.stage === 'bundle' ? `A preparar o motor… ${Math.round(p.progress * 100)} %` : `A renderizar… ${Math.round(p.progress * 100)} %`)), []);
-  const render = async () => {
+  const spec = (): MotionSpec => ({ tpl: draft.tpl, props: mode === 'cena' ? { ...draft.props, bg: props.bg } : draft.props, dur: draft.dur });
+  const apply = async () => {
     setBusy('A preparar…');
     try {
-      return await window.ec.renderMotion({ tpl: draft.tpl, props, w: canvas.w, h: canvas.h, fps: canvas.fps || 30, dur: draft.dur });
+      const r = await applyMotion(spec(), { clipId: draft.clipId, scene: mode === 'cena' });
+      st().setStatus(draft.clipId ? 'Motion atualizado no reel.' : mode === 'cena' ? 'Cena posta na timeline.' : 'Motion aplicado ao reel (pista Motion).');
+      onDone(r.clipId);
+    } catch (e) {
+      st().setStatus((e as Error).message);
     } finally {
       setBusy(null);
     }
   };
-  const apply = async () => {
-    try {
-      const out = await render();
-      const imp = await importPaths([out.file]);
-      const m = imp.media[0] ?? st().project.media.find((x) => x.path === out.file);
-      if (!m) throw new Error(imp.errors?.join(' · ') || 'Não consegui importar o motion.');
-      const spec: MotionSpec = { tpl: draft.tpl, props: draft.props, dur: draft.dur };
-      const s = st();
-      const old = draft.clipId ? s.project.tracks.flatMap((t) => t.clips).find((c) => c.id === draft.clipId) : null;
-      if (old) {
-        s.updateClip(old.id, { mediaId: m.id, in: 0, out: Math.min(m.duration, draft.dur), motion: spec });
-        s.setStatus('Motion atualizado no reel.');
-        onDone(old.id);
-        return;
-      }
-      let track = s.project.tracks.find((t) => t.kind === 'video' && t.name === 'Motion');
-      const start = s.playhead;
-      const busyAt = (t: { clips: Clip[] }) => t.clips.some((c) => c.start < start + draft.dur - 0.001 && end(c) > start + 0.001);
-      if (!track || busyAt(track)) {
-        const id = s.addTrack('video', track ? undefined : 'Motion');
-        track = st().project.tracks.find((t) => t.id === id)!;
-      }
-      const id = st().addClip(m.id, { trackId: track.id, start, in: 0, out: Math.min(m.duration, draft.dur) });
-      st().updateClip(id, { motion: spec, fit: 'fill' });
-      st().setStatus(mode === 'cena' ? 'Cena posta na timeline.' : 'Motion aplicado ao reel (pista Motion).');
-      onDone(id);
-    } catch (e) {
-      st().setStatus((e as Error).message);
-    }
-  };
   const exportScene = async () => {
+    setBusy('A preparar…');
     try {
-      const out = await render();
+      const out = await renderMotion(cleanSpec(spec()), true);
       await window.ec.reveal(out.file);
       st().setStatus(`Cena exportada: ${out.file}`);
     } catch (e) {
       st().setStatus((e as Error).message);
+    } finally {
+      setBusy(null);
     }
   };
   return (
@@ -480,16 +543,14 @@ function Apply({ draft, mode, props, onDone }: { draft: Draft; mode: Mode; props
 }
 
 // ------------------------------------------------------------------ Bottom: timing + Motion track
-function MotionTimeline({ draft, fps, player }: { draft: Draft; fps: number; player: React.RefObject<PlayerRef | null> }) {
+function MotionTimeline({ draft, fps, player }: { draft: Draft; fps: number; player: FrameCtl }) {
   const tracks = useEditor((s) => s.project.tracks);
   const [frame, setFrame] = useState(0);
   useEffect(() => {
-    const p = player.current;
-    if (!p) return;
-    const f = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
-    p.addEventListener('frameupdate', f);
-    return () => p.removeEventListener('frameupdate', f);
-  });
+    const f = (e: Event) => setFrame((e as CustomEvent<{ frame: number }>).detail.frame);
+    player.addEventListener('frameupdate', f);
+    return () => player.removeEventListener('frameupdate', f);
+  }, [player]);
   const d = draft.dur;
   const inD = Math.min(d / 2, Number(draft.props.inDur ?? 0.6));
   const outD = Math.min(d / 2, Number(draft.props.outDur ?? 0.4));
@@ -520,7 +581,7 @@ function MotionTimeline({ draft, fps, player }: { draft: Draft; fps: number; pla
             <span>{r.label}</span>
             <div onClick={(e) => {
               const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-              player.current?.seekTo(Math.round(((e.clientX - b.left) / b.width) * d * fps));
+              player.seekTo(Math.round(((e.clientX - b.left) / b.width) * d * fps));
             }}>
               <em className={r.cls} style={{ left: pos(r.from), width: `${((r.to - r.from) / d) * 100}%` }} />
               {r.keys.map((k, i) => <i key={i} style={{ left: pos(k) }} />)}

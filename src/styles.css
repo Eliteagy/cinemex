@@ -1878,3 +1878,15 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .mo-ph { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
 .mo-ruler .mo-ph::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: #e5484d; }
 .mo-row.reel > div { display: flex; align-items: center; cursor: default; padding-top: 4px; }
+.mo-row2 { display: flex; gap: 8px; }
+.mo-results { display: flex; flex-direction: column; gap: 10px; }
+.mo-result { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; border: 1px solid var(--stroke-2); background: var(--bg-2); }
+.mo-result header { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.mo-result.wait .mo-thumb { animation: mo-wait 1.4s ease-in-out infinite; }
+@keyframes mo-wait { 50% { opacity: 0.5; } }
+.mo-result .mo-name { text-align: left; color: var(--text-2); }
+.mo-thumb iframe { display: block; pointer-events: none; }
+.mo-over iframe { display: block; }
+.mo-box { position: absolute; border: 1.5px solid var(--accent); pointer-events: none; border-radius: 2px; }
+.mo-corner { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 2px; background: #fff; border: 2px solid var(--accent); cursor: nwse-resize; touch-action: none; z-index: 2; }
+.mo-corner:nth-of-type(2), .mo-corner:nth-of-type(3) { cursor: nesw-resize; }

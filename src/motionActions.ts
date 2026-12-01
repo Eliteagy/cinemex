@@ -1,0 +1,69 @@
+// Motion page actions shared by the page and the MCP tools: render a motion (electron/motion.cjs)
+// and put it on the timeline as a clip on the "Motion" track (or replace an existing motion clip).
+import { useEditor } from './store';
+import { importPaths } from './actions';
+import { end } from './lib/project';
+import { COMMON, TEMPLATES, templateById } from '../motion/templates';
+import { checkMotionCode, SCOPE_NAMES } from '../motion/custom';
+import type { Clip, MotionSpec } from './types';
+
+const st = useEditor.getState;
+
+/** Checks a motion before rendering: known template, sane length, valid code for 'custom'. */
+export function cleanSpec(spec: MotionSpec): MotionSpec {
+  const t = templateById(spec.tpl);
+  if (!t) throw new Error(`Modelo desconhecido: ${spec.tpl}. Usa list_motions.`);
+  const dur = Math.min(120, Math.max(0.2, Number(spec.dur) || t.dur));
+  const props = spec.props && typeof spec.props === 'object' ? { ...spec.props } : {};
+  if (t.id === 'custom') {
+    const bad = checkMotionCode(String(props.code ?? ''));
+    if (bad) throw new Error(bad);
+  }
+  return { tpl: t.id, props, dur };
+}
+
+/** Renders the motion with the project's size (scene = with background, otherwise transparent). */
+export async function renderMotion(spec: MotionSpec, scene = false) {
+  const canvas = st().project.canvas;
+  const t = templateById(spec.tpl)!;
+  const props = { ...t.defaults, ...spec.props, bg: scene ? String(spec.props.bg || '#0B0B0D') : '' };
+  return window.ec.renderMotion({ tpl: spec.tpl, props, w: canvas.w, h: canvas.h, fps: canvas.fps || 30, dur: spec.dur });
+}
+
+/** Renders and places the motion: replaces clipId's file, or adds it at `start` on the Motion track. */
+export async function applyMotion(raw: MotionSpec, opts: { clipId?: string | null; start?: number; scene?: boolean } = {}): Promise<{ clipId: string; file: string }> {
+  const spec = cleanSpec(raw);
+  const out = await renderMotion(spec, opts.scene);
+  const imp = await importPaths([out.file]);
+  const m = imp.media[0] ?? st().project.media.find((x) => x.path === out.file);
+  if (!m) throw new Error(imp.errors?.join(' · ') || 'Não consegui importar o motion.');
+  const s = st();
+  const old = opts.clipId ? s.project.tracks.flatMap((t) => t.clips).find((c) => c.id === opts.clipId) : null;
+  if (old) {
+    s.updateClip(old.id, { mediaId: m.id, in: 0, out: Math.min(m.duration, spec.dur), motion: spec });
+    return { clipId: old.id, file: out.file };
+  }
+  const start = Math.max(0, opts.start ?? s.playhead);
+  let track = s.project.tracks.find((t) => t.kind === 'video' && t.name === 'Motion');
+  const busyAt = (t: { clips: Clip[] }) => t.clips.some((c) => c.start < start + spec.dur - 0.001 && end(c) > start + 0.001);
+  if (!track || busyAt(track)) {
+    const id = s.addTrack('video', track ? undefined : 'Motion');
+    track = st().project.tracks.find((t) => t.id === id)!;
+  }
+  const id = st().addClip(m.id, { trackId: track.id, start, in: 0, out: Math.min(m.duration, spec.dur) });
+  st().updateClip(id, { motion: spec, fit: 'fill' });
+  return { clipId: id, file: out.file };
+}
+
+/** The library for list_motions: templates, their fields, and how to write a 'custom' motion. */
+export function motionCatalogue() {
+  return {
+    templates: TEMPLATES.map((t) => ({ id: t.id, label: t.label, category: t.category, dur: t.dur, defaults: t.id === 'custom' ? { text: 'Olá' } : t.defaults, fields: t.fields.map((f) => ({ k: f.k, label: f.label, type: f.type, options: f.options?.map((o) => o[0]) })) })),
+    common: COMMON.map((f) => ({ k: f.k, label: f.label, type: f.type, options: f.options?.map((o) => o[0]) })),
+    custom: {
+      how: "template 'custom' + code: function Motion(p) { ... } em JSX, sem imports. Tudo depende só do frame. Tamanhos em u = 1 % do lado menor (useUnit). Fundo transparente salvo p.bg. Proibido window, document, fetch, eval, Function, constructor, import, require.",
+      scope: ['React', ...SCOPE_NAMES],
+      kit: 'Stage({p: withBase(p)}) posiciona (p.x, p.y 0..1), escala e faz entrada/saída; useProgress(from, len, ease) 0..1; glass(u, cor) placa de vidro; metal(cor) texto metálico; rgba(hex, a); shade(hex, k).',
+    },
+  };
+}

@@ -173,6 +173,16 @@ export interface MotionSpec {
   dur: number;
 }
 
+/** One answer of "Gerar com IA" (electron/motiongen.cjs). */
+export interface MotionGenResult {
+  provider: 'claude' | 'gemini' | 'gpt';
+  label: string;
+  ok: boolean;
+  motion?: MotionSpec & { why?: string };
+  error?: string;
+  ms?: number;
+}
+
 export interface Clip {
   id: string;
   /** Flag colour on the timeline (Resolve's clip flags). */
@@ -630,6 +640,9 @@ export interface EcBridge {
   openMusicFolder(): Promise<string>;
   renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number }): Promise<{ file: string; cached: boolean; alpha: boolean }>;
   cancelMotion(): Promise<void>;
+  generateMotions(request: string, opts: { providers?: string[]; catalogue: unknown[]; canvas: { w: number; h: number } }): Promise<MotionGenResult[]>;
+  cancelGenerateMotions(): Promise<void>;
+  onMotionGenResult(cb: (r: MotionGenResult) => void): () => void;
   onMotionProgress(cb: (p: { id?: string; stage: 'bundle' | 'render'; progress: number }) => void): () => void;
   detectFace(req: { file: string; tin: number; tout: number; w: number; h: number }): Promise<{ faceX: number | null; faceY: number | null; faceH: number | null }>;
   listCaptionModels(): Promise<(CaptionModel & { id: string; builtin: boolean; thumb?: string })[]>;

@@ -8,6 +8,8 @@ import { useEditor } from './store';
 import { useTl } from './tlstyle';
 import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
+import { applyMotion, motionCatalogue } from './motionActions';
+import { templateById } from '../motion/templates';
 import { applyEditPack } from './packs';
 import { generateVoice } from './actions';
 import { addSfx, applyCaptionModel, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
@@ -715,6 +717,24 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       // Windows (C:\...) or macOS (/Users/...) full path.
       if (path && !/^(?:[a-zA-Z]:[\\/]|\/)/.test(path)) throw new Error('Usa um caminho completo (ex.: C:\\Users\\...\\video.mp4 ou /Users/.../video.mp4)');
       return { path: await exportVideo({ path, gpu: a.gpu === true, ask: false }) };
+    }
+    case 'list_motions':
+      return motionCatalogue();
+    case 'add_motion': {
+      const props = a.props && typeof a.props === 'object' ? { ...(a.props as Record<string, unknown>) } : {};
+      if (s(a.code) !== undefined) props.code = s(a.code);
+      const tpl = s(a.template) ?? '';
+      const r = await applyMotion({ tpl, props, dur: n(a.duration) ?? templateById(tpl)?.dur ?? 3 }, { start: n(a.start), scene: a.scene === true });
+      return { clip_id: r.clipId, file: r.file };
+    }
+    case 'update_motion': {
+      const id = s(a.clip_id) ?? '';
+      const clip = S().project.tracks.flatMap((t) => t.clips).find((c) => c.id === id);
+      if (!clip?.motion) throw new Error('clip_id não é um motion');
+      const props = { ...clip.motion.props, ...(a.props && typeof a.props === 'object' ? (a.props as Record<string, unknown>) : {}) };
+      if (s(a.code) !== undefined) props.code = s(a.code);
+      const r = await applyMotion({ tpl: clip.motion.tpl, props, dur: n(a.duration) ?? clip.motion.dur }, { clipId: id, scene: Boolean(props.bg) });
+      return { clip_id: r.clipId, file: r.file };
     }
     case 'open_project': {
       const r = await openProject(s(a.path) ?? undefined);

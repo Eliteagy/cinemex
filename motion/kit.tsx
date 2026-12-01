@@ -102,6 +102,7 @@ export function Stage({ p, children, style }: { p: Required<Base>; children: Rea
   return (
     <AbsoluteFill style={{ background: p.bg || 'transparent' }}>
       <div
+        data-mo-graphic
         style={{
           position: 'absolute',
           left: `${p.x * 100}%`,

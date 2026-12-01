@@ -2,6 +2,7 @@
 // frame and its props; the registry at the end describes their editable fields for the Properties panel.
 import type { ComponentType } from 'react';
 import { AbsoluteFill, interpolate, random, useCurrentFrame, useVideoConfig } from 'remotion';
+import { CUSTOM_EXAMPLE, CustomMotion } from './custom';
 import { Base, Stage, glass, metal, rgba, shade, useProgress, useUnit, withBase } from './kit';
 
 // ---------- Título cinema ----------
@@ -316,7 +317,7 @@ export function MapaPin(raw: MapaProps) {
 // ---------- Registry ----------
 export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
 export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
-export type MotionCategory = 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
+export type MotionCategory = 'IA' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
 export interface MotionTemplate {
   id: string;
   label: string;
@@ -356,6 +357,7 @@ export const TEMPLATES: MotionTemplate[] = [
   { id: 'progresso', label: 'Barra de progresso', category: 'Títulos', component: Progresso as never, dur: 30, defaults: { y: 0.985, height: 0.8, entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'height', label: 'Espessura', type: 'number', min: 0.2, max: 3, step: 0.1 }] },
   { id: 'logo', label: 'Logo reveal', category: 'Títulos', component: LogoReveal as never, dur: 3, defaults: { text: 'ELITE', tagline: 'AGENCY', entrance: 'nenhuma' }, fields: [T('text', 'Marca'), T('tagline', 'Assinatura')] },
   { id: 'transicao', label: 'Transição de luz', category: 'Transições', component: Transicao as never, dur: 1, defaults: { kind: 'luz', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['luz', 'Light leak'], ['whip', 'Whip'], ['flash', 'Flash']] }] },
+  { id: 'custom', label: 'Motion em código', category: 'IA', component: CustomMotion as never, dur: 3, defaults: { code: CUSTOM_EXAMPLE, text: 'Olá' }, fields: [{ k: 'text', label: 'Texto', type: 'text' }] },
   { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
 ];
 

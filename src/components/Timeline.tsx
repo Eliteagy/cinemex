@@ -317,6 +317,11 @@ function TrackMenu({ menu, tracks, onClose, onRename }: { menu: Menu; tracks: Tr
               {t.hidden ? 'Mostrar pista' : 'Esconder pista'}
             </button>
           )}
+          {t.kind !== 'audio' && t.clips.some((c) => typeof c.text === 'string' && !c.mediaId) && (
+            <button role="menuitem" title="Com uma máscara Pessoa à frente: os textos desta pista ficam por cima da pessoa (os das outras pistas passam atrás)" onClick={run(() => st().toggleTrack(t.id, 'front'))}>
+              {t.front ? '✓ Textos à frente da pessoa' : 'Textos à frente da pessoa'}
+            </button>
+          )}
           {t.kind === 'audio' && (
             <button role="menuitem" onClick={run(() => st().toggleTrack(t.id, 'muted'))}>
               {t.muted ? 'Ligar o som' : 'Silenciar pista'}

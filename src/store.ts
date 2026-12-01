@@ -91,7 +91,7 @@ export interface EditorState {
   /** Premiere Q / W: ripple delete from the previous edit to the playhead ('prev') or from the playhead to the next edit ('next'). */
   rippleToPlayhead(side: 'prev' | 'next'): number;
   cutSilences(id: string, minPause?: number, padding?: number, peaks?: ArrayLike<number> | null): { removed: number; pieces: number; ids: string[]; range: { start: number; end: number } };
-  toggleTrack(id: string, key: 'muted' | 'hidden' | 'locked'): void;
+  toggleTrack(id: string, key: 'muted' | 'hidden' | 'locked' | 'front'): void;
   /** Pointer tool of the timeline. */
   tool: Tool;
   setTool(t: Tool): void;

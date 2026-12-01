@@ -142,7 +142,7 @@ function Animation({ clip }: { clip: Clip }) {
 }
 
 const MODES: { k: MaskMode; label: string }[] = [
-  { k: 'front', label: 'Legendas atrás' },
+  { k: 'front', label: 'À frente (o resto atrás)' },
   { k: 'blur', label: 'Desfocar' },
   { k: 'pixelate', label: 'Pixelizar' },
   { k: 'darken', label: 'Escurecer' },
@@ -197,7 +197,10 @@ export function Masks({ clip }: { clip: Clip }) {
   return (
     <div className="card">
       <h4>Efeitos · Máscaras</h4>
-      <p>Põe as legendas atrás da pessoa, desfoca uma cara ou matrícula, escurece à volta ou recorta o vídeo numa forma.</p>
+      <p>
+        <b>Pôr coisas atrás da pessoa:</b> no clip da pessoa, carrega em <b>+ Pessoa</b> e clica nela no visor. Tudo o que está por cima (legendas, motions, efeitos, outras pistas) passa atrás dela.
+        Para uma pista de texto ficar à frente: botão direito no nome da pista → «Textos à frente da pessoa». Para um motion ou vídeo ficar à frente: seleciona-o e carrega em «Esta camada à frente da pessoa».
+      </p>
       <div className="mask-add">
         <button className="btn sm primary" onClick={() => st().addMask(clip.id, 'person', 'front')} title="Clica na pessoa no visor: ela é recortada sozinha em todo o clip (como a seleção de objeto do Premiere)">
           <Icon name="plus" /> Pessoa
@@ -212,6 +215,20 @@ export function Masks({ clip }: { clip: Clip }) {
           <Icon name="plus" /> Retângulo
         </button>
       </div>
+      {!masks.some((m) => m.shape === 'person') && (
+        <button
+          className="btn sm"
+          style={{ width: '100%', marginBottom: 8 }}
+          title="Esta camada (um motion, título em vídeo ou efeito) é desenhada outra vez por cima da pessoa recortada"
+          disabled={masks.some((m) => m.shape === 'rect' && m.mode === 'front' && m.w >= 1 && m.h >= 1)}
+          onClick={() => {
+            const id = st().addMask(clip.id, 'rect', 'front');
+            st().updateMask(clip.id, id, { x: 0.5, y: 0.5, w: 1, h: 1, feather: 0 });
+          }}
+        >
+          Esta camada à frente da pessoa
+        </button>
+      )}
       {masks.map((m, i) => {
         const set = (patch: Partial<Mask>) => st().updateMask(clip.id, m.id, patch);
         return (

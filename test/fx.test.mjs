@@ -167,3 +167,10 @@ test('reframe: frameX/frameY pick which part of a filled clip shows (16:9 in 9:1
   assert.ok(fc({ frameX: 5 }).includes('(iw-1080)*1:'));
   assert.doesNotMatch(fc({ fit: 'fit', frameX: -1 }), /iw-1080/);
 });
+
+test('fit clip with clarity/grain is padded to the canvas before the detail blends (export crashed)', () => {
+  const p = { canvas: { w: 1080, h: 1920, fps: 30 }, media: [{ id: 'm', path: 'a.mp4', kind: 'video', duration: 10, hasAudio: false }], tracks: [{ id: 'v1', kind: 'video', clips: [{ id: 'c', mediaId: 'm', start: 0, in: 0, out: 2, fit: 'fit', color: { dev: { clarity: 18, grain: { amount: 14 } } } }] }] };
+  const fc = buildExport(p, 'o.mp4').args.find((a) => a.includes('[base0]'));
+  const pad = fc.indexOf('pad=1080:1920');
+  assert.ok(pad > 0 && pad < fc.indexOf('[pd'), 'pad before the detail sub-graph');
+});

@@ -154,6 +154,20 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const tk = s(a.track);
       const track = tk && S().project.tracks.some((t) => t.id === tk) ? tk : tk === 'audio' ? S().project.tracks.find((t) => t.kind === 'audio' && !t.of)?.id : undefined;
       const id = S().addClip(String(a.media_id), { start: n(a.start), in: n(a.in), out: n(a.out), trackId: track });
+      // track "audio" (or an audio track id) with a video file: only its sound goes on the timeline.
+      const wantAudio = tk === 'audio' || S().project.tracks.find((t) => t.id === tk)?.kind === 'audio';
+      const placed = findClip(S().project, id);
+      if (wantAudio && placed?.track.kind === 'video') {
+        const link = placed.clip.link;
+        const snd = link ? S().project.tracks.filter((t) => t.kind === 'audio').flatMap((t) => t.clips).find((c) => c.link === link && c.id !== id) : undefined;
+        if (!snd) {
+          S().deleteClip(id);
+          throw new Error('Este ficheiro não tem som.');
+        }
+        S().unlinkClip(id);
+        S().deleteClip(id);
+        return { clip_id: snd.id };
+      }
       return { clip_id: id };
     }
     case 'move_clip':

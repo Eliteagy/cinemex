@@ -1117,6 +1117,9 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
           chain.push(`scale=${W}:${H}:force_original_aspect_ratio=increase`, c.frameX || c.frameY ? `crop=${W}:${H}:(iw-${W})*${fr(c.frameX)}:(ih-${H})*${fr(c.frameY)}` : `crop=${W}:${H}`);
         }
         chain.push('setsar=1');
+        // Detail and grain work at the canvas size (W x H): a fitted clip smaller than the canvas is
+        // padded first (transparent), or their blends meet two different sizes and the export fails.
+        if (c.fit === 'fit' && !keyed && (detail.hasDetail(c.color?.dev) || detail.hasGrain(c.color?.dev))) chain.push('format=rgba', `pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black@0`);
         // Framing only (no grade): person mattes go through the same scale/crop/zoom as the clip.
         const geo = [...chain];
         let zoomF = null;
@@ -1431,11 +1434,15 @@ function runExport(project, outPath, { onProgress = () => {}, encoder, quality, 
   return new Promise((resolve, reject) => {
     const p = spawn(FFMPEG, args, { cwd: work, windowsHide: true });
     let tail = '';
+    // The real cause is often printed early (a bad filter, a missing file) and then buried by the
+    // generic "Conversion failed": keep the first error lines too.
+    const errs = [];
     const abort = () => p.kill();
     signal?.addEventListener('abort', abort);
     p.stderr.on('data', (d) => {
       const s = String(d);
       tail = (tail + s).slice(-3000);
+      for (const line of s.split(/\r?\n/)) if (errs.length < 4 && /error|invalid|no such|matches no|not found|cannot|unable/i.test(line) && !/Conversion failed|Nothing was written|edit list/i.test(line)) errs.push(line.trim().slice(0, 300));
       const m = /time=(\d+):(\d+):(\d+\.\d+)/.exec(s);
       if (m) onProgress(Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / duration));
     });
@@ -1450,7 +1457,7 @@ function runExport(project, outPath, { onProgress = () => {}, encoder, quality, 
       if (code === 0) {
         onProgress(1);
         resolve(outPath);
-      } else reject(new Error(signal?.aborted ? 'Exportação cancelada' : `ffmpeg falhou: ${tail.split('\n').filter(Boolean).slice(-3).join(' | ')}`));
+      } else reject(new Error(signal?.aborted ? 'Exportação cancelada' : `ffmpeg falhou: ${[...errs, ...tail.split('\n').filter(Boolean).slice(-2)].join(' | ')}`));
     });
   });
 }

@@ -324,7 +324,8 @@ const textsOf = (t: Track) => (t.kind === 'audio' ? [] : t.clips.filter(isText))
 
 /** Where new titles and captions go: the video track that already has them, else a "Legendas" track on top (made when missing). */
 function textTrack(p: Project): Track {
-  const vids = p.tracks.filter((t) => t.kind === 'video');
+  // Never the watermark's track (add_watermark): captions there would be removed with it.
+  const vids = p.tracks.filter((t) => t.kind === 'video' && !/^marca de água$|watermark/i.test(t.name));
   const hasText = (t: Track) => t.clips.some((c) => isText(c) && !c.graphic);
   // A track with only texts first, then an empty one named for them, then any track that has a text.
   const found = vids.find((t) => hasText(t) && t.clips.every(isText)) ?? vids.find((t) => !t.clips.length && /legenda|texto|caption|subtitle/i.test(t.name)) ?? vids.find(hasText);

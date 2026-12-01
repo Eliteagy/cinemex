@@ -548,7 +548,7 @@ function framedToSource(clip: Clip, m: Media, x: number, y: number) {
 
 // ------------------------------------------------------------------ sound effects, beats, freeze frame
 
-let sfxCache: { id: string; label: string; path: string; duration: number }[] | null = null;
+let sfxCache: import('./types').SfxItem[] | null = null;
 /** The built-in sound effects (whoosh, pop, riser, impacto…). */
 export async function sfxLibrary() {
   sfxCache ??= await window.ec.sfxList();
@@ -577,8 +577,9 @@ async function sfxMedia(id: string) {
 /** Put a sound effect on the SFX track. `at` is when its loudest moment should land (timeline s). */
 export async function addSfx(id: string, at = S().playhead, volume = 0.8) {
   const m = await sfxMedia(id);
-  // Whooshes peak in the middle, risers at the end, hits at the start.
-  const lead = id === 'riser' ? m.duration : id === 'whoosh' || id === 'swoosh' ? m.duration / 2 : id === 'flash' ? 0.22 : 0;
+  // SFX Kit sounds carry their own sync point; Cinemex's: whooshes peak in the middle, risers at the end, hits at the start.
+  const kit = (await sfxLibrary()).find((x) => x.id === id)?.syncAt;
+  const lead = kit !== undefined && id.startsWith('kit:') ? kit : id === 'riser' ? m.duration : id === 'whoosh' || id === 'swoosh' ? m.duration / 2 : id === 'flash' ? 0.22 : 0;
   return S().addSfxClip(m.id, Math.max(0, at - lead), volume);
 }
 
@@ -605,12 +606,29 @@ export async function autoSfx(modes: ('transitions' | 'cuts' | 'graphics')[] = [
   const sfxTrack = p.tracks.find((t) => t.kind === 'audio' && /^(sfx|efeitos)/i.test(t.name));
   const taken = (sfxTrack?.clips ?? []).map((c) => c.start);
   const lib = await sfxLibrary();
+  // With the SFX Kit installed, recorded sounds replace the synthesised ones (varied, so the same
+  // whoosh is not heard on every cut); each lands on its own sync point.
+  const KIT: Record<string, string[]> = {
+    whoosh: ['kit:move-zoom-in', 'kit:whoosh-fast-soft', 'kit:whoosh-medium-soft'],
+    swoosh: ['kit:swish-soft', 'kit:swish-medium', 'kit:whoosh-fast-soft'],
+    impacto: ['kit:cinematic-slam-big', 'kit:impact-heavy-firm'],
+    flash: ['kit:shimmer-short-bright', 'kit:shimmer-short-sparkle'],
+    pop: ['kit:pop-small-in', 'kit:pop-medium-in', 'kit:pop-small-bubble'],
+  };
+  const has = new Set(lib.map((x) => x.id));
+  let turn = 0;
+  const pick = (id: string) => {
+    const opts = (KIT[id] ?? []).filter((k) => has.has(k));
+    return opts.length ? opts[turn++ % opts.length]! : id;
+  };
   let n = 0;
   for (const w of want.sort((a, b) => a.at - b.at)) {
-    const len = lib.find((x) => x.id === w.id)?.duration ?? 0.5;
-    const start = w.at - (w.id === 'whoosh' || w.id === 'swoosh' ? len / 2 : w.id === 'flash' ? 0.22 : 0);
+    const id = pick(w.id);
+    const fx = lib.find((x) => x.id === id);
+    const len = fx?.duration ?? 0.5;
+    const start = w.at - (fx?.syncAt !== undefined && id.startsWith('kit:') ? fx.syncAt : w.id === 'whoosh' || w.id === 'swoosh' ? len / 2 : w.id === 'flash' ? 0.22 : 0);
     if (taken.some((t) => Math.abs(t - start) < 0.25)) continue;
-    await addSfx(w.id, w.at, volume);
+    await addSfx(id, w.at, volume);
     taken.push(start);
     n++;
   }

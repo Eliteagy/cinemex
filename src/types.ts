@@ -173,6 +173,31 @@ export interface MotionSpec {
   dur: number;
 }
 
+/** earshot critique of the mix (electron/earshot.cjs). */
+export interface EarshotReport {
+  verdict: string;
+  score: number | null;
+  duration: number;
+  actions: { weight: string; metric: string; text: string }[];
+  tips: string[];
+  metrics: { metric: string; label: string; value: number | null; unit: string; status: string; weight: string; range: [number | null, number | null] | null }[];
+}
+
+/** A sound effect: Cinemex's own (synthesised) or one of the SFX Kit (id "kit:…", CC0, with metadata). */
+export interface SfxItem {
+  id: string;
+  label: string;
+  path: string;
+  duration: number;
+  category?: string;
+  description?: string;
+  useFor?: string[];
+  avoidFor?: string[];
+  tags?: string[];
+  /** Seconds from the file start to the moment that must meet the cut or word. */
+  syncAt?: number;
+}
+
 /** One answer of "Gerar com IA" (electron/motiongen.cjs). */
 export interface MotionGenResult {
   provider: 'claude' | 'gemini' | 'gpt';
@@ -688,7 +713,7 @@ export interface EcBridge {
   claudeReset(projectKey: string, who?: AiProvider): Promise<boolean>;
   onClaudeEvent(cb: (ev: ClaudeEvent) => void): () => void;
   /** Built-in sound effects (made on first use in the app's data folder). */
-  sfxList(): Promise<{ id: string; label: string; path: string; duration: number }[]>;
+  sfxList(): Promise<SfxItem[]>;
   /** A still of one frame of a video (PNG in the app's data folder) for freeze frames. */
   freezeFrame(file: string, time: number): Promise<string>;
   /** Voice command recording -> temp file path (allowed for transcribe). */
@@ -696,6 +721,8 @@ export interface EcBridge {
   /** Sound page: WAV of [from, from+len] with every effect, loudness of the mix, voice-over recording. */
   soundPreview(project: Project, from: number, len: number): Promise<string>;
   soundMeasure(project: Project): Promise<{ lufs: number | null; lra: number | null; truePeak: number | null }>;
+  soundEarshot(project: Project, len: number): Promise<EarshotReport>;
+  earshotOk(): Promise<boolean>;
   soundRecord(bytes: Uint8Array): Promise<string>;
   onMcpCall(handler: (name: string, args: Record<string, unknown>) => Promise<unknown>): () => void;
   /** Ligação: live link with the other computer (see electron/collab.cjs). */

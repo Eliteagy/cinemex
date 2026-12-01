@@ -7,13 +7,14 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
 const { importFile, kindOf, peaks, freezeFrame, probe } = require('./media.cjs');
-const { ensureSfx } = require('./sfx.cjs');
+const { ensureSfx, listKit } = require('./sfx.cjs');
 const { listDrafts, convertDraft, DRAFTS } = require('./capcut.cjs');
 const { transcribe, captionClipsFor } = require('./captions.cjs');
 const { createMatteEngine } = require('./matte.cjs');
 const { createMotion } = require('./motion.cjs');
 const { generateMotions } = require('./motiongen.cjs');
 const youtube = require('./youtube.cjs');
+const earshot = require('./earshot.cjs');
 const { createReframeEngine } = require('./reframe.cjs');
 const { createModelStore } = require('./capmodels.cjs');
 const { createLearnStore } = require('./learn.cjs');
@@ -612,7 +613,7 @@ function handlers() {
   ipcMain.handle('media:peaks', (_e, file) => (allowed.has(norm(file)) ? peaks(file) : null));
   // Built-in sound effects (synthesised once into the data folder) and freeze-frame stills.
   ipcMain.handle('sfx:list', () => {
-    const list = ensureSfx(path.join(app.getPath('userData'), 'sfx'));
+    const list = [...ensureSfx(path.join(app.getPath('userData'), 'sfx')), ...listKit(path.join(app.getPath('music'), 'Cinemex', 'SFX', 'sfx-kit'))];
     list.forEach((x) => allow(x.path));
     return list;
   });
@@ -625,6 +626,22 @@ function handlers() {
     return out;
   });
   ipcMain.handle('sound:measure', (_e, project) => audiomix.measureMix(project, path.join(app.getPath('userData'), 'som')));
+  // earshot: the whole mix (as exported) judged against professional references, advice in Portuguese.
+  ipcMain.handle('sound:earshot', async (_e, project, len) => {
+    const dir = path.join(app.getPath('userData'), 'som');
+    const wav = await audiomix.previewMix(project, 0, Math.max(1, Math.min(3600, Number(len) || 30)), dir);
+    const r = await earshot.critique(wav);
+    try {
+      const t = await askJson(earshot.translatePrompt(r), { model: 'haiku' });
+      if (Array.isArray(t?.actions) && t.actions.length === r.actions.length) r.actions = r.actions.map((a, i) => ({ ...a, text: String(t.actions[i] || a.text) }));
+      if (Array.isArray(t?.tips) && t.tips.length === r.tips.length) r.tips = t.tips.map(String);
+      if (t?.labels && typeof t.labels === 'object') r.metrics = r.metrics.map((m) => ({ ...m, label: String(t.labels[m.metric] || m.label) }));
+    } catch {
+      /* advice stays in English */
+    }
+    return r;
+  });
+  ipcMain.handle('sound:earshot-ok', () => Boolean(earshot.findEarshot()));
   ipcMain.handle('sound:record', (_e, bytes) => {
     if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) throw new Error('Gravação inválida');
     const buf = Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);

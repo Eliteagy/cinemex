@@ -123,6 +123,8 @@ contextBridge.exposeInMainWorld('ec', {
   saveVoice: (bytes) => ipcRenderer.invoke('voice:save', bytes),
   soundPreview: (project, from, len) => ipcRenderer.invoke('sound:preview', project, from, len),
   soundMeasure: (project) => ipcRenderer.invoke('sound:measure', project),
+  soundEarshot: (project, len) => ipcRenderer.invoke('sound:earshot', project, len),
+  earshotOk: () => ipcRenderer.invoke('sound:earshot-ok'),
   soundRecord: (bytes) => ipcRenderer.invoke('sound:record', bytes),
   paths: () => ipcRenderer.invoke('app:paths'),
   // Ligação (live link with the other computer) and updates from GitHub.

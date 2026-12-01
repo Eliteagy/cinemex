@@ -6,12 +6,23 @@ import { GRAPHICS, GRAPHIC_KINDS } from '../lib/graphics.js';
 import { mediaUrl, projectDuration } from '../lib/project';
 import { Icon } from './Icon';
 import { GENERATORS, GEN_KINDS } from '../lib/generators.js';
+import type { SfxItem } from '../types';
 
 const st = useEditor.getState;
 const fail = (e: unknown) => st().setStatus((e as Error).message);
 
+/** SFX Kit categories in Portuguese (wyzowl/sfx-kit, CC0); "cinemex" = the app's own sounds. */
+const SFX_CATS: Record<string, string> = {
+  cinemex: 'Cinemex', whooshes: 'Whooshes', 'swishes-and-zips': 'Swishes', swipes: 'Swipes', 'reverse-whooshes': 'Whoosh inverso', 'risers-and-fallers': 'Risers', 'bounce-spin-zoom': 'Zoom e mola',
+  impacts: 'Impactos', 'cinematic-hits': 'Hits de cinema', 'booms-and-bass': 'Booms e graves', pops: 'Pops', 'appear-and-vanish': 'Aparecer', 'shape-changes': 'Formas', interface: 'Interface',
+  keyboard: 'Teclado', 'writing-and-drawing': 'Escrever', phone: 'Telemóvel', mechanical: 'Mecânico', foley: 'Foley', 'everyday-props': 'Objetos', notifications: 'Notificações', tones: 'Tons',
+  shimmers: 'Brilhos', 'logo-stings': 'Logo', celebration: 'Festa', time: 'Tempo', money: 'Dinheiro', digital: 'Digital', data: 'Números',
+};
+
 function Sounds() {
-  const [list, setList] = useState<{ id: string; label: string; path: string; duration: number }[]>([]);
+  const [list, setList] = useState<SfxItem[]>([]);
+  const [cat, setCat] = useState('Todos');
+  const [q, setQ] = useState('');
   const audio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     void sfxLibrary().then(setList).catch(fail);
@@ -21,13 +32,25 @@ function Sounds() {
     audio.current = new Audio(mediaUrl(path));
     void audio.current.play().catch(() => {});
   };
+  const catOf = (x: SfxItem) => x.category || 'cinemex';
+  const cats = ['Todos', ...Object.keys(SFX_CATS).filter((c) => list.some((x) => catOf(x) === c))];
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = list.filter((x) => (cat === 'Todos' || catOf(x) === cat) && words.every((w) => [x.label, x.description, ...(x.tags ?? []), ...(x.useFor ?? []), SFX_CATS[catOf(x)]].join(' ').toLowerCase().includes(w)));
   return (
     <div className="card">
       <h4>Efeitos sonoros</h4>
-      <p>Ouve com ▶ e carrega no nome para pôr na cabeça de leitura (pista SFX).</p>
+      <p>{list.length} sons. Ouve com ▶ e carrega no nome para pôr na cabeça de leitura (pista SFX); os do SFX Kit caem no seu ponto de sincronia.</p>
+      <input className="fx-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar (whoosh, dinheiro, notificação…)" />
+      <div className="fx-cats">
+        {cats.map((c) => (
+          <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
+            {c === 'Todos' ? 'Todos' : SFX_CATS[c]}
+          </button>
+        ))}
+      </div>
       <div className="fx-list">
-        {list.map((x) => (
-          <div className="fx-row" key={x.id}>
+        {shown.slice(0, 200).map((x) => (
+          <div className="fx-row" key={x.id} title={[x.description, x.useFor?.length ? `Para: ${x.useFor.join(', ')}` : '', x.avoidFor?.length ? `Evitar: ${x.avoidFor.join(', ')}` : ''].filter(Boolean).join(' · ')}>
             <button className="btn icon sm" title="Ouvir" aria-label={`Ouvir ${x.label}`} onClick={() => play(x.path)}>
               <Icon name="play" />
             </button>
@@ -37,6 +60,7 @@ function Sounds() {
             </button>
           </div>
         ))}
+        {!shown.length && <p className="panel-sub">Nada com esse nome.</p>}
       </div>
       <button className="btn sm primary" style={{ width: '100%', marginTop: 8 }} onClick={() => void autoSfx(['transitions', 'graphics']).catch(fail)}>
         <Icon name="sound" /> SFX automáticos (transições e grafismos)
@@ -44,6 +68,7 @@ function Sounds() {
       <button className="btn sm" style={{ width: '100%', marginTop: 6 }} onClick={() => void autoSfx(['cuts']).catch(fail)}>
         Swoosh em todos os cortes
       </button>
+      <p className="panel-sub">SFX Kit (wyzowl, CC0): livre para uso comercial, sem créditos.</p>
     </div>
   );
 }

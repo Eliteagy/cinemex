@@ -251,4 +251,40 @@ function ensureSfx(dir) {
   });
 }
 
-module.exports = { SFX, renderSfx, wav, ensureSfx, RATE };
+/**
+ * SFX Kit (wyzowl/sfx-kit, CC0, no credit needed): 320 recorded sounds with metadata in
+ * Music\Cinemex\SFX\sfx-kit (sounds.json + sounds/). Each one says what it is for, what to avoid,
+ * and its sync point (sync.at: seconds from the start of the file to the moment that must meet the
+ * cut or the word). Ids are "kit:<id>".
+ */
+function listKit(dir) {
+  const index = path.join(dir, 'sounds.json');
+  if (!fs.existsSync(index)) return [];
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(index, 'utf8'));
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const s of Array.isArray(data?.sounds) ? data.sounds : []) {
+    if (!s || typeof s.id !== 'string' || typeof s.file !== 'string') continue;
+    const file = path.resolve(dir, s.file);
+    if (!file.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(file)) continue;
+    out.push({
+      id: `kit:${s.id}`,
+      label: String(s.name || s.id),
+      path: file,
+      duration: Number(s.duration) || 0.5,
+      category: String(s.category || ''),
+      description: String(s.description || ''),
+      useFor: Array.isArray(s.use_for) ? s.use_for.map(String) : [],
+      avoidFor: Array.isArray(s.avoid_for) ? s.avoid_for.map(String) : [],
+      tags: Array.isArray(s.tags) ? s.tags.map(String) : [],
+      syncAt: Number(s.sync?.at) || 0,
+    });
+  }
+  return out;
+}
+
+module.exports = { SFX, renderSfx, wav, ensureSfx, listKit, RATE };

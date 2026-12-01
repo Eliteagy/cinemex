@@ -3,6 +3,7 @@
 // audio-only timeline (coloured waveforms, gain line with points, fades); on the right the effects row
 // of the chosen track, the mixer as rows (EQ, compressor, pan, fader, meter, M S) and the MASTER with
 // loudness. Settings: src/lib/audiofx.js (preview and export are the same).
+import { EarshotButton } from './EarshotPanel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../store';
 import { dur, fmtTime, projectDuration } from '../lib/project';
@@ -405,6 +406,7 @@ function MixerTable({ tracks, chosen, onPick }: { tracks: Track[]; chosen: Track
           <button className="btn sm" disabled={busy !== null} onClick={() => void measure()}>
             {busy === 'medir' ? 'A medir…' : 'Medir'}
           </button>
+          <EarshotButton disabled={busy !== null} />
         </div>
       </div>
     </div>

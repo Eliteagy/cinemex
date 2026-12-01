@@ -334,12 +334,35 @@ export function MediaPage() {
 }
 
 // ------------------------------------------------------------------ Editar
+/** Where the big viewer sits on the Editar page (the Gui's choice, remembered). */
+type EditLayout = 'esquerda' | 'direita' | 'cima';
+const LAYOUTS: [EditLayout, string, string][] = [
+  ['esquerda', '◧', 'Visor grande à esquerda'],
+  ['direita', '◨', 'Visor grande à direita'],
+  ['cima', '⬒', 'Visor em cima (vertical)'],
+];
+
 export function EditPage() {
-  const [tab, setTab] = useTab<'inspector' | 'media' | 'ia' | 'effects' | 'packs' | 'voice'>('edit.right', 'inspector');
+  const [tab, setTab] = useTab<'inspector' | 'media' | 'fonte' | 'ia' | 'effects' | 'packs' | 'voice'>('edit.right', 'inspector');
+  const [layout, setLayout] = useTab<EditLayout>('edit.layout', 'esquerda');
   return (
-    <div className="pk-page pk-edit">
-      <SourceViewer />
-      <Box className="pk-viewer" title="Timeline" extra={<TimelineName />}>
+    <div className={`pk-page pk-edit lay-${layout}`}>
+      <Box
+        className="pk-viewer"
+        title="Timeline"
+        extra={
+          <>
+            <TimelineName />
+            <div className="pk-layout" role="radiogroup" aria-label="Posição do visor">
+              {LAYOUTS.map(([k, icon, label]) => (
+                <button key={k} role="radio" aria-checked={layout === k} className={layout === k ? 'on' : ''} title={label} aria-label={label} onClick={() => setLayout(k)}>
+                  {icon}
+                </button>
+              ))}
+            </div>
+          </>
+        }
+      >
         <Viewer />
       </Box>
       <Box
@@ -347,6 +370,7 @@ export function EditPage() {
         tabs={[
           ['inspector', 'Inspetor'],
           ['media', 'Média'],
+          ['fonte', 'Fonte'],
           ['effects', 'Efeitos'],
           ['ia', 'IA'],
           ['packs', 'Pacotes'],
@@ -357,6 +381,7 @@ export function EditPage() {
       >
         {tab === 'inspector' && <Inspector />}
         {tab === 'media' && <MediaBin />}
+        {tab === 'fonte' && <SourceViewer />}
         {tab === 'effects' && <EffectGenPanel />}
         {tab === 'ia' && <AiPanel />}
         {tab === 'packs' && <EditPacksPanel />}

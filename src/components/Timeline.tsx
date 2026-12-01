@@ -359,6 +359,56 @@ export function Timeline() {
   const [addOpen, setAddOpen] = useState(false);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Heights of the video and audio rows (DaVinci-style blue bar between them), remembered.
+  const [rowH, setRowH] = useState<{ v: number; a: number }>(() => {
+    try {
+      const j = JSON.parse(localStorage.getItem('cinemex.tl.rows') || 'null');
+      if (j && Number.isFinite(j.v) && Number.isFinite(j.a)) return j;
+    } catch {
+      /* private mode */
+    }
+    return { v: 50, a: 50 };
+  });
+  const firstAudio = useMemo(() => screenOrder(project.tracks).find((t) => t.kind === 'audio')?.id, [project.tracks]);
+  const startRows = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const y0 = e.clientY;
+    const r0 = rowH;
+    const nV = Math.max(1, project.tracks.filter((t) => t.kind !== 'audio').length);
+    const nA = Math.max(1, project.tracks.filter((t) => t.kind === 'audio').length);
+    const lim = (v: number) => Math.round(Math.max(26, Math.min(160, v)));
+    document.body.classList.add('resizing-row');
+    let last = r0;
+    const move = (ev: PointerEvent) => {
+      const dy = ev.clientY - y0;
+      last = { v: lim(r0.v + dy / nV), a: lim(r0.a - dy / nA) };
+      setRowH(last);
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      document.body.classList.remove('resizing-row');
+      try {
+        localStorage.setItem('cinemex.tl.rows', JSON.stringify(last));
+      } catch {
+        /* private mode */
+      }
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+  };
+  const resetRows = () => {
+    setRowH({ v: 50, a: 50 });
+    try {
+      localStorage.removeItem('cinemex.tl.rows');
+    } catch {
+      /* private mode */
+    }
+  };
+  const sep = <div className="tl-vasep" onPointerDown={startRows} onDoubleClick={resetRows} title="Arrasta: mais altura ao vídeo ou ao áudio (duplo clique: repor)" role="separator" aria-orientation="horizontal" />;
   const [clipMenu, setClipMenu] = useState<{ x: number; y: number; clipId: string } | null>(null);
   const linked = useEditor((s) => s.linked);
   const tool = useEditor((s) => s.tool);
@@ -769,16 +819,22 @@ export function Timeline() {
       {tlStyle === 'ae' ? (
         <AeTimeline />
       ) : (
-      <div className={`tl-body st-${tlStyle}`}>
+      <div className={`tl-body st-${tlStyle}`} style={{ ['--vh' as string]: `${rowH.v}px`, ['--ah' as string]: `${rowH.a}px` }}>
         {tlStyle === 'premiere' && <PremiereTools />}
         <div className="tl-heads" ref={heads} onContextMenu={(e) => openMenu(e, null)}>
+          <div className="tl-addrow">
+            <button className="tl-addtrack" onClick={() => st().addTrack('video')} title="Nova pista de vídeo por cima">
+              + Vídeo
+            </button>
+          </div>
           {tracks.map((t) => {
             const role = roleOf(t, tracks);
             const isMain = main?.id === t.id;
             const [ccIcon, ccName] = capcutRow(t, role, isMain);
             const cover = isMain ? media.get(t.clips[0]?.mediaId ?? '')?.thumb : undefined;
             return (
-            <div key={t.id} className={`tl-head r-${role}${menu?.trackId === t.id ? ' menu-open' : ''}${isMain ? ' main' : ''}`} onContextMenu={(e) => openMenu(e, t.id)} title="Botão direito: opções da pista">
+            <div key={t.id} className={`tl-head r-${role}${menu?.trackId === t.id ? ' menu-open' : ''}${isMain ? ' main' : ''}${t.id === firstAudio ? ' first-audio' : ''}`} onContextMenu={(e) => openMenu(e, t.id)} title="Botão direito: opções da pista">
+              {t.id === firstAudio && sep}
               {tlStyle === 'premiere' && (
                 <>
                   <span className={`pr-patch${(t.kind === 'video' ? codes[t.id] === 'V1' : codes[t.id] === 'A1') ? ' on' : ''}`} title="Source patching: onde entra o ficheiro escolhido na Média">
@@ -840,6 +896,11 @@ export function Timeline() {
             </div>
             );
           })}
+          <div className="tl-addrow">
+            <button className="tl-addtrack" onClick={() => st().addTrack('audio')} title="Nova pista de áudio por baixo">
+              + Áudio
+            </button>
+          </div>
         </div>
         {menu && <TrackMenu menu={menu} tracks={tracks} onClose={() => setMenu(null)} onRename={setRenaming} />}
         {clipMenu && <ClipMenu menu={clipMenu} onClose={() => setClipMenu(null)} />}
@@ -867,10 +928,11 @@ export function Timeline() {
                 />
               ))}
             </div>
+            <div className="tl-addrow" />
             {tracks.map((t) => (
               <div
                 key={t.id}
-                className={`lane r-${roleOf(t, tracks)}${dropLane === t.id ? ' drop' : ''}${t.locked ? ' locked' : ''}${main?.id === t.id ? ' main' : ''}`}
+                className={`lane r-${roleOf(t, tracks)}${dropLane === t.id ? ' drop' : ''}${t.locked ? ' locked' : ''}${main?.id === t.id ? ' main' : ''}${t.id === firstAudio ? ' first-audio' : ''}`}
                 data-lane={t.id}
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget && e.button === 0 && extraTool === 'hand') return startPan(e);
@@ -889,6 +951,7 @@ export function Timeline() {
                 onDragLeave={() => setDropLane(null)}
                 onDrop={(e) => onDrop(e, t)}
               >
+                {t.id === firstAudio && sep}
                 {t.clips.map((c) => {
                   const m = c.mediaId ? media.get(c.mediaId) : undefined;
                   const w = Math.max(6, dur(c) * zoom);
@@ -912,15 +975,15 @@ export function Timeline() {
                       onDoubleClick={() => st().seek(c.start)}
                       title={c.text ?? m?.name ?? (gen ? GENERATORS[gen].hint : undefined)}
                     >
-                      {m?.thumb && kind === 'video' && <Tiles thumb={m.thumb} orient={c.orient} h={tlStyle === 'capcut' && main?.id === t.id ? 62 : 40} w={w} />}
+                      {m?.thumb && kind === 'video' && <Tiles thumb={m.thumb} orient={c.orient} h={tlStyle === 'capcut' && main?.id === t.id ? 62 : Math.max(16, rowH.v - 10)} w={w} />}
                       {m?.peaks && kind !== 'text' && !(kind === 'video' && c.silent) && (
                         <div className={`wavebox ${t.kind}`}>
-                          <Wave peaks={m.peaks} clip={c} width={w} height={t.kind === 'audio' ? 40 : 18} color={t.kind !== 'audio' ? 'rgba(255,255,255,0.55)' : (WAVE[roleOf(t, tracks)] ?? WAVE.music!)} />
+                          <Wave peaks={m.peaks} clip={c} width={w} height={t.kind === 'audio' ? Math.max(16, rowH.a - 10) : 18} color={t.kind !== 'audio' ? 'rgba(255,255,255,0.55)' : (WAVE[roleOf(t, tracks)] ?? WAVE.music!)} />
                         </div>
                       )}
                       {t.kind === 'audio' && !m?.peaks && <div className="wave" />}
                       {main?.id === t.id && c !== t.clips[0] && <i className="cc-join" aria-hidden="true" />}
-                      {page === 'sound' && t.kind === 'audio' && <GainLine clip={c} w={w} h={40} zoom={zoom} />}
+                      {page === 'sound' && t.kind === 'audio' && <GainLine clip={c} w={w} h={Math.max(16, rowH.a - 10)} zoom={zoom} />}
                       {c.transitionIn && <div className={`trans in ${c.transitionIn.type}`} style={{ width: Math.min(w, c.transitionIn.d * zoom) }} title={`Entrada: ${c.transitionIn.type} ${c.transitionIn.d}s`} />}
                       {c.transitionOut && <div className={`trans out ${c.transitionOut.type}`} style={{ width: Math.min(w, c.transitionOut.d * zoom) }} title={`Saída: ${c.transitionOut.type} ${c.transitionOut.d}s`} />}
                       {(c.keyframes || c.fusion) &&
@@ -941,6 +1004,7 @@ export function Timeline() {
                 })}
               </div>
             ))}
+            <div className="tl-addrow" />
             {Object.values(peers).map((p) =>
               p.presence && p.presence.session && p.presence.session === session ? (
                 <div key={p.id} className="peer-head" style={{ left: p.presence.playhead * zoom, ['--pc' as string]: peerColor(p.id) }}>

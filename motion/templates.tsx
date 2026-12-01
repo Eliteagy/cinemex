@@ -3,7 +3,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { AbsoluteFill, interpolate, random, useCurrentFrame, useVideoConfig } from 'remotion';
 import { CUSTOM_EXAMPLE, CustomMotion } from './custom';
-import { Base, Stage, glass, metal, rgba, shade, useProgress, useUnit, withBase } from './kit';
+import { Base, EASES, EaseName, Stage, glass, metal, rgba, shade, useProgress, useUnit, withBase } from './kit';
 
 // ---------- Título cinema ----------
 export interface TituloProps extends Base { title?: string; subtitle?: string }
@@ -761,10 +761,315 @@ export function Colagem(raw: ColagemProps) {
   );
 }
 
+// Pure 0..1 progress (no hook), for items inside loops whose count can change while editing.
+const prog = (t: number, from: number, len: number, ease: EaseName = 'apple_out'): number =>
+  interpolate(t, [from, from + Math.max(0.01, len)], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: EASES[ease] });
+
+// ---------- Cartão com ícones a orbitar (idea from edita.visuals' template card) ----------
+// A glossy card in the middle; badges pop out of it on a spring and then orbit slowly around it.
+export interface OrbitaProps extends Base { title?: string; sub?: string; badges?: string; color2?: string }
+export function Orbita(raw: OrbitaProps) {
+  const p = withBase({ title: 'use', sub: 'Modelos prontos', badges: 'casa,chave,euro,pin,calendario,grafico', color: '#2F5BFF', color2: '#0B1A6B', entrance: 'escala', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = f / fps;
+  const card = useProgress(0, 0.6, 'apple_pop');
+  const items = p.badges.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);
+  const R = 30 * u;
+  return (
+    <Stage p={p}>
+      <div style={{ position: 'relative', width: 44 * u, height: 40 * u }}>
+        <div style={{ position: 'absolute', inset: 0, borderRadius: 4 * u, background: `linear-gradient(155deg, ${shade(p.color, 0.15)}, ${p.color2})`, boxShadow: `0 ${2 * u}px ${6 * u}px rgba(0,0,0,0.45), inset 0 ${0.3 * u}px 0 rgba(255,255,255,0.35), 0 0 ${5 * u}px ${rgba(p.color, 0.45)}`, transform: `scale(${0.5 + 0.5 * card}) rotateX(${(1 - card) * 25}deg)`, opacity: Math.min(1, card * 2), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 3 * u }}>
+          <div style={{ position: 'absolute', inset: 0, borderRadius: 4 * u, background: 'linear-gradient(180deg, rgba(255,255,255,0.22), transparent 45%)' }} />
+          <div style={{ fontSize: 9 * u, fontWeight: 700, lineHeight: 1 }}>{p.title}</div>
+          <div style={{ fontSize: 5.4 * u, fontWeight: 800, lineHeight: 1.1, color: '#7CFFB2', marginTop: 0.6 * u }}>{p.sub}</div>
+        </div>
+        {items.map((b, i) => {
+          const pop = prog(t, 0.5 + i * 0.12, 0.7, 'apple_pop');
+          const a = (i / items.length) * Math.PI * 2 + t * 0.6;
+          const x = Math.cos(a) * R * pop;
+          const y = Math.sin(a) * R * 0.85 * pop;
+          const icon = ICONS[b];
+          return (
+            <div key={b + i} style={{ position: 'absolute', left: '50%', top: '50%', width: 10 * u, height: 10 * u, marginLeft: -5 * u, marginTop: -5 * u, transform: `translate(${x}px, ${y}px) scale(${pop}) rotate(${Math.sin(t * 2 + i) * 6}deg)`, borderRadius: 2.4 * u, background: 'linear-gradient(160deg, #26262C, #0E0E12)', border: `${0.18 * u}px solid rgba(255,255,255,0.18)`, boxShadow: '0 6px 16px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 4 * u, fontWeight: 800, color: p.textColor, zIndex: Math.sin(a) > 0 ? 2 : 0 }}>
+              {icon ? (
+                <svg width={6 * u} height={6 * u} viewBox="0 0 24 24" fill="none"><path d={icon} stroke={shade(p.color, 0.45)} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></svg>
+              ) : (
+                b.slice(0, 3)
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Capítulos com barra (idea from merekvb's 'Black hat strategy' header) ----------
+// Small caps label, a bar split in N parts with a dot on the current one, and "lead + highlighted word".
+export interface CapitulosProps extends Base { label?: string; lead?: string; word?: string; total?: number; current?: number }
+export function Capitulos(raw: CapitulosProps) {
+  const p = withBase({ label: 'ESTRATÉGIA', lead: 'Estuda', word: 'a escassez', total: 4, current: 1, color: '#2F6BFF', textColor: '#121214', y: 0.1, entrance: 'desvanecer', ...raw });
+  const { u, W } = useUnit();
+  const n = Math.max(1, Math.min(10, Math.round(p.total)));
+  const cur = Math.max(1, Math.min(n, Math.round(p.current)));
+  const fill = useProgress(0.15, 0.9, 'apple_out');
+  const word = useProgress(0.35, 0.5);
+  const w = 0.8 * W;
+  const seg = (w - (n - 1) * 1.2 * u) / n;
+  return (
+    <Stage p={p}>
+      <div style={{ width: w }}>
+        <div style={{ fontSize: 2.4 * u, letterSpacing: '0.25em', fontWeight: 600, opacity: 0.55, marginBottom: 1.4 * u }}>{p.label}</div>
+        <div style={{ display: 'flex', gap: 1.2 * u, alignItems: 'center', height: 2 * u }}>
+          {Array.from({ length: n }, (_, i) => {
+            const k = i + 1 < cur ? 1 : i + 1 === cur ? fill * 0.5 : 0;
+            return (
+              <div key={i} style={{ position: 'relative', width: seg, height: 0.6 * u, borderRadius: u, background: rgba(p.textColor, 0.15) }}>
+                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${k * 100}%`, borderRadius: u, background: p.color }} />
+                {i + 1 === cur ? <div style={{ position: 'absolute', left: `${k * 100}%`, top: '50%', width: 2 * u, height: 2 * u, marginLeft: -u, marginTop: -u, borderRadius: '50%', background: p.color, boxShadow: `0 0 0 ${0.5 * u}px ${rgba(p.color, 0.25)}` }} /> : null}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ fontSize: 4.6 * u, fontWeight: 700, marginTop: 1.8 * u, whiteSpace: 'nowrap' }}>
+          {p.lead} <span style={{ color: p.color, opacity: word, display: 'inline-block', transform: `translateY(${(1 - word) * 1.5 * u}px)` }}>{p.word}</span>
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Perfil a crescer (idea from merekvb's Instagram stats) ----------
+export interface PerfilProps extends Base { posts?: number; from?: number; to?: number; tabs?: string; countDur?: number }
+export function Perfil(raw: PerfilProps) {
+  const p = withBase({ posts: 48, from: 2362, to: 48500, tabs: 'Ano 1,Ano 3,Ano 5', countDur: 2.2, color: '#E1306C', textColor: '#121214', y: 0.16, entrance: 'desvanecer', ...raw });
+  const { u } = useUnit();
+  const tabs = p.tabs.split(',').map((s) => s.trim()).filter(Boolean);
+  const k = useProgress(0.4, p.countDur, 'apple');
+  const val = Math.round(p.from + (p.to - p.from) * k);
+  const fmt = (n: number) => n.toLocaleString('en-US');
+  const tab = Math.min(tabs.length - 1, Math.floor(k * tabs.length * 0.999));
+  return (
+    <Stage p={p}>
+      <div style={{ width: 70 * u }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 * u }}>
+          <div style={{ width: 13 * u, height: 13 * u, borderRadius: '50%', padding: 0.5 * u, background: `conic-gradient(from ${k * 360}deg, #FEDA75, #FA7E1E, ${p.color}, #962FBF, #4F5BD5, #FEDA75)` }}>
+            <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#D9D9DE', border: `${0.6 * u}px solid #fff` }} />
+          </div>
+          {[[p.posts, 'publicações'], [val, 'seguidores']].map(([n, l]) => (
+            <div key={String(l)} style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 5.4 * u, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmt(Number(n))}</div>
+              <div style={{ fontSize: 2.6 * u, opacity: 0.7 }}>{l}</div>
+            </div>
+          ))}
+        </div>
+        {tabs.length ? (
+          <div style={{ position: 'relative', display: 'flex', marginTop: 3 * u, borderBottom: `${0.15 * u}px solid ${rgba(p.textColor, 0.15)}` }}>
+            {tabs.map((t, i) => <div key={t + i} style={{ flex: 1, textAlign: 'center', fontSize: 2.8 * u, fontWeight: i === tab ? 800 : 500, opacity: i === tab ? 1 : 0.5, paddingBottom: 1.2 * u }}>{t}</div>)}
+            <div style={{ position: 'absolute', bottom: -0.2 * u, height: 0.4 * u, width: `${100 / tabs.length}%`, left: `${(tab * 100) / tabs.length}%`, background: p.textColor }} />
+          </div>
+        ) : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Holograma de casa (idea from pires.visuals' 'Este terreno' reel) ----------
+// A wireframe house draws itself over an empty plot, with scan rings pulsing on the ground.
+export interface HologramaProps extends Base { label?: string; floors?: number }
+export function Holograma(raw: HologramaProps) {
+  const p = withBase({ label: 'Moradia T4 · 320 m²', floors: 2, color: '#5FD4FF', y: 0.55, entrance: 'nenhuma', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const draw = useProgress(0.3, 1.8, 'apple');
+  const fillA = useProgress(1.6, 0.8);
+  const lab = useProgress(1.9, 0.6);
+  const floors = Math.max(1, Math.min(3, Math.round(p.floors)));
+  // Isometric box helper: x right-down, z right-up, y up.
+  const S = 2.5;
+  const iso = (x: number, y: number, z: number): [number, number] => [50 + (x - z) * 0.87 * S, 58 + (x + z) * 0.5 * S - y * S];
+  const lines: [number, number, number, number, number, number][] = [];
+  const box = (x0: number, z0: number, y0: number, w: number, d: number, h: number) => {
+    const c = [[x0, z0], [x0 + w, z0], [x0 + w, z0 + d], [x0, z0 + d]] as const;
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = c[i]!;
+      const [bx, bz] = c[(i + 1) % 4]!;
+      lines.push([ax, y0, az, bx, y0, bz], [ax, y0 + h, az, bx, y0 + h, bz], [ax, y0, az, ax, y0 + h, az]);
+    }
+  };
+  for (let i = 0; i < floors; i++) box(i === floors - 1 && floors > 1 ? -2 : 0, 0, i * 7, i === floors - 1 && floors > 1 ? 18 : 14, 12, 7);
+  // Windows on the front face.
+  for (let i = 0; i < floors; i++) for (let w = 0; w < 3; w++) lines.push([2 + w * 4, i * 7 + 2, 12, 4 + w * 4, i * 7 + 2, 12], [2 + w * 4, i * 7 + 5, 12, 4 + w * 4, i * 7 + 5, 12]);
+  const ring = (k: number) => {
+    const ph = ((f / 30) * 0.6 + k / 3) % 1;
+    const [cx, cy] = iso(7, 0, 6);
+    return <ellipse key={k} cx={cx} cy={cy} rx={14 + ph * 34} ry={(14 + ph * 34) * 0.5} fill="none" stroke={p.color} strokeWidth={0.6} opacity={(1 - ph) * 0.8} />;
+  };
+  return (
+    <Stage p={p}>
+      <div style={{ position: 'relative', width: 70 * u, height: 70 * u }}>
+        <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ overflow: 'visible', filter: `drop-shadow(0 0 ${0.8 * u}px ${p.color})` }}>
+          {[0, 1, 2].map(ring)}
+          <polygon points={[iso(0, 0, 0), iso(14, 0, 0), iso(14, floors * 7, 0), iso(0, floors * 7, 0)].map((q) => q.join(',')).join(' ')} fill={rgba(p.color, 0.12 * fillA)} />
+          <polygon points={[iso(0, 0, 0), iso(0, 0, 12), iso(0, floors * 7, 12), iso(0, floors * 7, 0)].map((q) => q.join(',')).join(' ')} fill={rgba(p.color, 0.2 * fillA)} />
+          {lines.map(([x1, y1, z1, x2, y2, z2], i) => {
+            const [a, b] = iso(x1, y1, z1);
+            const [c, d] = iso(x2, y2, z2);
+            const k = Math.max(0, Math.min(1, draw * 1.6 - (i / lines.length) * 0.6));
+            return <line key={i} x1={a} y1={b} x2={a + (c - a) * k} y2={b + (d - b) * k} stroke={p.color} strokeWidth={0.45} strokeLinecap="round" />;
+          })}
+        </svg>
+        {p.label ? <div style={{ position: 'absolute', left: '50%', bottom: -5 * u, transform: `translate(-50%, ${(1 - lab) * 2 * u}px)`, opacity: lab, whiteSpace: 'nowrap', fontSize: 3.6 * u, fontWeight: 700, padding: `${0.8 * u}px ${2.4 * u}px`, borderRadius: 4 * u, background: 'rgba(5,20,30,0.55)', border: `${0.15 * u}px solid ${rgba(p.color, 0.7)}`, color: '#E8FAFF' }}>{p.label}</div> : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Checklist com carimbo (idea from lowcodepedro's skills reel) ----------
+export interface ChecklistProps extends Base { items?: string; stamp?: string }
+export function Checklist(raw: ChecklistProps) {
+  const p = withBase({ items: 'CORTE\nLEGENDA\nROSTO LIVRE', stamp: 'EDITADO', color: '#C8FF3D', entrance: 'nenhuma', ...raw });
+  const { u } = useUnit();
+  const t = useCurrentFrame() / useVideoConfig().fps;
+  const items = p.items.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 6);
+  const stampA = prog(t, 0.4 + items.length * 0.45, 0.45, 'apple_pop');
+  return (
+    <Stage p={p}>
+      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 1.6 * u }}>
+        {items.map((it, i) => {
+          const a = prog(t, 0.15 + i * 0.45, 0.45, 'apple_out');
+          const tick = prog(t, 0.4 + i * 0.45, 0.35, 'apple');
+          return (
+            <div key={it + i} style={{ display: 'flex', alignItems: 'center', gap: 2 * u, padding: `${1.4 * u}px ${2.4 * u}px`, borderRadius: 1.4 * u, background: 'rgba(12,14,16,0.82)', border: `${0.25 * u}px solid ${p.color}`, boxShadow: `0 0 ${2 * u}px ${rgba(p.color, 0.35)}`, opacity: a, transform: `translateX(${(1 - a) * 8 * u}px)`, minWidth: 34 * u }}>
+              <div style={{ width: 3.4 * u, height: 3.4 * u, border: `${0.3 * u}px solid ${p.textColor}`, borderRadius: 0.6 * u }} />
+              <div style={{ flex: 1, fontSize: 4.2 * u, fontWeight: 900, letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>{it}</div>
+              <svg width={4 * u} height={4 * u} viewBox="0 0 24 24" fill="none"><path d="M4 12.5 9.5 18 20 6.5" stroke={p.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - tick} /></svg>
+            </div>
+          );
+        })}
+        {p.stamp ? (
+          <div style={{ position: 'absolute', right: -6 * u, bottom: -7 * u, transform: `rotate(-8deg) scale(${0.4 + 0.6 * stampA})`, opacity: Math.min(1, stampA * 2), background: p.color, color: '#0B0B0B', fontSize: 5 * u, fontWeight: 900, padding: `${0.6 * u}px ${2.2 * u}px`, borderRadius: 0.8 * u, boxShadow: `0 0 ${3 * u}px ${rgba(p.color, 0.6)}`, whiteSpace: 'nowrap' }}>{p.stamp} ✓</div>
+        ) : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Terminal / comando a escrever (idea from lowcodepedro's '/build' prompt) ----------
+export interface TerminalProps extends Base { kind?: 'janela' | 'comando'; title?: string; lines?: string; bar?: boolean; cps?: number }
+export function Terminal(raw: TerminalProps) {
+  const p = withBase({ kind: 'janela', title: 'Claude Code', lines: 'github.com/elite/skills\ninstala estas skills', bar: true, cps: 22, color: '#C8FF3D', entrance: 'escala', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = Math.max(0, f / fps - 0.35);
+  const lines = p.lines.split('\n');
+  let left = Math.floor(t * p.cps);
+  const shown = lines.map((l) => {
+    const s = l.slice(0, Math.max(0, left));
+    left -= l.length + 3;
+    return s;
+  });
+  const typedAll = left > 0;
+  const caretOn = Math.floor(f / (fps * 0.5)) % 2 === 0;
+  const lastIdx = Math.max(0, shown.findIndex((s, i) => s.length < (lines[i] ?? '').length));
+  const curLine = typedAll ? lines.length - 1 : lastIdx;
+  const barK = typedAll ? Math.min(1, (left / p.cps) / 1.5) : 0;
+  const caret = <span style={{ display: 'inline-block', width: 0.4 * u, height: '1em', marginLeft: 0.2 * u, verticalAlign: '-0.15em', background: caretOn ? p.textColor : 'transparent' }} />;
+  if (p.kind === 'comando') {
+    const txt = lines.join(' ');
+    const m = /^(\/\S+)(.*)$/.exec(shown.join(' '));
+    return (
+      <Stage p={p}>
+        <div style={{ minWidth: 70 * u, maxWidth: 86 * u, padding: `${1.8 * u}px ${3 * u}px`, borderRadius: 3 * u, background: 'rgba(10,10,14,0.88)', border: `${0.25 * u}px solid ${rgba(p.color, 0.8)}`, boxShadow: `0 0 ${3 * u}px ${rgba(p.color, 0.35)}`, fontFamily: "'Cascadia Code', Consolas, monospace", fontSize: 4 * u, fontWeight: 600, lineHeight: 1.3 }}>
+          {m ? <><span style={{ color: p.color }}>{m[1]}</span>{m[2]}</> : shown.join(' ')}
+          {shown.join(' ').length < txt.length || caretOn ? caret : null}
+        </div>
+      </Stage>
+    );
+  }
+  return (
+    <Stage p={p}>
+      <div style={{ width: 78 * u, borderRadius: 2 * u, background: 'linear-gradient(180deg, #232327, #161619)', border: `${0.15 * u}px solid rgba(255,255,255,0.12)`, boxShadow: `0 ${2 * u}px ${6 * u}px rgba(0,0,0,0.55)`, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 0.9 * u, padding: `${1.2 * u}px ${2 * u}px`, background: 'rgba(255,255,255,0.04)', borderBottom: `${0.12 * u}px solid rgba(255,255,255,0.08)` }}>
+          {['#FF5F57', '#FEBC2E', '#28C840'].map((c) => <div key={c} style={{ width: 1.5 * u, height: 1.5 * u, borderRadius: '50%', background: c }} />)}
+          <div style={{ marginLeft: 1.2 * u, fontSize: 2.6 * u, fontWeight: 700, opacity: 0.85 }}>{p.title}</div>
+        </div>
+        <div style={{ padding: `${2 * u}px ${2.6 * u}px ${2.6 * u}px`, fontFamily: "'Cascadia Code', Consolas, monospace", fontSize: 3.2 * u, lineHeight: 1.55 }}>
+          {shown.map((s, i) => (s || i === curLine ? <div key={i}><span style={{ opacity: 0.5 }}>{'> '}</span>{s}{i === curLine ? caret : null}</div> : null))}
+          {p.bar ? <div style={{ marginTop: 1.6 * u, height: 0.9 * u, borderRadius: u, background: 'rgba(255,255,255,0.1)', opacity: typedAll ? 1 : 0 }}><div style={{ height: '100%', width: `${barK * 100}%`, borderRadius: u, background: p.color, boxShadow: `0 0 ${1.5 * u}px ${p.color}` }} /></div> : null}
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Notificação com onda de voz (idea from lowcodepedro's 'Ideia nova' card) ----------
+export interface NotificacaoProps extends Base { header?: string; text?: string; voice?: string }
+export function Notificacao(raw: NotificacaoProps) {
+  const p = withBase({ header: 'IDEIA NOVA', text: 'O teu editor, estratega e programador num só sítio.', voice: 'NA TUA VOZ', color: '#FF3D7F', textColor: '#141416', entrance: 'subir', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const txt = useProgress(0.35, 0.5);
+  const voiceA = useProgress(0.6, 0.4);
+  const bars = 28;
+  return (
+    <Stage p={p}>
+      <div style={{ width: 72 * u, borderRadius: 2.6 * u, background: 'linear-gradient(180deg, #FFFFFF, #F1F1F4)', boxShadow: `0 ${1.6 * u}px ${5 * u}px rgba(0,0,0,0.35)`, padding: `${2.4 * u}px ${3 * u}px` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 1.2 * u, color: p.color, fontSize: 4.4 * u, fontWeight: 900 }}>
+          <svg width={4.4 * u} height={4.4 * u} viewBox="0 0 24 24" fill="none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" stroke={p.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></svg>
+          {p.header}
+        </div>
+        <div style={{ marginTop: 1.4 * u, fontSize: 3.8 * u, fontWeight: 800, lineHeight: 1.2, opacity: txt, transform: `translateY(${(1 - txt) * u}px)` }}>{p.text}</div>
+        {p.voice ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 1.4 * u, marginTop: 1.8 * u, opacity: voiceA }}>
+            <div style={{ fontSize: 2.2 * u, fontWeight: 800, opacity: 0.7, whiteSpace: 'nowrap' }}>◀︎ {p.voice}</div>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 0.35 * u, height: 4 * u }}>
+              {Array.from({ length: bars }, (_, i) => {
+                const h = 0.25 + 0.75 * Math.abs(Math.sin(f / 4 + i * 0.9) * Math.sin(f / 11 + i * 0.37));
+                return <div key={i} style={{ flex: 1, height: `${h * 100}%`, borderRadius: u, background: p.color }} />;
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Breaking news (idea from zachwusstig_realtor's comedy home tour) ----------
+export interface NoticiaProps extends Base { tag?: string; headline?: string; ticker?: string }
+export function Noticia(raw: NoticiaProps) {
+  const p = withBase({ tag: 'ÚLTIMA HORA', headline: 'CASA VENDIDA EM 48 HORAS ACIMA DO PREÇO', ticker: 'Setúbal · T3 · 120 m² · 3 propostas · ', color: '#C8102E', y: 0.82, entrance: 'nenhuma', ...raw });
+  const { u, W } = useUnit();
+  const f = useCurrentFrame();
+  const tagA = useProgress(0, 0.4, 'apple_out');
+  const barA = useProgress(0.2, 0.5, 'apple_out');
+  const txtA = useProgress(0.45, 0.5);
+  const tick = p.ticker ? p.ticker.repeat(6) : '';
+  return (
+    <Stage p={p}>
+      <div style={{ width: W, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <div style={{ marginLeft: 0.06 * W, background: `linear-gradient(180deg, ${shade(p.color, 0.15)}, ${shade(p.color, -0.25)})`, color: '#fff', fontWeight: 900, fontSize: 3.6 * u, letterSpacing: '0.06em', padding: `${0.7 * u}px ${2.4 * u}px`, clipPath: `inset(0 ${(1 - tagA) * 100}% 0 0)`, whiteSpace: 'nowrap' }}>{p.tag}</div>
+        <div style={{ width: 0.94 * W, marginLeft: 0.03 * W, background: '#FFFFFF', borderLeft: `${1.2 * u}px solid ${p.color}`, padding: `${1.4 * u}px ${2.4 * u}px`, clipPath: `inset(0 ${(1 - barA) * 100}% 0 0)`, boxShadow: '0 6px 20px rgba(0,0,0,0.35)' }}>
+          <div style={{ color: shade(p.color, -0.15), fontWeight: 900, fontSize: 4.2 * u, lineHeight: 1.1, opacity: txtA, textTransform: 'uppercase' }}>{p.headline}</div>
+        </div>
+        {p.ticker ? (
+          <div style={{ width: 0.94 * W, marginLeft: 0.03 * W, background: '#111', color: '#fff', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 2.8 * u, fontWeight: 700, padding: `${0.6 * u}px 0`, opacity: barA }}>
+            <span style={{ display: 'inline-block', transform: `translateX(${-((f * 0.25 * u) % (W * 1.5))}px)` }}>{tick}</span>
+          </div>
+        ) : null}
+      </div>
+    </Stage>
+  );
+}
+
 // ---------- Registry ----------
 export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
 export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
-export type MotionCategory = 'IA' | 'Néon e retro' | 'Gráficos' | 'Fundos' | 'Colagem' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
+export type MotionCategory = 'IA' | 'Néon e retro' | 'Gráficos' | 'Fundos' | 'Colagem' | 'Interface' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
 export interface MotionTemplate {
   id: string;
   label: string;
@@ -812,6 +1117,14 @@ export const TEMPLATES: MotionTemplate[] = [
   { id: 'anel3d', label: 'Anel 3D à volta', category: 'Títulos', component: Anel3d as never, dur: 4, defaults: { text: 'VENDA A SUA CASA', radius: 1, tilt: 14, speed: 0.25, half: 'tudo', size: 1, repeat: 2, y: 0.42, entrance: 'desvanecer', exit: 'desvanecer' }, fields: [T('text', 'Texto'), { k: 'radius', label: 'Raio', type: 'number', min: 0.3, max: 2.5, step: 0.05 }, { k: 'tilt', label: 'Inclinação', type: 'number', min: -40, max: 40, step: 1 }, { k: 'speed', label: 'Voltas por segundo', type: 'number', min: -2, max: 2, step: 0.05 }, { k: 'repeat', label: 'Repetir texto', type: 'number', min: 1, max: 5, step: 1 }, { k: 'size', label: 'Tamanho das letras', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'half', label: 'Metade', type: 'select', options: [['tudo', 'Anel inteiro'], ['tras', 'Só a de trás'], ['frente', 'Só a da frente']] }] },
   { id: 'fita', label: 'Fita de vidro', category: 'Títulos', component: Fita as never, dur: 4, defaults: { text: 'A SUA CASA · O SEU FUTURO · ', thick: 1, wave: 1, speed: 1, color: '#9B7BFF', color2: '#D9FF5B', y: 0.45, entrance: 'nenhuma', exit: 'desvanecer' }, fields: [T('text', 'Texto na fita'), { k: 'thick', label: 'Espessura', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'wave', label: 'Ondulação', type: 'number', min: 0, max: 3, step: 0.05 }, { k: 'speed', label: 'Velocidade do texto', type: 'number', min: -4, max: 4, step: 0.1 }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
   { id: 'colagem', label: 'Colagem (explicador)', category: 'Colagem', component: Colagem as never, dur: 4, defaults: { kind: 'manchete', title: 'O preço das casas subiu 40 %', sub: 'Em 5 anos, em Setúbal', paper: true, marker: '#E0352B', color: '#E9DFC8', textColor: '#1B1A17', font: 'Georgia', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['manchete', 'Manchete em papel rasgado'], ['recortes', 'Letras recortadas'], ['citacao', 'Citação com fita-cola']] }, T('title', 'Texto'), T('sub', 'Linha de baixo'), { k: 'paper', label: 'Fundo de papel', type: 'bool' }, { k: 'marker', label: 'Cor do marcador', type: 'color' }] },
+  { id: 'orbita', label: 'Cartão com ícones a orbitar', category: 'Ícones', component: Orbita as never, dur: 4, defaults: { title: 'use', sub: 'Modelos prontos', badges: 'casa,chave,euro,pin,calendario,grafico', color: '#2F5BFF', color2: '#0B1A6B', entrance: 'escala' }, fields: [T('title', 'Texto de cima'), T('sub', 'Texto de baixo'), { k: 'badges', label: 'Ícones (nomes: casa, chave, euro, pin… ou letras: Ps, Ai)', type: 'text' }, { k: 'color2', label: 'Cor 2', type: 'color' }] },
+  { id: 'capitulos', label: 'Capítulos com barra', category: 'Títulos', component: Capitulos as never, dur: 4, defaults: { label: 'ESTRATÉGIA', lead: 'Estuda', word: 'a escassez', total: 4, current: 1, color: '#2F6BFF', textColor: '#121214', y: 0.1, entrance: 'desvanecer' }, fields: [T('label', 'Etiqueta'), T('lead', 'Texto'), T('word', 'Palavra em destaque'), { k: 'total', label: 'Nº de capítulos', type: 'number', min: 1, max: 10, step: 1 }, { k: 'current', label: 'Capítulo atual', type: 'number', min: 1, max: 10, step: 1 }] },
+  { id: 'perfil', label: 'Perfil a crescer', category: 'Números', component: Perfil as never, dur: 4, defaults: { posts: 48, from: 2362, to: 48500, tabs: 'Ano 1,Ano 3,Ano 5', countDur: 2.2, color: '#E1306C', textColor: '#121214', y: 0.16, entrance: 'desvanecer' }, fields: [{ k: 'posts', label: 'Publicações', type: 'number', min: 0, max: 100000, step: 1 }, { k: 'from', label: 'Seguidores (de)', type: 'number', min: 0, max: 100000000, step: 1 }, { k: 'to', label: 'Seguidores (até)', type: 'number', min: 0, max: 100000000, step: 1 }, T('tabs', 'Separadores (vírgulas)'), { k: 'countDur', label: 'Duração da contagem (s)', type: 'number', min: 0.3, max: 10, step: 0.1 }] },
+  { id: 'holograma', label: 'Holograma de casa', category: 'Imobiliário', component: Holograma as never, dur: 4, defaults: { label: 'Moradia T4 · 320 m²', floors: 2, color: '#5FD4FF', y: 0.55, entrance: 'nenhuma' }, fields: [T('label', 'Etiqueta'), { k: 'floors', label: 'Pisos', type: 'number', min: 1, max: 3, step: 1 }] },
+  { id: 'checklist', label: 'Checklist com carimbo', category: 'Interface', component: Checklist as never, dur: 3.5, defaults: { items: 'CORTE\nLEGENDA\nROSTO LIVRE', stamp: 'EDITADO', color: '#C8FF3D', entrance: 'nenhuma' }, fields: [{ k: 'items', label: 'Itens (um por linha)', type: 'longtext' }, T('stamp', 'Carimbo')] },
+  { id: 'terminal', label: 'Terminal / comando', category: 'Interface', component: Terminal as never, dur: 4, defaults: { kind: 'janela', title: 'Claude Code', lines: 'github.com/elite/skills\ninstala estas skills', bar: true, cps: 22, color: '#C8FF3D', entrance: 'escala' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['janela', 'Janela de terminal'], ['comando', 'Caixa de comando (/build …)']] }, T('title', 'Título da janela'), { k: 'lines', label: 'Linhas (uma por linha)', type: 'longtext' }, { k: 'bar', label: 'Barra de progresso no fim', type: 'bool' }, { k: 'cps', label: 'Letras por segundo', type: 'number', min: 4, max: 80, step: 1 }] },
+  { id: 'notificacao', label: 'Notificação com voz', category: 'Interface', component: Notificacao as never, dur: 3.5, defaults: { header: 'IDEIA NOVA', text: 'O teu editor, estratega e programador num só sítio.', voice: 'NA TUA VOZ', color: '#FF3D7F', textColor: '#141416', entrance: 'subir' }, fields: [T('header', 'Cabeçalho'), { k: 'text', label: 'Texto', type: 'longtext' }, T('voice', 'Etiqueta da onda (vazio = sem onda)')] },
+  { id: 'noticia', label: 'Última hora (notícia)', category: 'Lower thirds', component: Noticia as never, dur: 4, defaults: { tag: 'ÚLTIMA HORA', headline: 'CASA VENDIDA EM 48 HORAS ACIMA DO PREÇO', ticker: 'Setúbal · T3 · 120 m² · 3 propostas · ', color: '#C8102E', y: 0.82, entrance: 'nenhuma' }, fields: [T('tag', 'Etiqueta'), T('headline', 'Manchete'), T('ticker', 'Rodapé a correr (vazio = sem)')] },
   { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
 ];
 

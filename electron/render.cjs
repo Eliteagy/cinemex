@@ -1133,7 +1133,7 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
           args.push('-ss', String(r3(Math.max(0, c.in - mk.matte.in))), '-t', String(r3(srcLen)), '-i', mk.matte.file);
           const idx = input++;
           const label = `mt${layer}_${mattes++}`;
-          filters.push(`[${idx}:v]${geo.join(',')}${zoomF ? `,${zoomF}` : ''},format=gray[${label}]`);
+          filters.push(`[${idx}:v]${geo.join(',')}${zoomF ? `,${zoomF}` : ''},format=gray,lut=y='clip((val-30)*255/110,0,255)'[${label}]`);
           return label;
         };
         const maskCtx = { W, H, FPS, dur, matteInput };

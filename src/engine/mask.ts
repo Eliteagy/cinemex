@@ -30,6 +30,14 @@ function canvas(w: number, h: number) {
 export type Mattes = Map<string, HTMLCanvasElement>;
 
 /** Grey matte -> white with the matte as alpha. */
+/**
+ * The matte engine leaves the inside of the person grey (half see-through face and hair), so what
+ * goes behind her showed through. Levels like the export's: below MATTE_LO -> 0, above MATTE_HI -> 255.
+ */
+export const MATTE_LO = 30;
+export const MATTE_HI = 140;
+const matteLevel = (v: number) => Math.max(0, Math.min(255, Math.round(((v - MATTE_LO) * 255) / (MATTE_HI - MATTE_LO))));
+
 function matteAlpha(src: HTMLCanvasElement, w: number, h: number) {
   const c = canvas(w, h);
   const x = c.getContext('2d', { willReadFrequently: true })!;
@@ -37,7 +45,7 @@ function matteAlpha(src: HTMLCanvasElement, w: number, h: number) {
   const img = x.getImageData(0, 0, w, h);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
-    d[i + 3] = d[i]!;
+    d[i + 3] = matteLevel(d[i]!);
     d[i] = d[i + 1] = d[i + 2] = 255;
   }
   x.putImageData(img, 0, 0);

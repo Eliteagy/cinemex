@@ -9,6 +9,15 @@ import type { Clip, MotionSpec } from './types';
 
 const st = useEditor.getState;
 
+/** Render engine chosen on the Motion page: Remotion (default) or raea (GPU, when installed). */
+export function motionEngine(): 'remotion' | 'raea' {
+  try {
+    return localStorage.getItem('cinemex.motion.engine') === 'raea' ? 'raea' : 'remotion';
+  } catch {
+    return 'remotion';
+  }
+}
+
 /** Checks a motion before rendering: known template, sane length, valid code for 'custom'. */
 export function cleanSpec(spec: MotionSpec): MotionSpec {
   const t = templateById(spec.tpl);
@@ -27,7 +36,7 @@ export async function renderMotion(spec: MotionSpec, scene = false) {
   const canvas = st().project.canvas;
   const t = templateById(spec.tpl)!;
   const props = { ...t.defaults, ...spec.props, bg: scene ? String(spec.props.bg || '#0B0B0D') : '' };
-  return window.ec.renderMotion({ tpl: spec.tpl, props, w: canvas.w, h: canvas.h, fps: canvas.fps || 30, dur: spec.dur });
+  return window.ec.renderMotion({ tpl: spec.tpl, props, w: canvas.w, h: canvas.h, fps: canvas.fps || 30, dur: spec.dur, engine: motionEngine() });
 }
 
 /** Renders and places the motion: replaces clipId's file, or adds it at `start` on the Motion track. */

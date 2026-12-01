@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('ec', {
     return () => ipcRenderer.removeListener('youtube:progress', f);
   },
   cancelMotion: () => ipcRenderer.invoke('motion:cancel'),
+  hasRaea: () => ipcRenderer.invoke('motion:raea'),
   generateMotions: (request, opts) => ipcRenderer.invoke('motion:generate', request, opts),
   cancelGenerateMotions: () => ipcRenderer.invoke('motion:gencancel'),
   onMotionGenResult: (cb) => {

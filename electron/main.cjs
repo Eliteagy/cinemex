@@ -261,7 +261,7 @@ function handlers() {
     motionAbort = ac;
     const send = (msg) => !e.sender.isDestroyed() && e.sender.send('motion:progress', { id: req.id, ...msg });
     try {
-      const out = await motionEngine.render(req, { signal: ac.signal, onProgress: send });
+      const out = await motionEngine.render(req, { signal: ac.signal, onProgress: send, engine: req?.engine === 'raea' ? 'raea' : 'remotion' });
       allow(out.file);
       return out;
     } finally {
@@ -269,6 +269,7 @@ function handlers() {
     }
   });
   ipcMain.handle('motion:cancel', () => motionAbort?.abort());
+  ipcMain.handle('motion:raea', () => Boolean(require('./motion.cjs').findRaea()));
   let motionGenAbort = null;
   ipcMain.handle('motion:generate', async (e, request, opts = {}) => {
     motionGenAbort?.abort();

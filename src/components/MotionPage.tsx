@@ -8,7 +8,7 @@ import { Player, Thumbnail } from '@remotion/player';
 import { FrameCtl, MotionFrame, type Box as GBox } from './MotionFrame';
 import { checkMotionCode } from '../../motion/custom';
 import { useEditor } from '../store';
-import { applyMotion, cleanSpec, renderMotion } from '../motionActions';
+import { applyMotion, cleanSpec, motionEngine, renderMotion } from '../motionActions';
 import { fmtTime } from '../lib/project';
 import { motionHide } from '../engine/player';
 import { Viewer } from './Viewer';
@@ -522,8 +522,31 @@ function Apply({ draft, mode, props, onDone }: { draft: Draft; mode: Mode; props
       setBusy(null);
     }
   };
+  const [raea, setRaea] = useState(false);
+  const [engine, setEngine] = useState(motionEngine());
+  useEffect(() => void window.ec.hasRaea().then(setRaea), []);
   return (
     <div className="mo-apply">
+      {raea && (
+        <label className="mo-field">
+          <span>Motor</span>
+          <select
+            value={engine}
+            onChange={(e) => {
+              const v = e.target.value === 'raea' ? 'raea' : 'remotion';
+              setEngine(v);
+              try {
+                localStorage.setItem('cinemex.motion.engine', v);
+              } catch {
+                /* private mode */
+              }
+            }}
+          >
+            <option value="remotion">Remotion</option>
+            <option value="raea">raea (GPU, experimental)</option>
+          </select>
+        </label>
+      )}
       {busy && <p className="panel-sub">{busy}</p>}
       <button className="btn primary big" disabled={Boolean(busy)} onClick={apply}>
         <Icon name="export" /> {draft.clipId ? 'Atualizar no reel' : 'Aplicar ao reel'}

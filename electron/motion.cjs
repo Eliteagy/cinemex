@@ -6,7 +6,17 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { execFile, spawn } = require('node:child_process');
+const os = require('node:os');
+const { FFMPEG } = require('./bin.cjs');
+
 const ROOT = path.join(__dirname, '..', 'motion');
+
+/** The raea engine (shinyobjectz/raea, installed in ~/.raea by its own installer), or null. */
+function findRaea() {
+  const f = path.join(os.homedir(), '.raea', 'bin', process.platform === 'win32' ? 'raea.exe' : 'raea');
+  return fs.existsSync(f) ? f : null;
+}
 const BRAVE = 'C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe';
 
 /** Hash of the motion sources: a change in the templates makes a new bundle and new renders. */
@@ -88,13 +98,23 @@ function createMotion(userData) {
   }
 
   /** Renders (or returns from the cache) one motion. Returns { file, cached, alpha }. */
-  async function render(raw, { onProgress, signal } = {}) {
+  async function render(raw, { onProgress, signal, engine = 'remotion' } = {}) {
     const m = clean(raw);
     const alpha = !m.props.bg;
     const key = crypto.createHash('sha1').update(sourceHash()).update(JSON.stringify(m)).digest('hex').slice(0, 16);
     fs.mkdirSync(outDir, { recursive: true });
     const file = path.join(outDir, `${m.tpl}-${key}.${alpha ? 'webm' : 'mp4'}`);
-    if (fs.existsSync(file) && fs.statSync(file).size > 0) return { file, cached: true, alpha };
+    if (fs.existsSync(file) && fs.statSync(file).size > 0) return { file, cached: true, alpha, engine: 'cache' };
+    // raea (GPU, no browser) when chosen and installed; any failure falls back to Remotion.
+    // Motions written as code stay on Remotion (they are compiled in the page with sucrase).
+    if (engine === 'raea' && m.tpl !== 'custom' && findRaea()) {
+      try {
+        await renderRaea(m, file, alpha, { onProgress, signal });
+        return { file, cached: false, alpha, engine: 'raea' };
+      } catch (e) {
+        onProgress?.({ stage: 'render', progress: 0, note: `raea falhou (${String(e?.message || e).slice(0, 120)}); a usar o Remotion` });
+      }
+    }
     const serveUrl = await ensureBundle(onProgress);
     const { selectComposition, renderMedia, makeCancelSignal } = require('@remotion/renderer');
     const browserExecutable = fs.existsSync(BRAVE) ? BRAVE : null;
@@ -118,10 +138,62 @@ function createMotion(userData) {
       onProgress: ({ progress }) => onProgress?.({ stage: 'render', progress }),
     });
     fs.renameSync(tmp, file);
-    return { file, cached: false, alpha };
+    return { file, cached: false, alpha, engine: 'remotion' };
+  }
+
+  /**
+   * raea renders Remotion-style compositions on the GPU (its API mirrors Remotion's). The templates
+   * are copied with their 'remotion' imports pointed at 'raea', an entry registers the one motion with
+   * its props baked in, raea draws transparent PNG frames (or an MP4), ffmpeg makes the WebM with alpha.
+   */
+  async function renderRaea(m, file, alpha, { onProgress, signal } = {}) {
+    const bin = findRaea();
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cmx-raea-'));
+    try {
+      for (const f of ['kit.tsx', 'templates.tsx', 'view.tsx']) {
+        let src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/from 'remotion'/g, "from 'raea'");
+        if (f === 'templates.tsx') src = src.replace(/^import \{ CUSTOM_EXAMPLE, CustomMotion \} from '\.\/custom';$/m, "const CUSTOM_EXAMPLE = ''; const CustomMotion = () => null;");
+        if (f === 'view.tsx') src = src.replace(/useRenderFonts\(\);/, '');
+        fs.writeFileSync(path.join(work, f), src);
+      }
+      const frames = Math.max(1, Math.round(m.dur * m.fps));
+      fs.writeFileSync(
+        path.join(work, 'entry.tsx'),
+        `import { Composition, registerRoot } from 'raea';
+import { MotionView } from './view';
+const P = ${JSON.stringify({ tpl: m.tpl, props: m.props })};
+const C = () => <MotionView tpl={P.tpl} props={P.props} />;
+registerRoot(() => <Composition id="motion" component={C} width={${m.w}} height={${m.h}} fps={${m.fps}} durationInFrames={${frames}} />);
+`,
+      );
+      const run = (args) =>
+        new Promise((res, rej) => {
+          const p = spawn(bin, args, { cwd: work, windowsHide: true });
+          let err = '';
+          p.stderr.on('data', (d) => (err = (err + String(d)).slice(-2000)));
+          p.stdout.on('data', (d) => {
+            const mm = String(d).match(/(\d+)\s*\/\s*(\d+)/);
+            if (mm) onProgress?.({ stage: 'render', progress: Math.min(1, Number(mm[1]) / Number(mm[2])) });
+          });
+          signal?.addEventListener('abort', () => p.kill());
+          p.on('error', rej);
+          p.on('close', (code) => (code === 0 ? res() : rej(new Error(err.trim().split('\n').pop() || `raea saiu com ${code}`))));
+        });
+      if (!alpha) {
+        await run(['render', 'entry.tsx', '--composition', 'motion', '--quality', 'master', '-o', file]);
+        return;
+      }
+      fs.mkdirSync(path.join(work, 'frames'));
+      await run(['render', 'entry.tsx', '--composition', 'motion', '--alpha', '-o', 'frames']);
+      await new Promise((res, rej) =>
+        execFile(FFMPEG, ['-v', 'error', '-y', '-framerate', String(m.fps), '-i', path.join(work, 'frames', 'frame-%05d.png'), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-crf', '20', '-b:v', '0', '-auto-alt-ref', '0', file], { windowsHide: true, timeout: 600_000 }, (e) => (e ? rej(e) : res())),
+      );
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
   }
 
   return { render, ensureBundle, outDir };
 }
 
-module.exports = { createMotion, clean, sourceHash };
+module.exports = { createMotion, clean, sourceHash, findRaea };

@@ -663,7 +663,8 @@ export interface EcBridge {
   planBroll(words: Word[], from: number, to: number): Promise<{ at: number; len: number; path: string; name: string; duration: number; source: string }[]>;
   pickMusic(mood: string, seed?: string): Promise<MusicTrack | null>;
   openMusicFolder(): Promise<string>;
-  renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number }): Promise<{ file: string; cached: boolean; alpha: boolean }>;
+  renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number; engine?: 'remotion' | 'raea' }): Promise<{ file: string; cached: boolean; alpha: boolean; engine?: string }>;
+  hasRaea(): Promise<boolean>;
   cancelMotion(): Promise<void>;
   youtubeDownload(url: string): Promise<{ file: string; title: string; duration: number; media: Media | null; errors: string[] }>;
   youtubeCancel(): Promise<void>;

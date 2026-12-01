@@ -4,11 +4,12 @@ import { importDialog } from '../actions';
 import { Icon } from './Icon';
 import { useState } from 'react';
 import { FxLibrary } from './FxLibrary';
+import { MusicLibrary } from './MusicLibrary';
 
 export function MediaBin() {
   const media = useEditor((s) => s.project.media);
   const source = useEditor((s) => s.source);
-  const [tab, setTab] = useState<'media' | 'fx'>('media');
+  const [tab, setTab] = useState<'media' | 'fx' | 'music'>('media');
 
   return (
     <aside className="panel" aria-label="Média">
@@ -20,6 +21,9 @@ export function MediaBin() {
           <button role="tab" aria-selected={tab === 'fx'} className={tab === 'fx' ? 'on' : ''} onClick={() => setTab('fx')}>
             Efeitos
           </button>
+          <button role="tab" aria-selected={tab === 'music'} className={tab === 'music' ? 'on' : ''} onClick={() => setTab('music')}>
+            Música
+          </button>
         </div>
         <button className="btn icon round" onClick={() => void importDialog()} title="Importar ficheiros (Ctrl+I)" aria-label="Importar ficheiros">
           <Icon name="plus" />
@@ -28,6 +32,8 @@ export function MediaBin() {
       <div className="panel-body">
         {tab === 'fx' ? (
           <FxLibrary />
+        ) : tab === 'music' ? (
+          <MusicLibrary />
         ) : !media.length ? (
           <div className="drop-hint empty-state">
             <span className="orb">

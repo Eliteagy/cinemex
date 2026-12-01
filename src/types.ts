@@ -399,6 +399,30 @@ export interface MusicTrack {
   mood: 'calma' | 'media' | 'forte' | null;
   duration: number;
   source: 'pasta' | 'elevenlabs';
+  /** Tracks downloaded from Openverse: their attribution (credit is '' for CC0 / public domain). */
+  title?: string;
+  creator?: string;
+  license?: string;
+  credit?: string;
+  page?: string;
+}
+
+/** A track found online (electron/musiconline.cjs, Openverse: CC0, PD, CC BY, CC BY-SA only). */
+export interface OnlineTrack {
+  id: string;
+  title: string;
+  creator: string;
+  license: string;
+  licenseLabel: string;
+  licenseUrl: string;
+  page: string;
+  source: string;
+  url: string;
+  ext: string;
+  duration: number;
+  mood: 'calma' | 'media' | 'forte' | null;
+  tags: string[];
+  credit: string;
 }
 
 /** What the app learned from the Gui's corrections (electron/learn.cjs). */
@@ -687,6 +711,11 @@ export interface EcBridge {
   openBrollFolder(): Promise<string>;
   planBroll(words: Word[], from: number, to: number): Promise<{ at: number; len: number; path: string; name: string; duration: number; source: string }[]>;
   pickMusic(mood: string, seed?: string): Promise<MusicTrack | null>;
+  searchMusic(q: string, opts?: { mood?: string | null; page?: number }): Promise<{ total: number; tracks: OnlineTrack[] }>;
+  downloadMusic(id: string, mood?: string | null): Promise<{ path: string; title: string; credit: string; mood: string }>;
+  musicStarter(): Promise<{ tracks: { path: string; title: string; credit: string; mood: string }[]; errors: string[] }>;
+  libFavs(): Promise<{ sfx: string[]; music: string[] }>;
+  setLibFavs(favs: { sfx: string[]; music: string[] }): Promise<boolean>;
   openMusicFolder(): Promise<string>;
   renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number; engine?: 'remotion' | 'raea' }): Promise<{ file: string; cached: boolean; alpha: boolean; engine?: string }>;
   hasRaea(): Promise<boolean>;

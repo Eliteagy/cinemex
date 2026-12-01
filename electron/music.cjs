@@ -47,12 +47,18 @@ function createMusic({ folder, cacheDir, env = process.env, fetchFn = fetch }) {
     const walk = (dir, depth) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const f = path.join(dir, e.name);
-        if (e.isDirectory() && depth < 3) walk(f, depth + 1);
+        // SFX (sound effects packs) lives in the same Música\Cinemex folder but is not music.
+        if (e.isDirectory() && depth < 3 && !(depth === 0 && /^sfx$/i.test(e.name))) walk(f, depth + 1);
         else if (e.isFile() && EXT.test(e.name)) files.push(f);
       }
     };
     walk(folder, 0);
     const idx = readIndex();
+    // Attribution of tracks downloaded by musiconline.cjs (keyed by the path relative to the folder).
+    let credits = {};
+    try {
+      credits = JSON.parse(fs.readFileSync(path.join(folder, 'Online', 'creditos.json'), 'utf8'));
+    } catch {}
     const out = [];
     for (const f of files) {
       const st = fs.statSync(f);
@@ -65,7 +71,11 @@ function createMusic({ folder, cacheDir, env = process.env, fetchFn = fetch }) {
           continue;
         }
       }
-      out.push({ path: f, name: path.basename(f), mood: moodOf(path.relative(folder, f)), duration: idx[key].duration, source: 'pasta' });
+      const rel = path.relative(folder, f);
+      const cr = credits[rel.split(path.sep).join('/')];
+      const t = { path: f, name: path.basename(f), mood: moodOf(rel), duration: idx[key].duration, source: 'pasta' };
+      if (cr) Object.assign(t, { title: String(cr.title || ''), creator: String(cr.creator || ''), license: String(cr.licenseLabel || cr.license || ''), credit: String(cr.credit || ''), page: String(cr.page || '') });
+      out.push(t);
     }
     fs.mkdirSync(cacheDir, { recursive: true });
     fs.writeFileSync(indexFile, JSON.stringify(idx));

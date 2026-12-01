@@ -13,7 +13,9 @@ import { applyShake } from './shakeActions';
 import { editorialEdit } from './youtubeActions';
 import { templateById } from '../motion/templates';
 import { applyEditPack } from './packs';
-import { generateVoice } from './actions';
+import { addMusicFile, generateVoice } from './actions';
+import { SFX_CATS, sfxCategory, sfxPack } from './lib/sfxcats.js';
+import { useFavs } from './libfavs';
 import { lyricCaptions, addSfx, applyCaptionModel, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
 import { MOTION_PRESETS, TRANSITION_TYPES } from './lib/fx.js';
 import type { MotionPreset } from './lib/fx.js';
@@ -388,8 +390,39 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const length = n(a.duration) ?? (kind === 'progress' ? Math.max(1, projectDuration(S().project) - start) : 3);
       return { clip_id: S().addGraphic(kind, start, length, patch) };
     }
-    case 'list_sfx':
-      return (await sfxLibrary()).map((x) => ({ id: x.id, label: x.label, duration: x.duration }));
+    case 'list_sfx': {
+      const cat = s(a.category)?.toLowerCase();
+      const words = (s(a.query) ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const favs = a.favorites === true ? (await useFavs.getState().load(), new Set(useFavs.getState().sfx)) : null;
+      const all = await sfxLibrary();
+      const hit = all.filter(
+        (x) =>
+          (!cat || sfxCategory(x) === cat || SFX_CATS[sfxCategory(x)]?.toLowerCase() === cat) &&
+          (!favs || favs.has(x.id)) &&
+          words.every((w) => [x.label, x.description, ...(x.tags ?? []), sfxCategory(x)].join(' ').toLowerCase().includes(w)),
+      );
+      return { total: all.length, found: hit.length, sounds: hit.slice(0, 100).map((x) => ({ id: x.id, label: x.label, category: sfxCategory(x), duration: x.duration, pack: sfxPack(x), description: x.description || undefined })) };
+    }
+    case 'list_music': {
+      const mood = s(a.mood);
+      const r = await window.ec.musicLibrary();
+      return r.tracks.filter((t) => t.source === 'pasta' && (!mood || t.mood === mood)).map((t) => ({ path: t.path, name: t.title || t.name, mood: t.mood, duration: t.duration, credit: t.credit || undefined }));
+    }
+    case 'search_music': {
+      const r = await window.ec.searchMusic(s(a.query) ?? '', { mood: s(a.mood) ?? null, page: n(a.page) ?? 1 });
+      return { total: r.total, tracks: r.tracks.map((t) => ({ id: t.id, title: t.title, creator: t.creator, license: t.licenseLabel, duration: t.duration, mood: t.mood, needs_credit: Boolean(t.credit), source: t.source })) };
+    }
+    case 'add_music': {
+      let file = s(a.path);
+      let credit = '';
+      if (!file && s(a.id)) {
+        const d = await window.ec.downloadMusic(s(a.id)!, s(a.mood) ?? null);
+        file = d.path;
+        credit = d.credit;
+      }
+      if (!file) throw new Error('add_music: falta id (search_music) ou path (list_music)');
+      return { clip_id: await addMusicFile(file, n(a.time) ?? S().playhead, undefined, n(a.volume) ?? 0.2), path: file, credit: credit || undefined };
+    }
     case 'add_sfx':
       return { clip_id: await addSfx(String(a.id), n(a.time) ?? S().playhead, n(a.volume) ?? 0.8) };
     case 'auto_sfx': {

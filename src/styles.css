@@ -1967,6 +1967,21 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .fx-cats button { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--stroke-2); background: var(--bg-2); color: var(--text-2); font: 500 11.5px/1.2 var(--ui); cursor: pointer; }
 .fx-cats button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .fx-list { max-height: 340px; overflow: auto; }
+.fx-row.lib-row { grid-template-columns: 28px minmax(0, 1fr) 28px; }
+.lib-row[draggable] { cursor: grab; }
+.lib-row .fx-name { gap: 8px; justify-content: flex-start; min-width: 0; }
+.lib-row .fx-name .panel-sub { margin-left: auto; }
+.lib-label { display: flex; flex-direction: column; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lib-meta { font-style: normal; font-size: 10.5px; color: var(--text-3, var(--text-2)); overflow: hidden; text-overflow: ellipsis; }
+.mini-wave { flex: none; color: var(--text-2); opacity: 0.75; }
+.lib-star { color: var(--text-2); font-size: 14px; }
+.lib-star.on { color: var(--accent); }
+.lib-empty { display: grid; gap: 8px; padding: 4px 0; }
+.lib-error { color: #f2785c; }
+.music-lib .seg { width: 100%; }
+.music-lib .seg button { flex: 1; }
+.music-lib .fx-list + .panel-sub { margin-top: 10px; }
+.lib-row .fx-name { min-height: 34px; }
 /* earshot report (Sound page) */
 .es-back { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(0,0,0,0.55); }
 .es-card { width: min(760px, 92vw); max-height: 86vh; overflow: auto; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--stroke-2); box-shadow: 0 20px 60px rgba(0,0,0,0.5); padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }

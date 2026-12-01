@@ -168,7 +168,7 @@ export interface EditorState {
   /** Move each visible cut on the video tracks to the nearest beat (within maxShift s). */
   snapCutsToBeats(maxShift?: number): number;
   /** Put an audio media (sound effect) on the SFX track, made when missing. */
-  addSfxClip(mediaId: string, start: number, volume?: number): string;
+  addSfxClip(mediaId: string, start: number, volume?: number, trackId?: string): string;
   /** Freeze frame: the still (image media) is inserted at `time` on the clip's track for `length` s and the rest is pushed back. */
   insertFreeze(clipId: string, time: number, imageId: string, length: number): string;
   replaceProject(p: Project): void;
@@ -1043,12 +1043,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
     return n;
   },
-  addSfxClip(mediaId, start, volume = 0.8) {
+  addSfxClip(mediaId, start, volume = 0.8, trackId) {
     const id = uid('c');
     get().commit((p) => {
       const m = mediaOf(p, mediaId);
       if (!m || m.kind !== 'audio') throw new Error('Efeito sonoro desconhecido');
-      let track = p.tracks.find((t) => t.kind === 'audio' && /^(sfx|efeitos)/i.test(t.name));
+      // Dropped on an audio track: that one; otherwise the SFX track (made when missing).
+      let track = (trackId && p.tracks.find((t) => t.id === trackId && t.kind === 'audio')) || p.tracks.find((t) => t.kind === 'audio' && /^(sfx|efeitos)/i.test(t.name));
       if (!track) {
         track = { id: uid('a'), kind: 'audio', name: 'SFX', clips: [] };
         p.tracks.push(track);

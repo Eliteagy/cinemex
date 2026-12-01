@@ -19,6 +19,7 @@ import { EffectGenPanel } from './EffectGen';
 import { EditPacksPanel } from './EditPacks';
 import { VoiceGenPanel } from './VoiceGen';
 import { FxLibrary } from './FxLibrary';
+import { MusicLibrary } from './MusicLibrary';
 import { ImageTools } from './ImageTools';
 import { ViralCheck } from './ViralCheck';
 import { DeliverContext } from './Dock';
@@ -133,7 +134,7 @@ export function SourceViewer() {
 }
 
 // ------------------------------------------------------------------ Média
-type Folder = 'all' | 'video' | 'audio' | 'image' | 'recent' | 'used' | 'fx' | 'imgtools';
+type Folder = 'all' | 'video' | 'audio' | 'image' | 'recent' | 'used' | 'fx' | 'music' | 'imgtools';
 const KINDS: [Folder, string, (m: Media) => boolean][] = [
   ['video', 'Vídeos', (m) => m.kind === 'video'],
   ['audio', 'Músicas e áudio', (m) => m.kind === 'audio'],
@@ -296,6 +297,7 @@ export function MediaPage() {
           <F key={k} id={k} label={label} n={media.filter(test).length} icon="folder" sub />
         ))}
         <F id="fx" label="Efeitos e geradores" icon="spark" sub />
+        <F id="music" label="Música" icon="sound" sub />
         <F id="imgtools" label="Ferramentas de imagem" icon="color" sub />
         <p className="pk-group">Favoritos</p>
         <F id="recent" label="Uso recente" icon="redo" />
@@ -311,6 +313,15 @@ export function MediaPage() {
           </header>
           <div className="pk-body">
             <ImageTools />
+          </div>
+        </section>
+      ) : folder === 'music' ? (
+        <section className="pk-box pk-grid">
+          <header className="pk-head">
+            <strong>Biblioteca de música</strong>
+          </header>
+          <div className="pk-body">
+            <MusicLibrary />
           </div>
         </section>
       ) : folder === 'fx' ? (

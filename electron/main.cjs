@@ -21,6 +21,7 @@ const { createReframeEngine } = require('./reframe.cjs');
 const { createModelStore } = require('./capmodels.cjs');
 const { createLearnStore } = require('./learn.cjs');
 const { createMusic } = require('./music.cjs');
+const { createMusicOnline } = require('./musiconline.cjs');
 const { createBroll } = require('./broll.cjs');
 const { createPackStore } = require('./editpacks.cjs');
 const { createBatch } = require('./batch.cjs');
@@ -469,6 +470,38 @@ function handlers() {
     return t;
   });
   ipcMain.handle('music:open', () => shell.openPath(musicLib.folder));
+  // Música library: Openverse search (CC0 / PD / CC BY / CC BY-SA only), downloads into Música\Cinemex\Online.
+  const musicOnline = createMusicOnline({ folder: musicLib.folder });
+  const status = (e) => (s) => !e.sender.isDestroyed() && e.sender.send('matte:progress', { status: s });
+  ipcMain.handle('music:search', async (_e, q, opts) => {
+    const r = await musicOnline.search(String(q ?? '').slice(0, 120), { mood: opts?.mood ?? null, page: Number(opts?.page) || 1 });
+    return r;
+  });
+  ipcMain.handle('music:download', async (e, id, mood) => {
+    const r = await musicOnline.download(String(id), { mood: mood ?? null, onStatus: status(e) });
+    allow(r.path);
+    return r;
+  });
+  ipcMain.handle('music:starter', async (e) => {
+    const r = await musicOnline.starter({ onStatus: status(e) });
+    r.tracks.forEach((x) => allow(x.path));
+    return r;
+  });
+  // Favourite sounds and tracks of the libraries (ids for SFX, file paths for music): for every project.
+  const favsFile = path.join(app.getPath('userData'), 'biblioteca-favs.json');
+  ipcMain.handle('lib:favs:get', () => {
+    try {
+      const d = JSON.parse(fs.readFileSync(favsFile, 'utf8'));
+      return { sfx: Array.isArray(d.sfx) ? d.sfx.map(String) : [], music: Array.isArray(d.music) ? d.music.map(String) : [] };
+    } catch {
+      return { sfx: [], music: [] };
+    }
+  });
+  ipcMain.handle('lib:favs:set', (_e, favs) => {
+    const clean = (a) => (Array.isArray(a) ? [...new Set(a.map(String))].slice(0, 2000) : []);
+    fs.writeFileSync(favsFile, JSON.stringify({ sfx: clean(favs?.sfx), music: clean(favs?.music) }));
+    return true;
+  });
   ipcMain.handle('publish:open', (_e, network) => {
     const url = { instagram: 'https://www.instagram.com/', tiktok: 'https://www.tiktok.com/tiktokstudio/upload', youtube: 'https://studio.youtube.com/' }[String(network)];
     if (!url) return false;
@@ -647,7 +680,7 @@ function handlers() {
   ipcMain.handle('media:peaks', (_e, file) => (allowed.has(norm(file)) ? peaks(file) : null));
   // Built-in sound effects (synthesised once into the data folder) and freeze-frame stills.
   ipcMain.handle('sfx:list', () => {
-    const list = [...ensureSfx(path.join(app.getPath('userData'), 'sfx')), ...listKit(path.join(app.getPath('music'), 'Cinemex', 'SFX', 'sfx-kit'))];
+    const list = [...ensureSfx(path.join(app.getPath('userData'), 'sfx')), ...listKit(path.join(app.getPath('music'), 'Cinemex', 'SFX', 'sfx-kit')), ...listKit(path.join(app.getPath('music'), 'Cinemex', 'SFX', 'earshot'))];
     list.forEach((x) => allow(x.path));
     return list;
   });

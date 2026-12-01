@@ -1,5 +1,5 @@
 // "Entregar" page: export settings on the left, finished exports on the right.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useEditor } from '../store';
 import { PRESETS, fmtTime, projectDuration } from '../lib/project';
 import type { CanvasPreset } from '../types';
@@ -90,6 +90,7 @@ export function DeliverSettings({ onDone }: { onDone: (d: DoneExport) => void })
             <span>Baixar a música quando há voz</span>
           </label>
         </div>
+        <MusicCredits />
         <button className="btn primary block" disabled={progress !== null || total <= 0} onClick={() => void run()}>
           <Icon name="export" /> {progress !== null ? `A exportar ${Math.round(progress * 100)}%` : 'Exportar vídeo'}
         </button>
@@ -125,5 +126,46 @@ export function DeliverQueue({ items }: { items: DoneExport[] }) {
         ))}
       </div>
     </aside>
+  );
+}
+
+/**
+ * Credits of the online music used in the timeline (CC BY / CC BY-SA ask for title, author, licence
+ * and source wherever the video is published): one line each, ready to paste into the post.
+ */
+function MusicCredits() {
+  const tracks = useEditor((s) => s.project.tracks);
+  const media = useEditor((s) => s.project.media);
+  const [lib, setLib] = useState<{ path: string; credit?: string }[]>([]);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    void window.ec
+      .musicLibrary()
+      .then((r) => setLib(r.tracks))
+      .catch(() => {});
+  }, []);
+  const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
+  const used = new Set(tracks.filter((t) => t.kind === 'audio').flatMap((t) => t.clips.map((c) => c.mediaId)));
+  const paths = new Set(media.filter((m) => used.has(m.id)).map((m) => norm(m.path)));
+  const lines = [...new Set(lib.filter((x) => x.credit && paths.has(norm(x.path))).map((x) => x.credit!))];
+  if (!lines.length) return null;
+  const text = `Música:\n${lines.join('\n')}`;
+  return (
+    <div className="field">
+      <label>Créditos de música</label>
+      <p className="panel-sub">A licença CC BY obriga a pôr isto na legenda ou na descrição do vídeo.</p>
+      <textarea className="textarea" readOnly rows={Math.min(5, lines.length + 1)} value={text} />
+      <button
+        className="btn sm"
+        onClick={() => {
+          void navigator.clipboard.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          });
+        }}
+      >
+        {copied ? 'Copiado' : 'Copiar créditos'}
+      </button>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ import * as TL from '../lib/tlstyles.js';
 import type { TlStyle } from '../lib/tlstyles.js';
 import { useTl } from '../tlstyle';
 import { afterEdit } from '../keys';
-import { freezeFrame } from '../actions';
+import { MUSIC_DRAG, SFX_DRAG, addMusicFile, addSfx, freezeFrame } from '../actions';
 import { AeTimeline } from './AeTimeline';
 import { Tiles } from './Tiles';
 import { cleanGainKeys } from '../lib/audiofx.js';
@@ -699,6 +699,18 @@ export function Timeline() {
       st().addGenerator(gen, { start: snapTime(timeAt(e.clientX), ''), trackId: track.kind === 'video' ? track.id : undefined });
       return;
     }
+    // A sound or a track from the Efeitos / Música libraries: imported on first use, on an audio track.
+    const at = snapTime(timeAt(e.clientX), '');
+    const sfx = e.dataTransfer.getData(SFX_DRAG);
+    if (sfx) {
+      void addSfx(sfx, at, 0.8, track.kind === 'audio' ? track.id : undefined).catch((err: Error) => st().setStatus(err.message));
+      return;
+    }
+    const song = e.dataTransfer.getData(MUSIC_DRAG);
+    if (song) {
+      void addMusicFile(song, at, track.kind === 'audio' ? track.id : undefined).catch((err: Error) => st().setStatus(err.message));
+      return;
+    }
     const id = e.dataTransfer.getData('application/x-ec-media');
     const m = id && media.get(id);
     if (!m) return;
@@ -968,7 +980,7 @@ export function Timeline() {
                   }
                 }}
                 onDragOver={(e) => {
-                  if (e.dataTransfer.types.includes('application/x-ec-media') || (e.dataTransfer.types.includes('application/x-ec-gen') && t.kind === 'video')) {
+                  if (e.dataTransfer.types.includes('application/x-ec-media') || e.dataTransfer.types.includes(SFX_DRAG) || e.dataTransfer.types.includes(MUSIC_DRAG) || (e.dataTransfer.types.includes('application/x-ec-gen') && t.kind === 'video')) {
                     e.preventDefault();
                     setDropLane(t.id);
                   }

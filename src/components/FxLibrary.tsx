@@ -1,7 +1,10 @@
 // "Efeitos" tab of the left panel: sound effects, graphics templates and beat tools.
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../store';
-import { addSfx, autoSfx, detectBeats, lyricCaptions, sfxLibrary } from '../actions';
+import { SFX_DRAG, addSfx, autoSfx, detectBeats, lyricCaptions, sfxLibrary } from '../actions';
+import { SFX_CATS, sfxCategory, sfxPack } from '../lib/sfxcats.js';
+import { useFavs } from '../libfavs';
+import { MiniWave } from './MiniWave';
 import { GRAPHICS, GRAPHIC_KINDS } from '../lib/graphics.js';
 import { mediaUrl, projectDuration } from '../lib/project';
 import { Icon } from './Icon';
@@ -13,56 +16,67 @@ import { applyShake } from '../shakeActions';
 const st = useEditor.getState;
 const fail = (e: unknown) => st().setStatus((e as Error).message);
 
-/** SFX Kit categories in Portuguese (wyzowl/sfx-kit, CC0); "cinemex" = the app's own sounds. */
-const SFX_CATS: Record<string, string> = {
-  cinemex: 'Cinemex', whooshes: 'Whooshes', 'swishes-and-zips': 'Swishes', swipes: 'Swipes', 'reverse-whooshes': 'Whoosh inverso', 'risers-and-fallers': 'Risers', 'bounce-spin-zoom': 'Zoom e mola',
-  impacts: 'Impactos', 'cinematic-hits': 'Hits de cinema', 'booms-and-bass': 'Booms e graves', pops: 'Pops', 'appear-and-vanish': 'Aparecer', 'shape-changes': 'Formas', interface: 'Interface',
-  keyboard: 'Teclado', 'writing-and-drawing': 'Escrever', phone: 'Telemóvel', mechanical: 'Mecânico', foley: 'Foley', 'everyday-props': 'Objetos', notifications: 'Notificações', tones: 'Tons',
-  shimmers: 'Brilhos', 'logo-stings': 'Logo', celebration: 'Festa', time: 'Tempo', money: 'Dinheiro', digital: 'Digital', data: 'Números',
-};
-
 function Sounds() {
   const [list, setList] = useState<SfxItem[]>([]);
   const [cat, setCat] = useState('Todos');
   const [q, setQ] = useState('');
   const audio = useRef<HTMLAudioElement | null>(null);
+  const favs = useFavs((s) => s.sfx);
   useEffect(() => {
     void sfxLibrary().then(setList).catch(fail);
+    void useFavs.getState().load();
   }, []);
   const play = (path: string) => {
     audio.current?.pause();
     audio.current = new Audio(mediaUrl(path));
     void audio.current.play().catch(() => {});
   };
-  const catOf = (x: SfxItem) => x.category || 'cinemex';
-  const cats = ['Todos', ...Object.keys(SFX_CATS).filter((c) => list.some((x) => catOf(x) === c))];
+  const cats = ['Todos', ...(favs.length ? ['fav'] : []), ...Object.keys(SFX_CATS).filter((c) => list.some((x) => sfxCategory(x) === c))];
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = list.filter((x) => (cat === 'Todos' || catOf(x) === cat) && words.every((w) => [x.label, x.description, ...(x.tags ?? []), ...(x.useFor ?? []), SFX_CATS[catOf(x)]].join(' ').toLowerCase().includes(w)));
+  const inCat = (x: SfxItem) => cat === 'Todos' || (cat === 'fav' ? favs.includes(x.id) : sfxCategory(x) === cat);
+  const shown = list.filter((x) => inCat(x) && words.every((w) => [x.label, x.description, ...(x.tags ?? []), ...(x.useFor ?? []), SFX_CATS[sfxCategory(x)], sfxPack(x)].join(' ').toLowerCase().includes(w)));
   return (
     <div className="card">
       <h4>Efeitos sonoros</h4>
-      <p>{list.length} sons. Ouve com ▶ e carrega no nome para pôr na cabeça de leitura (pista SFX); os do SFX Kit caem no seu ponto de sincronia.</p>
-      <input className="fx-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar (whoosh, dinheiro, notificação…)" />
+      <p>{list.length} sons. Ouve com ▶, carrega no nome para pôr na cabeça de leitura (pista SFX) ou arrasta para a timeline: cada som cai no seu ponto de sincronia.</p>
+      <input className="fx-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar (whoosh, dinheiro, glitch, notificação…)" />
       <div className="fx-cats">
         {cats.map((c) => (
           <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
-            {c === 'Todos' ? 'Todos' : SFX_CATS[c]}
+            {c === 'Todos' ? 'Todos' : c === 'fav' ? `★ Favoritos (${favs.length})` : SFX_CATS[c]}
           </button>
         ))}
       </div>
       <div className="fx-list">
-        {shown.slice(0, 200).map((x) => (
-          <div className="fx-row" key={x.id} title={[x.description, x.useFor?.length ? `Para: ${x.useFor.join(', ')}` : '', x.avoidFor?.length ? `Evitar: ${x.avoidFor.join(', ')}` : ''].filter(Boolean).join(' · ')}>
-            <button className="btn icon sm" title="Ouvir" aria-label={`Ouvir ${x.label}`} onClick={() => play(x.path)}>
-              <Icon name="play" />
-            </button>
-            <button className="btn sm fx-name" onClick={() => void addSfx(x.id).catch(fail)} title="Pôr na timeline">
-              {x.label}
-              <span className="panel-sub">{x.duration.toFixed(1)} s</span>
-            </button>
-          </div>
-        ))}
-        {!shown.length && <p className="panel-sub">Nada com esse nome.</p>}
+        {shown.slice(0, 200).map((x) => {
+          const fav = favs.includes(x.id);
+          return (
+            <div
+              className="fx-row lib-row"
+              key={x.id}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(SFX_DRAG, x.id);
+                e.dataTransfer.effectAllowed = 'copy';
+              }}
+              title={[x.description, x.useFor?.length ? `Para: ${x.useFor.join(', ')}` : '', x.avoidFor?.length ? `Evitar: ${x.avoidFor.join(', ')}` : '', `Pack: ${sfxPack(x)}`].filter(Boolean).join(' · ')}
+            >
+              <button className="btn icon sm" title="Ouvir" aria-label={`Ouvir ${x.label}`} onClick={() => play(x.path)}>
+                <Icon name="play" />
+              </button>
+              <button className="btn sm fx-name" onClick={() => void addSfx(x.id).catch(fail)} title="Pôr na timeline (ou arrasta)">
+                <MiniWave file={x.path} width={44} height={16} />
+                <span className="lib-label">{x.label}</span>
+                <span className="panel-sub">{x.duration.toFixed(1)} s</span>
+              </button>
+              <button className={`btn icon sm lib-star${fav ? ' on' : ''}`} title={fav ? 'Tirar dos favoritos' : 'Favorito'} aria-label={fav ? `Tirar ${x.label} dos favoritos` : `Pôr ${x.label} nos favoritos`} aria-pressed={fav} onClick={() => useFavs.getState().toggle('sfx', x.id)}>
+                {fav ? '★' : '☆'}
+              </button>
+            </div>
+          );
+        })}
+        {!shown.length && <p className="panel-sub">{cat === 'fav' ? 'Ainda sem favoritos: carrega na ☆ de um som.' : 'Nada com esse nome.'}</p>}
+        {shown.length > 200 && <p className="panel-sub">A mostrar 200 de {shown.length}: escolhe uma categoria ou procura.</p>}
       </div>
       <button className="btn sm primary" style={{ width: '100%', marginTop: 8 }} onClick={() => void autoSfx(['transitions', 'graphics']).catch(fail)}>
         <Icon name="sound" /> SFX automáticos (transições e grafismos)
@@ -70,7 +84,7 @@ function Sounds() {
       <button className="btn sm" style={{ width: '100%', marginTop: 6 }} onClick={() => void autoSfx(['cuts']).catch(fail)}>
         Swoosh em todos os cortes
       </button>
-      <p className="panel-sub">SFX Kit (wyzowl, CC0): livre para uso comercial, sem créditos.</p>
+      <p className="panel-sub">SFX Kit (wyzowl, CC0) e banco earshot (sintetizado, MIT): livres para uso comercial, sem créditos.</p>
     </div>
   );
 }

@@ -558,7 +558,11 @@ export async function sfxLibrary() {
 /** Media id of a sound effect (imported into the project on first use). */
 async function sfxMedia(id: string) {
   const fx = (await sfxLibrary()).find((x) => x.id === id);
-  if (!fx) throw new Error(`Efeito sonoro desconhecido: usa ${(await sfxLibrary()).map((x) => x.id).join(', ')}`);
+  if (!fx) {
+    const all = await sfxLibrary();
+    const near = all.filter((x) => x.id.includes(id.replace(/^kit:(earshot-)?/, '').split(/[-_]/)[0] ?? '')).slice(0, 12).map((x) => x.id);
+    throw new Error(`Efeito sonoro desconhecido: ${id}. ${near.length ? `Parecidos: ${near.join(', ')}. ` : ''}Lista completa (${all.length}) em list_sfx.`);
+  }
   const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
   let m = S().project.media.find((x) => norm(x.path) === norm(fx.path));
   if (!m) {
@@ -574,13 +578,47 @@ async function sfxMedia(id: string) {
   return m;
 }
 
-/** Put a sound effect on the SFX track. `at` is when its loudest moment should land (timeline s). */
-export async function addSfx(id: string, at = S().playhead, volume = 0.8) {
+/** Put a sound effect on the SFX track (or on `trackId`, an audio track it was dropped on). `at` is when its loudest moment should land (timeline s). */
+export async function addSfx(id: string, at = S().playhead, volume = 0.8, trackId?: string) {
   const m = await sfxMedia(id);
   // SFX Kit sounds carry their own sync point; Cinemex's: whooshes peak in the middle, risers at the end, hits at the start.
   const kit = (await sfxLibrary()).find((x) => x.id === id)?.syncAt;
   const lead = kit !== undefined && id.startsWith('kit:') ? kit : id === 'riser' ? m.duration : id === 'whoosh' || id === 'swoosh' ? m.duration / 2 : id === 'flash' ? 0.22 : 0;
-  return S().addSfxClip(m.id, Math.max(0, at - lead), volume);
+  return S().addSfxClip(m.id, Math.max(0, at - lead), volume, trackId);
+}
+
+/** Drag type of a library sound effect (its id) dropped on the timeline. */
+export const SFX_DRAG = 'application/x-ec-sfx';
+/** Drag type of a library music file (its path) dropped on the timeline. */
+export const MUSIC_DRAG = 'application/x-ec-music';
+
+/**
+ * Put a music file on the Música track (made when missing; or on `trackId`, an audio track it was
+ * dropped on) from `at`, quiet under the voice, with ducking switched on for the export.
+ */
+export async function addMusicFile(file: string, at = S().playhead, trackId?: string, volume = 0.2) {
+  const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
+  let m = S().project.media.find((x) => norm(x.path) === norm(file));
+  if (!m) {
+    const r = await importPaths([file]);
+    m = r.media[0];
+    if (!m) throw new Error(r.errors[0] ?? 'Não consegui importar a música');
+  }
+  const mediaId = m.id;
+  const id = uid('c');
+  S().commit((p) => {
+    const mm = p.media.find((x) => x.id === mediaId);
+    if (!mm) return;
+    let t = (trackId && p.tracks.find((x) => x.id === trackId && x.kind === 'audio')) || p.tracks.find((x) => x.kind === 'audio' && /^(música|musica|music)/i.test(x.name));
+    if (!t) {
+      t = { id: uid('a'), kind: 'audio', name: 'Música', clips: [] };
+      p.tracks.push(t);
+    }
+    t.clips.push({ id, mediaId, start: Math.round(Math.max(0, at) * 1000) / 1000, in: 0, out: mm.duration, volume } as Clip);
+    t.clips.sort((a, b) => a.start - b.start);
+    p.audio = { ...(p.audio ?? {}), duck: true };
+  });
+  return id;
 }
 
 /**

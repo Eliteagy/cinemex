@@ -1,7 +1,7 @@
 // "Efeitos" tab of the left panel: sound effects, graphics templates and beat tools.
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../store';
-import { addSfx, autoSfx, detectBeats, sfxLibrary } from '../actions';
+import { addSfx, autoSfx, detectBeats, lyricCaptions, sfxLibrary } from '../actions';
 import { GRAPHICS, GRAPHIC_KINDS } from '../lib/graphics.js';
 import { mediaUrl, projectDuration } from '../lib/project';
 import { Icon } from './Icon';
@@ -133,6 +133,9 @@ function Beats() {
       <p>{beats ? `${beats} batidas marcadas na régua.` : 'Deteta as batidas da música da pista de áudio e marca-as na régua.'}</p>
       <button className="btn sm" style={{ width: '100%' }} onClick={() => void detectBeats().catch(fail)}>
         Detetar batidas
+      </button>
+      <button className="btn sm" style={{ width: '100%', marginTop: 6 }} title="Transcreve a música cantada e põe a letra como legendas karaoke (pista Letra)" onClick={() => void lyricCaptions().catch(fail)}>
+        Letra da música no ecrã
       </button>
       {beats > 0 && (
         <>

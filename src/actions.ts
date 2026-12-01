@@ -708,3 +708,31 @@ export async function generateVoice(req: VoiceRequest & { at?: number; captions?
     throw e;
   }
 }
+
+/**
+ * Lyric captions (idea from Eight Senses' beat-cut vlogs): the song on the music track is transcribed
+ * (local Whisper) and its words become karaoke captions on a "Letra" track of their own, so the
+ * speech captions stay as they are. Pairs with "Detetar batidas" + cuts on the beat.
+ */
+export async function lyricCaptions(opts: { clipId?: string; style?: string; language?: string; maxWords?: number } = {}) {
+  const p = S().project;
+  const audio = p.tracks.filter((t) => t.kind === 'audio' && !t.of && !/^(sfx|efeitos|voz)/i.test(t.name));
+  const clip = (opts.clipId ? audio.flatMap((t) => t.clips).find((c) => c.id === opts.clipId) : undefined) ?? audio.flatMap((t) => t.clips).filter((c) => c.mediaId).sort((a, b) => end(b) - b.start - (end(a) - a.start))[0];
+  if (!clip?.mediaId) throw new Error('Põe a música numa pista de áudio (Música) primeiro.');
+  const m = p.media.find((x) => x.id === clip.mediaId)!;
+  S().setStatus(`A ouvir a letra de ${m.name}…`, true);
+  const words = await ensureTranscript(m, { language: opts.language ?? 'auto' });
+  if (!words.length) throw new Error('Não encontrei letra cantada nesta música (é instrumental?).');
+  const caps = await window.ec.captionClips(clip, words, { style: opts.style ?? 'karaoke', maxWords: Math.max(1, Math.min(8, opts.maxWords ?? 4)) });
+  if (!caps.length) throw new Error('A letra não cai dentro do trecho usado da música.');
+  let id = S().project.tracks.find((t) => t.kind === 'video' && t.name === 'Letra')?.id;
+  if (!id) id = S().addTrack('text', 'Letra');
+  S().commit((pp) => {
+    const t = pp.tracks.find((x) => x.id === id)!;
+    t.clips = t.clips.filter((c) => !(c.start < end(clip) && end(c) > clip.start));
+    for (const c of caps) t.clips.push({ ...c, id: uid('c'), auto: false, y: c.y ?? 0.5 });
+    t.clips.sort((a, b) => a.start - b.start);
+  });
+  S().setStatus(`${caps.length} linhas da letra na pista Letra`);
+  return { lines: caps.length };
+}

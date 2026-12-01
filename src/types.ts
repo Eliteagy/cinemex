@@ -677,6 +677,9 @@ export interface EcBridge {
   openMusicFolder(): Promise<string>;
   renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number; engine?: 'remotion' | 'raea' }): Promise<{ file: string; cached: boolean; alpha: boolean; engine?: string }>;
   hasRaea(): Promise<boolean>;
+  imageTool(op: 'fundo' | 'editar' | 'luz' | 'capa' | 'animar', input: string, opts?: Record<string, unknown>): Promise<{ file: string; kind: 'image' | 'video'; media: Media | null }>;
+  imageCancel(): Promise<void>;
+  saveFrame(dataUrl: string): Promise<Media | null>;
   listBrands(): Promise<Record<string, BrandKit>>;
   saveBrand(id: string | null, kit: BrandKit): Promise<{ id: string; kit: BrandKit }>;
   deleteBrand(id: string): Promise<void>;

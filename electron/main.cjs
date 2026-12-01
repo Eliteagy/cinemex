@@ -16,6 +16,7 @@ const { generateMotions } = require('./motiongen.cjs');
 const youtube = require('./youtube.cjs');
 const earshot = require('./earshot.cjs');
 const { createBrandStore } = require('./brands.cjs');
+const imagetools = require('./imagetools.cjs');
 const { createReframeEngine } = require('./reframe.cjs');
 const { createModelStore } = require('./capmodels.cjs');
 const { createLearnStore } = require('./learn.cjs');
@@ -739,6 +740,34 @@ function handlers() {
     if (r.canceled || !r.filePaths[0]) return null;
     allow(r.filePaths[0]);
     return r.filePaths[0];
+  });
+  // Image tools (ArtCraft ideas): background, edit by text, relight, cover, animate.
+  let imgAbort = null;
+  ipcMain.handle('image:tool', async (_e, op, input, opts = {}) => {
+    if (!['fundo', 'editar', 'luz', 'capa', 'animar'].includes(op)) throw new Error('Ferramenta desconhecida');
+    if (!input || !allowed.has(norm(input))) throw new Error('Imagem não autorizada: importa-a primeiro');
+    imgAbort?.abort();
+    const ac = new AbortController();
+    imgAbort = ac;
+    try {
+      const r = await imagetools.runTool(op, input, path.join(app.getPath('pictures'), 'Cinemex'), opts, { signal: ac.signal });
+      const imp = await importPaths([r.file]);
+      return { ...r, media: imp.media[0] ?? null };
+    } finally {
+      if (imgAbort === ac) imgAbort = null;
+    }
+  });
+  ipcMain.handle('image:cancel', () => imgAbort?.abort());
+  // The viewer's frame as a PNG (source for the image tools).
+  ipcMain.handle('image:save-frame', async (_e, dataUrl) => {
+    const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+    if (!m || m[2].length > 40_000_000) throw new Error('Frame inválido');
+    const dir = path.join(app.getPath('pictures'), 'Cinemex');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `frame-${Date.now()}.${m[1] === 'png' ? 'png' : 'jpg'}`);
+    fs.writeFileSync(file, Buffer.from(m[2], 'base64'));
+    const imp = await importPaths([file]);
+    return imp.media[0] ?? null;
   });
   ipcMain.handle('lut:pick', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Escolher LUT', properties: ['openFile'], filters: [{ name: 'LUT 3D', extensions: ['cube'] }] });

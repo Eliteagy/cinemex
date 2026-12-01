@@ -388,6 +388,8 @@ export interface EditPack {
   progress: boolean;
   cta: string;
   effects: string[];
+  /** Transitions on the main track's cuts: 'flash-whip' = brightness flash and whip, alternating (Estilo Miami). */
+  cuts?: 'none' | 'flash-whip';
 }
 
 /** A background music track (electron/music.cjs). */
@@ -677,6 +679,7 @@ export interface EcBridge {
   openMusicFolder(): Promise<string>;
   renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number; engine?: 'remotion' | 'raea' }): Promise<{ file: string; cached: boolean; alpha: boolean; engine?: string }>;
   hasRaea(): Promise<boolean>;
+  trackMotion(sub: Project, x: number, y: number): Promise<{ fps: number; w: number; h: number; keys: { t: number; x: number; y: number; s: number }[] }>;
   imageTool(op: 'fundo' | 'editar' | 'luz' | 'capa' | 'animar', input: string, opts?: Record<string, unknown>): Promise<{ file: string; kind: 'image' | 'video'; media: Media | null }>;
   imageCancel(): Promise<void>;
   saveFrame(dataUrl: string): Promise<Media | null>;

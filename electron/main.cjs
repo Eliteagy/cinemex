@@ -272,6 +272,37 @@ function handlers() {
   });
   ipcMain.handle('motion:cancel', () => motionAbort?.abort());
   ipcMain.handle('motion:raea', () => Boolean(require('./motion.cjs').findRaea()));
+  // "Prender ao cenário": render the picture under the motion (sub-project from src/lib/trackrange.js),
+  // then follow the point with engine/track.py (OpenCV, in the matte venv).
+  ipcMain.handle('motion:track', async (e, sub, x, y) => {
+    const send = (msg) => !e.sender.isDestroyed() && e.sender.send('motion:progress', msg);
+    const px = Number(x);
+    const py = Number(y);
+    if (!sub || !Array.isArray(sub.tracks) || !(px >= 0 && px <= 1) || !(py >= 0 && py <= 1)) throw new Error('Pedido inválido');
+    for (const t of sub.tracks) for (const c of t.clips || []) if (c.mediaId) {
+      const m = (sub.media || []).find((mm) => mm.id === c.mediaId);
+      if (!m || !allowed.has(norm(m.path))) throw new Error('Média não autorizada');
+    }
+    // OpenCV from the matte venv (this profile's, else the main Cinemex one).
+    const { venvPython } = require('./bin.cjs');
+    const venvPy = [path.join(app.getPath('userData'), 'matte-venv'), path.join(app.getPath('appData'), 'Cinemex', 'matte-venv')].map(venvPython).find((p) => fs.existsSync(p));
+    if (!venvPy) throw new Error('Falta o motor de visão (usa uma vez "Recortar pessoa" para o instalar).');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmx-track-'));
+    try {
+      const file = path.join(dir, 'under.mp4');
+      send({ stage: 'render', progress: 0, note: 'A preparar o vídeo por baixo…' });
+      await runExport(sub, file, { encoder: 'libx264', quality: 'leve', onProgress: (p) => send({ stage: 'render', progress: 0.7 * (Number(p?.progress ?? p) || 0) }) });
+      send({ stage: 'render', progress: 0.75, note: 'A seguir o ponto…' });
+      const out = await new Promise((res, rej) =>
+        require('node:child_process').execFile(venvPy, ['-E', '-P', path.join(__dirname, '..', 'engine', 'track.py'), file, String(px), String(py)], { windowsHide: true, timeout: 600_000, maxBuffer: 16 * 1024 * 1024 }, (err, o, se) => (err ? rej(new Error(`Seguir: ${String(se || err.message).trim().split('\n').pop()}`)) : res(String(o)))),
+      );
+      const j = JSON.parse(out);
+      if (j.error) throw new Error(j.error);
+      return j;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
   let motionGenAbort = null;
   ipcMain.handle('motion:generate', async (e, request, opts = {}) => {
     motionGenAbort?.abort();

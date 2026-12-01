@@ -9,6 +9,7 @@ export const MUSIC = ['off', 'auto', 'calma', 'media', 'forte'];
 export const BUILTIN_PACKS = {
   vitor: { label: 'Vitor (imobiliário)', captionModel: 'vitor', keywordAI: true, punch: 0.1, sfx: true, music: 'calma', broll: true, progress: false, cta: 'Fala comigo', effects: [] },
   palestra: { label: 'Palestra', captionModel: 'duas-linhas', keywordAI: true, punch: 0.15, sfx: true, music: 'forte', broll: false, progress: true, cta: 'Segue para mais', effects: [] },
+  miami: { label: 'Estilo Miami', captionModel: 'miami', keywordAI: true, punch: 0.12, sfx: true, music: 'off', broll: false, progress: false, cta: '', effects: [], cuts: 'flash-whip' },
   imovel: { label: 'Imóvel', captionModel: 'atras-cor', keywordAI: true, punch: 0.08, sfx: false, music: 'calma', broll: true, progress: false, cta: 'Marca a tua visita', effects: [] },
 };
 
@@ -31,6 +32,7 @@ export function validatePack(raw) {
     broll: raw.broll === true,
     progress: raw.progress === true,
     cta: txt(raw.cta, 80),
+    ...(raw.cuts === 'flash-whip' ? { cuts: 'flash-whip' } : {}),
     effects: Array.isArray(raw.effects) ? [...new Set(raw.effects.filter((e) => typeof e === 'string' && /^e-[a-z0-9-]{1,48}$/.test(e)))].slice(0, 5) : [],
   };
 }

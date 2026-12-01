@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('ec', {
   },
   cancelMotion: () => ipcRenderer.invoke('motion:cancel'),
   hasRaea: () => ipcRenderer.invoke('motion:raea'),
+  trackMotion: (sub, x, y) => ipcRenderer.invoke('motion:track', sub, x, y),
   imageTool: (op, input, opts) => ipcRenderer.invoke('image:tool', op, input, opts),
   imageCancel: () => ipcRenderer.invoke('image:cancel'),
   saveFrame: (dataUrl) => ipcRenderer.invoke('image:save-frame', dataUrl),

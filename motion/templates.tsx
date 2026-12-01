@@ -314,10 +314,88 @@ export function MapaPin(raw: MapaProps) {
   );
 }
 
+// ---------- Néon (cursive neon sign: tubes switch on with a flicker, then a soft buzz) ----------
+export interface NeonProps extends Base { text?: string; text2?: string; tilt?: number; flicker?: boolean; size?: number }
+export function Neon(raw: NeonProps) {
+  const p = withBase({ text: 'Dale!', text2: '', color: '#FF4FD8', font: 'Neonderthaw', tilt: -6, flicker: true, size: 1, entrance: 'nenhuma', exit: 'desvanecer', ...raw });
+  const { u } = useUnit();
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = f / fps;
+  // Switching on: a few hard blinks in the first 0.45 s, then on; afterwards rare short dips (buzz).
+  const blinks = [0.06, 0.12, 0.2, 0.27, 0.36];
+  let on = t > 0.45 ? 1 : blinks.filter((b) => t > b).length % 2 ? 1 : 0.15;
+  if (p.flicker && t > 0.45) {
+    const k = Math.floor(t * 12);
+    if (random(`n${k}`) > 0.94) on = 0.55 + 0.3 * random(`m${k}`);
+  }
+  const c = p.color;
+  const glow = (a: number) =>
+    [`0 0 ${0.25 * u}px rgba(255,255,255,${0.9 * a})`, `0 0 ${0.9 * u}px ${rgba(c, a)}`, `0 0 ${2.2 * u}px ${rgba(c, 0.9 * a)}`, `0 0 ${4.5 * u}px ${rgba(c, 0.7 * a)}`, `0 0 ${9 * u}px ${rgba(c, 0.5 * a)}`].join(', ');
+  const line = (txt: string, size: number, i: number) => (
+    <div key={i} style={{ position: 'relative', fontFamily: `'${p.font}', 'Great Vibes', cursive`, fontSize: size * u * p.size, lineHeight: 1.05, whiteSpace: 'nowrap' }}>
+      <span style={{ position: 'absolute', inset: 0, color: shade(c, -0.55), opacity: 0.5 }}>{txt}</span>
+      <span style={{ position: 'relative', color: shade(c, 0.75), opacity: on, textShadow: glow(on) }}>{txt}</span>
+    </div>
+  );
+  return (
+    <Stage p={p} style={{ textAlign: 'center' }}>
+      <div style={{ transform: `rotate(${p.tilt}deg)`, filter: `drop-shadow(0 0 ${3 * u}px ${rgba(c, 0.35 * on)})` }}>
+        {line(p.text, 22, 0)}
+        {p.text2 ? line(p.text2, 15, 1) : null}
+      </div>
+    </Stage>
+  );
+}
+
+// ---------- Retro anos 80 (outrun: striped chrome number + a line over it) ----------
+export interface RetroProps extends Base { big?: string; top?: string; color2?: string; topFont?: string }
+export function Retro(raw: RetroProps) {
+  const p = withBase({ big: '305', top: 'Welcome to the', color: '#FF2BD6', color2: '#7B2BFF', font: 'Kanit', topFont: 'Georgia', entrance: 'nenhuma', ...raw });
+  const { u, W } = useUnit();
+  const a = useProgress(0, 0.55, 'apple_out');
+  const top = useProgress(0.35, 0.5, 'apple_out');
+  const f = useCurrentFrame();
+  const slide = (f * 0.6) % 100;
+  const size = Math.min(34 * u, (W * 0.9) / Math.max(2, p.big.length * 0.62));
+  return (
+    <Stage p={p} style={{ textAlign: 'center' }}>
+      <div style={{ position: 'relative', transform: `scale(${1.35 - 0.35 * a})`, opacity: a, filter: `blur(${(1 - a) * 1.5 * u}px)` }}>
+        <div
+          style={{
+            fontFamily: `'${p.font}', 'Arial Black', sans-serif`,
+            fontStyle: 'italic',
+            fontWeight: 900,
+            fontSize: size,
+            lineHeight: 0.95,
+            letterSpacing: '-0.02em',
+            backgroundImage: `repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 ${0.95 * u}px, rgba(10,0,30,0.55) ${0.95 * u}px ${1.5 * u}px), linear-gradient(180deg, ${shade(p.color, 0.45)} 0%, ${p.color} 48%, ${p.color2} 100%)`,
+            backgroundSize: `100% ${30 * u}px, 100% 100%`,
+            backgroundPosition: `0 ${slide}%, 0 0`,
+            WebkitBackgroundClip: 'text',
+            backgroundClip: 'text',
+            color: 'transparent',
+            WebkitTextStroke: `${0.25 * u}px ${shade(p.color, 0.5)}`,
+            filter: `drop-shadow(0 0 ${1.5 * u}px ${rgba(p.color, 0.8)}) drop-shadow(0 0 ${4 * u}px ${rgba(p.color2, 0.6)})`,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {p.big}
+        </div>
+        {p.top ? (
+          <div style={{ position: 'absolute', left: '50%', top: '38%', transform: `translate(-50%, -50%) translateY(${(1 - top) * 2 * u}px)`, opacity: top, fontFamily: `'${p.topFont}', 'Cormorant Garamond', serif`, fontSize: 7 * u, fontWeight: 600, color: p.textColor, whiteSpace: 'nowrap', textShadow: `0 ${0.3 * u}px ${1.2 * u}px rgba(0,0,0,0.6)` }}>
+            {p.top}
+          </div>
+        ) : null}
+      </div>
+    </Stage>
+  );
+}
+
 // ---------- Registry ----------
 export type FieldType = 'text' | 'longtext' | 'color' | 'number' | 'select' | 'bool';
 export interface Field { k: string; label: string; type: FieldType; options?: [string, string][]; min?: number; max?: number; step?: number }
-export type MotionCategory = 'IA' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
+export type MotionCategory = 'IA' | 'Néon e retro' | 'Títulos' | 'Lower thirds' | 'Números' | 'Imobiliário' | 'Ícones' | 'Setas' | 'CTA' | 'Transições';
 export interface MotionTemplate {
   id: string;
   label: string;
@@ -335,7 +413,7 @@ const EASE_OPTS: [string, string][] = [['apple_out', 'Apple'], ['apple', 'Apple 
 export const COMMON: Field[] = [
   { k: 'color', label: 'Cor principal', type: 'color' },
   { k: 'textColor', label: 'Cor do texto', type: 'color' },
-  { k: 'font', label: 'Fonte', type: 'select', options: [['Montserrat', 'Montserrat'], ['Segoe UI Variable Display', 'Segoe UI'], ['Bahnschrift', 'Bahnschrift'], ['Georgia', 'Georgia'], ['Great Vibes', 'Great Vibes']] },
+  { k: 'font', label: 'Fonte', type: 'select', options: [['Montserrat', 'Montserrat'], ['Segoe UI Variable Display', 'Segoe UI'], ['Bahnschrift', 'Bahnschrift'], ['Georgia', 'Georgia'], ['Great Vibes', 'Great Vibes'], ['Neonderthaw', 'Néon (Neonderthaw)'], ['Monoton', 'Retro (Monoton)'], ['Kanit', 'Kanit Black Italic']] },
   { k: 'entrance', label: 'Entrada', type: 'select', options: ENTRANCES },
   { k: 'exit', label: 'Saída', type: 'select', options: EXITS },
   { k: 'ease', label: 'Ease', type: 'select', options: EASE_OPTS },
@@ -358,6 +436,8 @@ export const TEMPLATES: MotionTemplate[] = [
   { id: 'logo', label: 'Logo reveal', category: 'Títulos', component: LogoReveal as never, dur: 3, defaults: { text: 'ELITE', tagline: 'AGENCY', entrance: 'nenhuma' }, fields: [T('text', 'Marca'), T('tagline', 'Assinatura')] },
   { id: 'transicao', label: 'Transição de luz', category: 'Transições', component: Transicao as never, dur: 1, defaults: { kind: 'luz', entrance: 'nenhuma', exit: 'nenhuma' }, fields: [{ k: 'kind', label: 'Tipo', type: 'select', options: [['luz', 'Light leak'], ['whip', 'Whip'], ['flash', 'Flash']] }] },
   { id: 'custom', label: 'Motion em código', category: 'IA', component: CustomMotion as never, dur: 3, defaults: { code: CUSTOM_EXAMPLE, text: 'Olá' }, fields: [{ k: 'text', label: 'Texto', type: 'text' }] },
+  { id: 'neon', label: 'Néon', category: 'Néon e retro', component: Neon as never, dur: 3, defaults: { text: 'Dale!', text2: '', color: '#FF4FD8', font: 'Neonderthaw', tilt: -6, flicker: true, size: 1, entrance: 'nenhuma', exit: 'desvanecer' }, fields: [T('text', 'Texto'), T('text2', 'Segunda linha'), { k: 'tilt', label: 'Inclinação', type: 'number', min: -30, max: 30, step: 1 }, { k: 'size', label: 'Tamanho', type: 'number', min: 0.3, max: 3, step: 0.05 }, { k: 'flicker', label: 'Tremeluzir', type: 'bool' }] },
+  { id: 'retro', label: 'Retro anos 80', category: 'Néon e retro', component: Retro as never, dur: 3, defaults: { big: '305', top: 'Welcome to the', color: '#FF2BD6', color2: '#7B2BFF', font: 'Kanit', topFont: 'Georgia', entrance: 'nenhuma' }, fields: [T('big', 'Texto grande'), T('top', 'Linha por cima'), { k: 'color2', label: 'Cor 2 (gradiente)', type: 'color' }, { k: 'topFont', label: 'Fonte da linha', type: 'select', options: [['Georgia', 'Georgia'], ['Cormorant Garamond Medium', 'Cormorant'], ['Great Vibes', 'Great Vibes'], ['Neonderthaw', 'Néon']] }] },
   { id: 'mapa', label: 'Mapa com pin', category: 'Imobiliário', component: MapaPin as never, dur: 3.5, defaults: { place: 'Setúbal', detail: 'a 40 min de Lisboa', entrance: 'desvanecer' }, fields: [T('place', 'Local'), T('detail', 'Detalhe')] },
 ];
 

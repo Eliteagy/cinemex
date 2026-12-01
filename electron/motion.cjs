@@ -107,7 +107,9 @@ function createMotion(userData) {
     if (fs.existsSync(file) && fs.statSync(file).size > 0) return { file, cached: true, alpha, engine: 'cache' };
     // raea (GPU, no browser) when chosen and installed; any failure falls back to Remotion.
     // Motions written as code stay on Remotion (they are compiled in the page with sucrase).
-    if (engine === 'raea' && m.tpl !== 'custom' && findRaea()) {
+    // raea draws with the PC's installed fonts only: motions using the shipped fonts stay on Remotion.
+    const shipped = ['neon', 'retro'].includes(m.tpl) || ['Neonderthaw', 'Monoton', 'Kanit', 'Great Vibes'].includes(String(m.props.font || ''));
+    if (engine === 'raea' && m.tpl !== 'custom' && !shipped && findRaea()) {
       try {
         await renderRaea(m, file, alpha, { onProgress, signal });
         return { file, cached: false, alpha, engine: 'raea' };

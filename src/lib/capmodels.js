@@ -65,6 +65,15 @@ export const BUILTIN_MODELS = {
     back: { font: 'Cormorant Garamond Medium', color: '#E8D08A', width: 0.9, maxSize: 0.14, lift: 0.55 },
     front: { font: 'Cormorant Garamond Medium', color: '#FFFFFF', size: 0.034, drop: 1.3 },
   },
+  miami: {
+    label: 'Miami (palavra serifada + palavra grande)',
+    kind: 'editorial',
+    maxWords: 1,
+    every: 4,
+    back: { font: 'Inter Black', color: '#FFFFFF', width: 0.9, maxSize: 0.12, lift: 1.6 },
+    front: { font: 'Cormorant Garamond Medium', color: '#FFFFFF', size: 0.05, drop: 2.2 },
+    accent: { color: '#39E639', numbers: true, words: ['dinheiro', 'money', 'euros', 'mil', 'milhões', 'lucro', 'rico', 'riqueza', 'investimento', 'vendido'] },
+  },
   'duas-linhas': {
     label: 'Duas linhas atrás',
     kind: 'duas-linhas',

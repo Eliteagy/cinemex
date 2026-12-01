@@ -4,13 +4,19 @@ import { AbsoluteFill, continueRender, delayRender, getRemotionEnvironment, stat
 
 // Fonts shipped with the motions (OFL): when rendering, headless Chromium does not see the user's
 // installed fonts, so they are loaded from motion/public/fonts. The app's Player uses the system ones.
-const FONTS: [string, string][] = [['Montserrat', 'fonts/Montserrat.ttf'], ['Great Vibes', 'fonts/GreatVibes.ttf']];
+const FONTS: [string, string, FontFaceDescriptors?][] = [
+  ['Montserrat', 'fonts/Montserrat.ttf', { weight: '100 900' }],
+  ['Great Vibes', 'fonts/GreatVibes.ttf'],
+  ['Neonderthaw', 'fonts/Neonderthaw-Regular.ttf'],
+  ['Monoton', 'fonts/Monoton-Regular.ttf'],
+  ['Kanit', 'fonts/Kanit-BlackItalic.ttf', { weight: '900', style: 'italic' }],
+];
 function useRenderFonts() {
   const rendering = getRemotionEnvironment().isRendering;
   const [handle] = useState(() => (rendering ? delayRender('fonts') : null));
   useEffect(() => {
     if (handle === null) return;
-    Promise.all(FONTS.map(([fam, file]) => new FontFace(fam, `url(${staticFile(file)})`, { weight: '100 900' }).load().then((f) => document.fonts.add(f))))
+    Promise.all(FONTS.map(([fam, file, d]) => new FontFace(fam, `url(${staticFile(file)})`, d ?? {}).load().then((f) => document.fonts.add(f))))
       .catch(() => undefined)
       .finally(() => continueRender(handle));
   }, [handle]);

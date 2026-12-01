@@ -5,6 +5,7 @@ import { importPaths } from './actions';
 import { end } from './lib/project';
 import { COMMON, TEMPLATES, templateById } from '../motion/templates';
 import { checkMotionCode, SCOPE_NAMES } from '../motion/custom';
+import { pinKeyframes, underProject } from './lib/trackrange.js';
 import type { Clip, MotionSpec } from './types';
 
 const st = useEditor.getState;
@@ -75,4 +76,34 @@ export function motionCatalogue() {
       kit: 'Stage({p: withBase(p)}) posiciona (p.x, p.y 0..1), escala e faz entrada/saída; useProgress(from, len, ease) 0..1; glass(u, cor) placa de vidro; metal(cor) texto metálico; rgba(hex, a); shade(hex, k).',
     },
   };
+}
+
+/**
+ * "Prender ao cenário": the motion's point (its x, y) follows the picture under it, like a sign fixed
+ * in the scene. The picture under the clip is rendered and tracked (electron main, engine/track.py);
+ * the path becomes px / py / scale keyframes of the motion clip. Keep the motion inside one shot.
+ */
+export async function pinMotion(clipId: string, opts: { scale?: boolean } = {}) {
+  const s = st();
+  const clip = s.project.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
+  if (!clip?.motion) throw new Error('Escolhe um motion que já esteja na timeline.');
+  const t = templateById(clip.motion.tpl);
+  const x0 = Number(clip.motion.props.x ?? t?.defaults.x ?? 0.5);
+  const y0 = Number(clip.motion.props.y ?? t?.defaults.y ?? 0.5);
+  const { project } = underProject(s.project, clipId);
+  s.setStatus('A seguir o cenário por baixo do motion…', true);
+  const r = await window.ec.trackMotion(project, x0, y0);
+  const keys = pinKeyframes(r.keys, x0, y0, { scale: opts.scale !== false });
+  const rest = Object.fromEntries(Object.entries(clip.keyframes ?? {}).filter(([k]) => !['px', 'py', 'scale'].includes(k)));
+  st().updateClip(clipId, { keyframes: { ...rest, ...keys } });
+  st().setStatus(`Motion preso ao cenário (${r.keys.length} pontos). Vê no Editar.`);
+  return { keys: r.keys.length };
+}
+
+/** Removes the pinning (the motion stays where it was drawn). */
+export function unpinMotion(clipId: string) {
+  const clip = st().project.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
+  if (!clip) return;
+  const rest = Object.fromEntries(Object.entries(clip.keyframes ?? {}).filter(([k]) => !['px', 'py', 'scale'].includes(k)));
+  st().updateClip(clipId, { keyframes: rest });
 }

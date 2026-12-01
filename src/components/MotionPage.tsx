@@ -8,21 +8,24 @@ import { Player, Thumbnail } from '@remotion/player';
 import { FrameCtl, MotionFrame, type Box as GBox } from './MotionFrame';
 import { checkMotionCode } from '../../motion/custom';
 import { useEditor } from '../store';
-import { applyMotion, cleanSpec, motionEngine, renderMotion } from '../motionActions';
+import { applyMotion, cleanSpec, motionEngine, pinMotion, renderMotion, unpinMotion } from '../motionActions';
 import { fmtTime } from '../lib/project';
 import { motionHide } from '../engine/player';
 import { Viewer } from './Viewer';
 import { Box } from './Pages';
 import { Icon } from './Icon';
 import { MotionView } from '../../motion/view';
+import { loadMotionFonts } from '../../motion/fonts';
+
+void loadMotionFonts();
 import { COMMON, TEMPLATES, templateById, type Field, type MotionCategory, type MotionTemplate } from '../../motion/templates';
 import type { BrandKit, MotionGenResult, MotionSpec } from '../types';
 import { BrandBar } from './BrandBar';
 
 const st = useEditor.getState;
 /** Size of each template in the 16:9 library tiles (graphics scale from the shorter side). */
-const THUMB_SCALE: Record<string, number> = { titulo: 1.25, lower: 1.5, lista: 1.4, icones: 1.35, logo: 1.2, mapa: 1.15, seta: 1.6, cta: 1.6, progresso: 1, transicao: 1, contador: 1.6, cartao: 1.6 };
-const CATS: ('Todos' | MotionCategory)[] = ['Todos', 'IA', 'Títulos', 'Lower thirds', 'Números', 'Imobiliário', 'Ícones', 'Setas', 'CTA', 'Transições'];
+const THUMB_SCALE: Record<string, number> = { neon: 1.1, retro: 1.0, titulo: 1.25, lower: 1.5, lista: 1.4, icones: 1.35, logo: 1.2, mapa: 1.15, seta: 1.6, cta: 1.6, progresso: 1, transicao: 1, contador: 1.6, cartao: 1.6 };
+const CATS: ('Todos' | MotionCategory)[] = ['Todos', 'IA', 'Néon e retro', 'Títulos', 'Lower thirds', 'Números', 'Imobiliário', 'Ícones', 'Setas', 'CTA', 'Transições'];
 type Mode = 'video' | 'cena';
 
 /** The motion being edited: a template, its props, length, and the timeline clip it came from (if any). */
@@ -69,7 +72,7 @@ export function MotionPage() {
   // Selecting a motion clip on the timeline opens it here.
   const selClip = useMemo(() => tracks.flatMap((t) => t.clips).find((c) => c.id === selected && c.motion), [tracks, selected]);
   useEffect(() => {
-    if (selClip?.motion && selClip.id !== draft.clipId) setDraft({ ...selClip.motion, props: { ...selClip.motion.props }, clipId: selClip.id });
+    if (selClip?.motion && selClip.id !== draft.clipId) setDraft({ ...selClip.motion, props: { ...(templateById(selClip.motion.tpl)?.defaults ?? {}), ...selClip.motion.props }, clipId: selClip.id });
   }, [selClip, draft.clipId]);
   // While a clip is edited, the viewer hides its rendered file (the live preview is drawn instead).
   useEffect(() => {
@@ -441,7 +444,7 @@ function FieldRow({ f, value, onChange }: { f: Field; value: unknown; onChange: 
 }
 
 function Props({ tpl, draft, mode, onProps, onDur }: { tpl: MotionTemplate; draft: Draft; mode: Mode; onProps: (p: Record<string, unknown>) => void; onDur: (d: number) => void }) {
-  const val = (k: string) => draft.props[k] ?? (COMMON_DEFAULTS as Record<string, unknown>)[k];
+  const val = (k: string) => draft.props[k] ?? tpl.defaults[k] ?? (COMMON_DEFAULTS as Record<string, unknown>)[k];
   return (
     <div className="mo-props">
       {tpl.fields.map((f) => <FieldRow key={f.k} f={f} value={val(f.k)} onChange={(v) => onProps({ [f.k]: v })} />)}
@@ -561,9 +564,41 @@ function Apply({ draft, mode, props, onDone }: { draft: Draft; mode: Mode; props
           Exportar cena (MP4)
         </button>
       )}
+      {draft.clipId && <PinButtons clipId={draft.clipId} busy={Boolean(busy)} setBusy={setBusy} />}
       {draft.clipId && (
         <button className="btn ghost" onClick={() => (st().select(null), (motionHide.id = ''))}>
           Novo motion
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Pin the motion to the scene (track the picture under it) or release it. */
+function PinButtons({ clipId, busy, setBusy }: { clipId: string; busy: boolean; setBusy: (s: string | null) => void }) {
+  const pinned = useEditor((s) => Boolean(s.project.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId)?.keyframes?.px?.length));
+  return (
+    <div className="mo-row2">
+      <button
+        className="btn"
+        disabled={busy}
+        title="O motion acompanha o cenário por baixo (como um letreiro preso no céu). Mantém-no dentro de um só plano."
+        onClick={async () => {
+          setBusy('A seguir o cenário…');
+          try {
+            await pinMotion(clipId);
+          } catch (e) {
+            st().setStatus((e as Error).message);
+          } finally {
+            setBusy(null);
+          }
+        }}
+      >
+        {pinned ? 'Seguir de novo' : 'Prender ao cenário'}
+      </button>
+      {pinned && (
+        <button className="btn ghost" disabled={busy} onClick={() => (unpinMotion(clipId), st().setStatus('Motion solto do cenário.'))}>
+          Soltar
         </button>
       )}
     </div>

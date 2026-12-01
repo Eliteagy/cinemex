@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Player, type PlayerRef } from '@remotion/player';
 import { MotionView } from '../motion/view';
+import { loadMotionFonts } from '../motion/fonts';
+
+void loadMotionFonts();
 
 interface Spec {
   tpl: string;

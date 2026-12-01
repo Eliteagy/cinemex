@@ -8,7 +8,7 @@ import { useEditor } from './store';
 import { useTl } from './tlstyle';
 import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
-import { applyMotion, motionCatalogue } from './motionActions';
+import { applyMotion, motionCatalogue, pinMotion, unpinMotion } from './motionActions';
 import { templateById } from '../motion/templates';
 import { applyEditPack } from './packs';
 import { generateVoice } from './actions';
@@ -737,6 +737,14 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const tpl = s(a.template) ?? '';
       const r = await applyMotion({ tpl, props, dur: n(a.duration) ?? templateById(tpl)?.dur ?? 3 }, { start: n(a.start), scene: a.scene === true });
       return { clip_id: r.clipId, file: r.file };
+    }
+    case 'pin_motion': {
+      const id = s(a.clip_id) ?? '';
+      if (a.unpin === true) {
+        unpinMotion(id);
+        return { clip_id: id, pinned: false };
+      }
+      return { clip_id: id, pinned: true, ...(await pinMotion(id, { scale: a.scale !== false })) };
     }
     case 'update_motion': {
       const id = s(a.clip_id) ?? '';

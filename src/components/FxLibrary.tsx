@@ -7,6 +7,8 @@ import { mediaUrl, projectDuration } from '../lib/project';
 import { Icon } from './Icon';
 import { GENERATORS, GEN_KINDS } from '../lib/generators.js';
 import type { SfxItem } from '../types';
+import { SHAKES, SHAKE_IDS } from '../lib/shakes.js';
+import { applyShake } from '../shakeActions';
 
 const st = useEditor.getState;
 const fail = (e: unknown) => st().setStatus((e as Error).message);
@@ -69,6 +71,33 @@ function Sounds() {
         Swoosh em todos os cortes
       </button>
       <p className="panel-sub">SFX Kit (wyzowl, CC0): livre para uso comercial, sem créditos.</p>
+    </div>
+  );
+}
+
+/** Camera shakes at a cut (src/lib/shakes.js): on the selected clip / the one under the playhead, or every cut. */
+function Shakes() {
+  const [blur, setBlur] = useState(true);
+  const [all, setAll] = useState(false);
+  return (
+    <div className="card">
+      <h4>Tremores de câmara</h4>
+      <p>O tremor entra no início do clip (no corte). {all ? 'Em todos os cortes da pista principal.' : 'No clip selecionado ou debaixo da cabeça de leitura.'}</p>
+      <div className="fx-cats shakes">
+        {SHAKE_IDS.map((id) => (
+          <button key={id} onClick={() => void applyShake(id, { allCuts: all, blur }).catch(fail)}>
+            {SHAKES[id]!.label}
+          </button>
+        ))}
+      </div>
+      <label className="row-label">
+        <span>Desfoque de movimento</span>
+        <input type="checkbox" checked={blur} onChange={(e) => setBlur(e.target.checked)} />
+      </label>
+      <label className="row-label">
+        <span>Em todos os cortes</span>
+        <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
+      </label>
     </div>
   );
 }
@@ -181,6 +210,7 @@ export function FxLibrary() {
   return (
     <>
       <Generators />
+      <Shakes />
       <Graphics />
       <Sounds />
       <Beats />

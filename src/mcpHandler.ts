@@ -9,6 +9,7 @@ import { useTl } from './tlstyle';
 import { TL_STYLE_NAMES, isTlStyle } from './lib/tlstyles.js';
 import { runRecipe } from './effectRecipes';
 import { applyMotion, motionCatalogue, pinMotion, unpinMotion } from './motionActions';
+import { applyShake } from './shakeActions';
 import { templateById } from '../motion/templates';
 import { applyEditPack } from './packs';
 import { generateVoice } from './actions';
@@ -729,6 +730,8 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const out = await makeShorts(clips, { mediaId: m.id, outDir, style: s(a.style) ?? 'felipe', reframe: 'face', cards: true, preset: '9:16', gpu: true });
       return { video: r.file, folder: outDir, shorts: (out ?? []).map((x) => ({ file: x.file, project: x.project, hook: x.hook, score: x.score })) };
     }
+    case 'add_shake':
+      return applyShake(s(a.shake) ?? '', { clipId: s(a.clip_id), allCuts: a.all_cuts === true, blur: a.blur !== false });
     case 'set_caption_motion': {
       const anim = s(a.anim) ?? '';
       if (!ANIMS.includes(anim)) throw new Error(`anim: ${ANIMS.join(', ')}`);

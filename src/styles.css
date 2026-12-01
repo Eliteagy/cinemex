@@ -2004,3 +2004,4 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .vc-score b { font: 700 40px/1 var(--num); }
 .vc-score.good b { color: #30d158; } .vc-score.mid b { color: #ffd60a; } .vc-score.bad b { color: #ff6b6b; }
 .vc-caption { white-space: pre-wrap; padding: 8px; border-radius: 6px; background: var(--bg-2); margin: 0; }
+.fx-cats.shakes button { flex: 1 1 30%; }

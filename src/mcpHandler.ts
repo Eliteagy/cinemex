@@ -181,6 +181,8 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
         patch.genColor = s(a.solid_color)!.toUpperCase();
       }
       for (const k of ['volume', 'y', 'size'] as const) if (n(a[k]) !== undefined) patch[k] = n(a[k]);
+      for (const [k, key] of [['frame_x', 'frameX'], ['frame_y', 'frameY']] as const)
+        if (n(a[k]) !== undefined) patch[key] = Math.max(-1, Math.min(1, n(a[k])!)) || undefined;
       if (n(a.orient) !== undefined) {
         const o = (((Math.round(n(a.orient)! / 90) * 90) % 360) + 360) % 360;
         patch.orient = o || undefined;
@@ -249,14 +251,14 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const id = String(a.clip_id);
       const time = n(a.time) ?? S().playhead;
       let count = 0;
-      for (const prop of ['zoom', 'x', 'y', 'rotate', 'opacity'] as const) {
+      for (const prop of ['zoom', 'x', 'y', 'rotate', 'opacity', 'px', 'py', 'scale'] as const) {
         const v = n(a[prop]);
         if (v !== undefined) {
           S().setKeyframe(id, prop, time, v);
           count++;
         }
       }
-      if (!count) throw new Error('Indica zoom, x, y, rotate ou opacity');
+      if (!count) throw new Error('Indica zoom, x, y, rotate, opacity, px, py ou scale');
       return { ok: true };
     }
     case 'animate_clip': {

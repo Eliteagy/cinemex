@@ -462,7 +462,7 @@ function VideoTab({ clip, media, open, toggle }: { clip: Clip; media: Media; ope
       <Unavailable title="Estabilização" />
       <Unavailable title="Correção de Lente" />
 
-      <Section id="scaling" title="Retime e Escala" on={clip.fit === 'fit' || Boolean(clip.orient)} open={open('scaling')} onToggle={toggle} onReset={() => st().updateClip(clip.id, { fit: 'fill', orient: undefined })}>
+      <Section id="scaling" title="Retime e Escala" on={clip.fit === 'fit' || Boolean(clip.orient) || Boolean(clip.frameX) || Boolean(clip.frameY)} open={open('scaling')} onToggle={toggle} onReset={() => st().updateClip(clip.id, { fit: 'fill', orient: undefined, frameX: undefined, frameY: undefined })}>
         <Row label="Escala" onReset={() => st().updateClip(clip.id, { fit: 'fill' })}>
           <select className="select ri-select" value={clip.fit === 'fit' ? 'fit' : 'fill'} onChange={(e) => st().updateClip(clip.id, { fit: e.target.value as 'fill' | 'fit' })} aria-label="Escala">
             <option value="fill">Preencher (cortar)</option>
@@ -478,6 +478,16 @@ function VideoTab({ clip, media, open, toggle }: { clip: Clip; media: Media; ope
             ))}
           </div>
         </Row>
+        {clip.fit !== 'fit' && (
+          <>
+            <Row label="Enquadrar ↔" onReset={() => st().updateClip(clip.id, { frameX: undefined })}>
+              <input className="range" type="range" min={-1} max={1} step={0.01} value={clip.frameX ?? 0} aria-label="Enquadrar na horizontal" title="Que parte do plano aparece quando é cortado (ex. 16:9 num vídeo 9:16)" onChange={(e) => st().updateClip(clip.id, { frameX: Number(e.target.value) || undefined })} />
+            </Row>
+            <Row label="Enquadrar ↕" onReset={() => st().updateClip(clip.id, { frameY: undefined })}>
+              <input className="range" type="range" min={-1} max={1} step={0.01} value={clip.frameY ?? 0} aria-label="Enquadrar na vertical" onChange={(e) => st().updateClip(clip.id, { frameY: Number(e.target.value) || undefined })} />
+            </Row>
+          </>
+        )}
       </Section>
 
       <Section id="ease" title="Interpolação dos Keyframes" on={false} open={open('ease')} onToggle={toggle}>

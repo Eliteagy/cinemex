@@ -158,3 +158,12 @@ test('brightness flash: peaks at the cut, gone at the window edge, geq only on t
   assert.match(fc, /geq=r='clip\(r\(X,Y\)\*\(1\+0\.83\*/);
   assert.match(fc, /enable='between\(t,0,0\.1333\)'/);
 });
+
+test('reframe: frameX/frameY pick which part of a filled clip shows (16:9 in 9:16)', () => {
+  const p = (c) => ({ canvas: { w: 1080, h: 1920, fps: 30 }, media: [{ id: 'm', path: 'a.mp4', kind: 'video', duration: 10, hasAudio: false }], tracks: [{ id: 'v1', kind: 'video', clips: [{ id: 'c', mediaId: 'm', start: 0, in: 0, out: 2, ...c }] }] });
+  const fc = (c) => buildExport(p(c), 'o.mp4').args.find((a) => a.includes('[base0]'));
+  assert.match(fc({}), /crop=1080:1920,/);
+  assert.ok(fc({ frameX: -0.6 }).includes('crop=1080:1920:(iw-1080)*0.2:(ih-1920)*0.5'));
+  assert.ok(fc({ frameX: 5 }).includes('(iw-1080)*1:'));
+  assert.doesNotMatch(fc({ fit: 'fit', frameX: -1 }), /iw-1080/);
+});

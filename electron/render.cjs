@@ -1111,7 +1111,11 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
         if (c.fit === 'fit') {
           chain.push(`scale=${W}:${H}:force_original_aspect_ratio=decrease`);
           if (keyed) chain.push(`pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black`);
-        } else chain.push(`scale=${W}:${H}:force_original_aspect_ratio=increase`, `crop=${W}:${H}`);
+        } else {
+          // Reframe (clip.frameX/Y, -1..1): which part of the overflow shows, same as the viewer.
+          const fr = (v) => fx(0.5 + Math.max(-1, Math.min(1, Number(v) || 0)) / 2);
+          chain.push(`scale=${W}:${H}:force_original_aspect_ratio=increase`, c.frameX || c.frameY ? `crop=${W}:${H}:(iw-${W})*${fr(c.frameX)}:(ih-${H})*${fr(c.frameY)}` : `crop=${W}:${H}`);
+        }
         chain.push('setsar=1');
         // Framing only (no grade): person mattes go through the same scale/crop/zoom as the clip.
         const geo = [...chain];

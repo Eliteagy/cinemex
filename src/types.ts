@@ -286,6 +286,9 @@ export interface Clip {
   fit?: 'fill' | 'fit';
   /** Source orientation, degrees counter-clockwise like Resolve's rotation (0, 90, 180, 270): footage shot sideways. Applied before framing. */
   orient?: 0 | 90 | 180 | 270;
+  /** Reframe a filled clip (Resolve's Pan/Tilt on a crop): which part of a wider/taller picture shows, -1 (left/top edge) to 1 (right/bottom edge), 0 = centre. */
+  frameX?: number;
+  frameY?: number;
   /** Playback speed (0.25-4). Timeline duration = (out - in) / speed. */
   speed?: number;
   transitionIn?: Transition | null;

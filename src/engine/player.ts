@@ -404,6 +404,9 @@ export class Player {
       const k = clip.fit === 'fit' ? Math.min(cw / ow, ch / oh) : Math.max(cw / ow, ch / oh);
       const dw = ow * k;
       const dh = oh * k;
+      // Reframing a filled clip: slide the picture inside its overflow (frameX/Y -1..1), as the export's crop x/y.
+      const fillX = clip.fit === 'fit' ? 0 : (-Math.max(-1, Math.min(1, clip.frameX ?? 0)) * Math.max(0, dw - cw)) / 2;
+      const fillY = clip.fit === 'fit' ? 0 : (-Math.max(-1, Math.min(1, clip.frameY ?? 0)) * Math.max(0, dh - ch)) / 2;
       const local = t - clip.start;
       const tr = fxState(clip, local, end(clip) - clip.start);
       // Zoom/pan keyframes: the frame point (cx, cy) goes to the centre, scaled by z (as the export's zoompan).
@@ -457,9 +460,9 @@ export class Player {
         x.save();
         x.translate(cw / 2, ch / 2);
         x.rotate((-orient * Math.PI) / 180);
-        x.drawImage(pic, (-sw * k) / 2, (-sh * k) / 2, sw * k, sh * k);
+        x.drawImage(pic, (-sw * k) / 2 + fillX, (-sh * k) / 2 + fillY, sw * k, sh * k);
         x.restore();
-      } else x.drawImage(pic, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+      } else x.drawImage(pic, (cw - dw) / 2 + fillX, (ch - dh) / 2 + fillY, dw, dh);
       x.filter = 'none';
       if (legacy) {
         // Temperature: multiply by a warm/cool tint (same factors as the export's colorchannelmixer).
@@ -467,7 +470,7 @@ export class Player {
           const top = Math.max(...g.warm);
           x.globalCompositeOperation = 'multiply';
           x.fillStyle = `rgb(${g.warm.map((w) => Math.round((w / top) * 255)).join(',')})`;
-          x.fillRect((cw - dw) / 2, (ch - dh) / 2, dw, dh);
+          x.fillRect((cw - dw) / 2 + fillX, (ch - dh) / 2 + fillY, dw, dh);
           x.globalCompositeOperation = 'source-over';
           x.globalAlpha = alpha;
         }
@@ -504,7 +507,7 @@ export class Player {
           mx.translate(cw / 2, ch / 2);
           mx.scale(z, z);
           mx.translate(-cx * cw, -cy * ch);
-          mx.drawImage(el, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+          mx.drawImage(el, (cw - dw) / 2 + fillX, (ch - dh) / 2 + fillY, dw, dh);
           mattes.set(mk.id, mc);
         }
         if (clip.masks?.length) {

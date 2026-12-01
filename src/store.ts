@@ -26,7 +26,7 @@ import type { EditMode } from './lib/edit.js';
 const MAX_HISTORY = 150;
 const clone = <T,>(v: T): T => structuredClone(v);
 
-export type Page = 'media' | 'cut' | 'edit' | 'fusion' | 'color' | 'sound' | 'captions' | 'deliver';
+export type Page = 'media' | 'cut' | 'edit' | 'motion' | 'fusion' | 'color' | 'sound' | 'captions' | 'deliver';
 /** Timeline pointer tools, like Resolve's Edit page: Selection (A), Trim edit (T), Blade (B). */
 export type Tool = 'select' | 'trim' | 'blade';
 export type TrimKind = 'ripple' | 'roll' | 'slip' | 'slide';

@@ -1072,8 +1072,12 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
       const remap = m.kind !== 'image' ? xform.remapRange(c) : null;
       if (gen) args.push('-f', 'lavfi', '-t', String(r3(dur)), '-i', gens.genSource(c, W, H, FPS));
       else if (m.kind === 'image') args.push('-loop', '1', '-t', String(r3(dur)), '-i', m.path);
-      else if (remap) args.push('-ss', String(r3(remap.lo)), '-t', String(r3(remap.hi - remap.lo + 0.1)), '-i', m.path);
-      else args.push('-ss', String(r3(c.in)), '-t', String(r3(srcLen)), '-i', m.path);
+      else {
+        // WebM (Motion page overlays): ffmpeg's own VP9 decoder drops the alpha plane; libvpx keeps it.
+        if (/\.webm$/i.test(m.path)) args.push('-c:v', 'libvpx-vp9');
+        if (remap) args.push('-ss', String(r3(remap.lo)), '-t', String(r3(remap.hi - remap.lo + 0.1)), '-i', m.path);
+        else args.push('-ss', String(r3(c.in)), '-t', String(r3(srcLen)), '-i', m.path);
+      }
       const k = input++;
       // Motion blur renders the clip N times faster and averages K sub-frames (shutter angle).
       const mb = c.motionBlur && Number(c.motionBlur.shutter) > 0 ? xform.blurSamples(c.motionBlur) : null;

@@ -166,6 +166,23 @@ export interface Frame {
   bg: FrameBg;
 }
 
+/** A motion of the Motion page: template id, its props, length (s) and whether it is an overlay or a scene. */
+export interface MotionSpec {
+  tpl: string;
+  props: Record<string, unknown>;
+  dur: number;
+}
+
+/** One answer of "Gerar com IA" (electron/motiongen.cjs). */
+export interface MotionGenResult {
+  provider: 'claude' | 'gemini' | 'gpt';
+  label: string;
+  ok: boolean;
+  motion?: MotionSpec & { why?: string };
+  error?: string;
+  ms?: number;
+}
+
 export interface Clip {
   id: string;
   /** Flag colour on the timeline (Resolve's clip flags). */
@@ -221,6 +238,8 @@ export interface Clip {
   /** Moldura e fundo: the picture smaller, rounded, over a background (src/lib/frame.js). */
   frame?: Frame;
   fusion?: Fusion;
+  /** Motion page (Remotion): the template and props this clip's file was rendered from, to edit it again. */
+  motion?: MotionSpec;
   text?: string;
   style?: string;
   /** Words relative to the clip start (captions with word highlight). */
@@ -619,6 +638,12 @@ export interface EcBridge {
   planBroll(words: Word[], from: number, to: number): Promise<{ at: number; len: number; path: string; name: string; duration: number; source: string }[]>;
   pickMusic(mood: string, seed?: string): Promise<MusicTrack | null>;
   openMusicFolder(): Promise<string>;
+  renderMotion(req: { id?: string; tpl: string; props: Record<string, unknown>; w: number; h: number; fps: number; dur: number }): Promise<{ file: string; cached: boolean; alpha: boolean }>;
+  cancelMotion(): Promise<void>;
+  generateMotions(request: string, opts: { providers?: string[]; catalogue: unknown[]; canvas: { w: number; h: number } }): Promise<MotionGenResult[]>;
+  cancelGenerateMotions(): Promise<void>;
+  onMotionGenResult(cb: (r: MotionGenResult) => void): () => void;
+  onMotionProgress(cb: (p: { id?: string; stage: 'bundle' | 'render'; progress: number }) => void): () => void;
   detectFace(req: { file: string; tin: number; tout: number; w: number; h: number }): Promise<{ faceX: number | null; faceY: number | null; faceH: number | null }>;
   listCaptionModels(): Promise<(CaptionModel & { id: string; builtin: boolean; thumb?: string })[]>;
   saveCaptionModel(id: string | null, model: CaptionModel, thumb?: string | null): Promise<{ id: string; model: CaptionModel }>;

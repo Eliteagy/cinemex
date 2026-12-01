@@ -11,6 +11,8 @@ const { ensureSfx } = require('./sfx.cjs');
 const { listDrafts, convertDraft, DRAFTS } = require('./capcut.cjs');
 const { transcribe, captionClipsFor } = require('./captions.cjs');
 const { createMatteEngine } = require('./matte.cjs');
+const { createMotion } = require('./motion.cjs');
+const { generateMotions } = require('./motiongen.cjs');
 const { createReframeEngine } = require('./reframe.cjs');
 const { createModelStore } = require('./capmodels.cjs');
 const { createLearnStore } = require('./learn.cjs');
@@ -248,6 +250,38 @@ function handlers() {
     allow(out);
     return out;
   });
+  // Motion page: Remotion render of a template (cached by hash); the file becomes a normal media clip.
+  const motionEngine = createMotion(app.getPath('userData'));
+  let motionAbort = null;
+  ipcMain.handle('motion:render', async (e, req = {}) => {
+    motionAbort?.abort();
+    const ac = new AbortController();
+    motionAbort = ac;
+    const send = (msg) => !e.sender.isDestroyed() && e.sender.send('motion:progress', { id: req.id, ...msg });
+    try {
+      const out = await motionEngine.render(req, { signal: ac.signal, onProgress: send });
+      allow(out.file);
+      return out;
+    } finally {
+      if (motionAbort === ac) motionAbort = null;
+    }
+  });
+  ipcMain.handle('motion:cancel', () => motionAbort?.abort());
+  let motionGenAbort = null;
+  ipcMain.handle('motion:generate', async (e, request, opts = {}) => {
+    motionGenAbort?.abort();
+    const ac = new AbortController();
+    motionGenAbort = ac;
+    const catalogue = Array.isArray(opts.catalogue) ? opts.catalogue.slice(0, 60) : [];
+    const canvas = { w: Number(opts.canvas?.w) || 1080, h: Number(opts.canvas?.h) || 1920 };
+    const providers = Array.isArray(opts.providers) ? opts.providers.map(String) : undefined;
+    try {
+      return await generateMotions(String(request || ''), { providers, catalogue, canvas, signal: ac.signal, onResult: (r) => !e.sender.isDestroyed() && e.sender.send('motion:genresult', r) });
+    } finally {
+      if (motionGenAbort === ac) motionGenAbort = null;
+    }
+  });
+  ipcMain.handle('motion:gencancel', () => motionGenAbort?.abort());
   ipcMain.handle('export:run', async (_e, project, opts = {}) => {
     let out = opts.path;
     if (!out && opts.ask !== false) {

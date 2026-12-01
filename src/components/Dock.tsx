@@ -68,6 +68,7 @@ const LAYOUTS: Record<Page, { left: PanelId; leftW: number; right?: PanelId; rig
   media: { left: 'media', leftW: 560, right: 'shorts', rightW: 420, tabs: ['ia'] },
   edit: { left: 'media', leftW: 300, right: 'inspector', rightW: 440, bottom: 'timeline', tabs: ['ia', 'effects', 'packs', 'voice'] },
   fusion: { left: 'fusionLib', leftW: 300, right: 'fusionInspector', rightW: 320, bottom: 'nodes' },
+  motion: { left: 'media', leftW: 300, right: 'inspector', rightW: 360, bottom: 'timeline' },
   color: { left: 'colorLooks', leftW: 300, right: 'colorPanel', rightW: 540, bottom: 'timeline' },
   captions: { left: 'captionList', leftW: 340, right: 'captionStyle', rightW: 320, bottom: 'timeline' },
   cut: { left: 'media', leftW: 280, bottom: 'cutPanel', bottomH: 400 },

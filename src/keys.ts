@@ -29,8 +29,8 @@ export interface KeyAction {
 }
 
 // Shift+1..6 kept as before; the Cut and Sound pages came later (Shift+7, Shift+8).
-const PAGE_IDS: Page[] = ['media', 'edit', 'fusion', 'color', 'captions', 'deliver', 'cut', 'sound'];
-const PAGE_NAMES: Record<Page, string> = { media: 'Média', edit: 'Editar', fusion: 'Fusion', color: 'Cor', captions: 'Legendas', deliver: 'Entregar', cut: 'Cut', sound: 'Som' };
+const PAGE_IDS: Page[] = ['media', 'edit', 'fusion', 'color', 'captions', 'deliver', 'cut', 'sound', 'motion'];
+const PAGE_NAMES: Record<Page, string> = { media: 'Média', edit: 'Editar', fusion: 'Fusion', color: 'Cor', captions: 'Legendas', deliver: 'Entregar', cut: 'Cut', sound: 'Som', motion: 'Motion' };
 const fps = (s: S) => s.project.canvas.fps || 30;
 const findFlag = (s: S) => s.project.tracks.flatMap((t) => t.clips).find((c) => c.id === s.selected)?.flag;
 /** Edits from the Média panel: the error (no source, locked track...) goes to the status line. */

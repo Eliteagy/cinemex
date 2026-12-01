@@ -15,11 +15,13 @@ import { Shortcuts } from './components/Shortcuts';
 import { SoundFull } from './components/SoundFull';
 import { CaptionsPage, ColorPage, DeliverPage, EditPage, FusionPage, MediaPage } from './components/Pages';
 import { CutFull } from './components/CutPage';
+import { MotionPage } from './components/MotionPage';
 
 const PAGES = [
   { id: 'media', label: 'Média', icon: 'import' },
   { id: 'cut', label: 'Cut', icon: 'blade' },
   { id: 'edit', label: 'Editar', icon: 'scissors' },
+  { id: 'motion', label: 'Motion', icon: 'spark' },
   { id: 'fusion', label: 'Fusion', icon: 'nodes' },
   { id: 'color', label: 'Cor', icon: 'color' },
   { id: 'sound', label: 'Som', icon: 'sound' },
@@ -95,6 +97,8 @@ export function App() {
           <MediaPage />
         ) : page === 'edit' ? (
           <EditPage />
+        ) : page === 'motion' ? (
+          <MotionPage />
         ) : page === 'fusion' ? (
           <FusionPage />
         ) : page === 'color' ? (

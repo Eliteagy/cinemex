@@ -20,12 +20,18 @@ import { genMedia } from '../lib/generators.js';
 import { transformed, xformAt } from '../lib/xform.js';
 import { audibleTracks, dbToLin, gainAt } from '../lib/audiofx.js';
 import { mixer } from './audiomix';
+import { proxyOf } from '../proxies';
 
 type El = HTMLVideoElement | HTMLAudioElement;
 
 
 /** Clip the Motion page is editing (its live preview replaces the rendered file in the viewer). */
 export const motionHide = { id: '' };
+
+/** Playback health of every player while it plays (read by tests through window.__cinemexPlayback):
+ *  frames drawn, frames where a visible clip had no picture yet (stalls), how far video lags the clock. */
+const playbackStats = { playing: false, t: 0, ticks: 0, frames: 0, stalls: 0, lagMaxMs: 0, lagSumMs: 0, lagN: 0, reset() { this.frames = this.stalls = this.lagMaxMs = this.lagSumMs = this.lagN = 0; } };
+(globalThis as unknown as { __cinemexPlayback?: unknown }).__cinemexPlayback = playbackStats;
 
 export class Player {
   private ctx: CanvasRenderingContext2D;
@@ -44,6 +50,9 @@ export class Player {
   private lastVideo: HTMLCanvasElement | null = null;
   /** Video clips visible in the last frame drawn while playing (null when paused: scrubbing never waits). */
   private shown: Set<string> | null = null;
+  /** Playback health while playing (read by tests through window.__cinemexPlayback): frames drawn,
+   *  frames where a visible clip had no picture yet (stalls), and how far the video lags the clock. */
+  readonly stats = playbackStats;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -223,19 +232,35 @@ export class Player {
   /** sound=true: only the sound of the media is needed (footage sound on an audio track). */
   private element(clip: Clip | { id: string }, m: Media, sound = false): El {
     let el = this.els.get(clip.id);
-    if (!el || el.dataset.src !== m.path) {
-      el?.pause();
+    // Heavy footage plays from its proxy when there is one (src/proxies.ts); the export uses the original.
+    const file = (m.kind === 'video' && proxyOf(m.path)) || m.path;
+    this.lastUse.set(clip.id, performance.now());
+    if (!el || el.dataset.src !== file) {
+      if (el) this.release(clip.id);
       el = document.createElement(m.kind === 'audio' || sound ? 'audio' : 'video');
       el.preload = 'auto';
       el.crossOrigin = 'anonymous';
-      el.dataset.src = m.path;
-      el.src = mediaUrl(m.path);
+      el.dataset.src = file;
+      el.src = mediaUrl(file);
       if (el instanceof HTMLVideoElement) el.playsInline = true;
       el.addEventListener('seeked', () => (this.dirty = true));
       el.addEventListener('loadeddata', () => (this.dirty = true));
       this.els.set(clip.id, el);
     }
     return el;
+  }
+
+  /** When each element was last needed: idle ones are let go (each holds a decoder and a file). */
+  private lastUse = new Map<string, number>();
+  private release(id: string) {
+    const el = this.els.get(id);
+    if (!el) return;
+    el.pause();
+    mixer.forget(el);
+    el.removeAttribute('src');
+    el.load();
+    this.els.delete(id);
+    this.lastUse.delete(id);
   }
 
   private image(m: Media) {
@@ -253,6 +278,11 @@ export class Player {
   private lastRate = 0;
   private tick() {
     const { project, playhead, playing, shuttle } = this.get();
+    if (this.canvas.isConnected && this.canvas.width > 0) {
+      playbackStats.ticks++;
+      playbackStats.playing = playing;
+      playbackStats.t = playhead;
+    }
     // JKL shuttle: any speed other than 1x forward is drawn as a fast scrub (the media elements are
     // paused and seek each frame), so reverse and 2x-8x work on every kind of media.
     const rate = playing ? (shuttle || 1) : 0;
@@ -273,7 +303,9 @@ export class Player {
       if (t >= total) {
         t = total;
         this.onEnd();
-      } else if (t <= 0) {
+      } else if (t <= 0 && rate < 0) {
+        // Only reverse play (JKL) stops at the start: forward play from 0:00 has t = 0 on its first
+        // frame and used to stop at once ("play does nothing").
         t = 0;
         this.onEnd();
       }
@@ -392,9 +424,16 @@ export class Player {
       const fresh = src instanceof HTMLVideoElement && performance.now() - Number(src.dataset.since || 0) < 400;
       const empty = fresh && src instanceof HTMLVideoElement && src.readyState >= 2 && !src.seeking && this.emptyFrame(src);
       if (!src || !sw || !sh || waiting || empty || (src instanceof HTMLVideoElement && (src.readyState < 2 || src.seeking))) {
+        if (playing) this.stats.stalls++;
         missing = true;
         this.dirty = true;
         continue;
+      }
+      if (playing && src instanceof HTMLVideoElement) {
+        const lag = Math.abs(src.currentTime - srcTime(clip, t)) * 1000;
+        this.stats.lagSumMs += lag;
+        this.stats.lagN++;
+        if (lag > this.stats.lagMaxMs) this.stats.lagMaxMs = lag;
       }
       // Sideways footage: framing uses the rotated size (export: transpose before scale).
       const orient = clip.orient ?? 0;
@@ -507,7 +546,13 @@ export class Player {
           mx.translate(cw / 2, ch / 2);
           mx.scale(z, z);
           mx.translate(-cx * cw, -cy * ch);
-          mx.drawImage(el, (cw - dw) / 2 + fillX, (ch - dh) / 2 + fillY, dw, dh);
+          // The matte is made from the source as recorded (sideways footage stays sideways), so it is
+          // turned like the picture (export: the same transpose in `geo`).
+          if (orient) {
+            mx.translate(cw / 2, ch / 2);
+            mx.rotate((-orient * Math.PI) / 180);
+            mx.drawImage(el, (-sw * k) / 2 + fillX, (-sh * k) / 2 + fillY, sw * k, sh * k);
+          } else mx.drawImage(el, (cw - dw) / 2 + fillX, (ch - dh) / 2 + fillY, dw, dh);
           mattes.set(mk.id, mc);
         }
         if (clip.masks?.length) {
@@ -618,9 +663,26 @@ export class Player {
       used.add(next.id);
       this.sync(el, next.in, false, 0, 1);
     }
-    for (const [id, el] of this.els) if (!used.has(id) && !el.paused) el.pause();
+    // The same for sound: the next clip of each audio track is opened and parked at its start, so the
+    // cut does not wait for the file (a cold open + seek in a 4K file made the sound and picture stutter).
+    for (const track of project.tracks) {
+      if (track.kind !== 'audio') continue;
+      const next = track.clips.find((c) => c.start > t + 1e-3 && c.start - t < 2.5);
+      const m = next ? media.get(next.mediaId ?? '') : undefined;
+      if (!next || !m || m.kind === 'image' || used.has(next.id)) continue;
+      const el = this.element(next, m, true);
+      used.add(next.id);
+      this.sync(el, next.in, false, 0, 1);
+    }
+    const now = performance.now();
+    for (const [id, el] of this.els) {
+      if (used.has(id)) continue;
+      if (!el.paused) el.pause();
+      if (now - (this.lastUse.get(id) ?? 0) > 5000) this.release(id);
+    }
 
     this.shown = playing ? nowShown : null;
+    if (playing) this.stats.frames++;
     // A clip that is still loading keeps the last good picture instead of flashing black.
     const last = (this.lastVideo ??= document.createElement('canvas'));
     if (missing && last.width === cw && last.height === ch) ctx.drawImage(last, 0, 0);

@@ -31,6 +31,18 @@ export type Page = 'media' | 'cut' | 'edit' | 'motion' | 'fusion' | 'color' | 's
 export type Tool = 'select' | 'trim' | 'blade';
 export type TrimKind = 'ripple' | 'roll' | 'slip' | 'slide';
 
+/** One open timeline (tab). For the active tab these fields are a stale copy: read the live state. */
+export interface TimelineTab {
+  id: string;
+  project: Project;
+  filePath: string | null;
+  dirty: boolean;
+  past: Project[];
+  future: Project[];
+  playhead: number;
+  selected: string | null;
+}
+
 export interface EditorState {
   page: Page;
   setPage(p: Page): void;
@@ -58,8 +70,15 @@ export interface EditorState {
   undo(): void;
   redo(): void;
 
+  /** Opens a project as a timeline tab (like Resolve: several timelines in one window). A file that
+   *  is already open goes to its tab (reloaded from disk unless it has unsaved changes). */
   load(p: Project, path?: string | null): void;
   reset(): void;
+  /** Open timelines. The active one's live state is in project/filePath/dirty/past/future. */
+  timelines: TimelineTab[];
+  activeTimeline: string;
+  switchTimeline(id: string): void;
+  closeTimeline(id: string): void;
   setName(name: string): void;
   setCanvas(preset: CanvasPreset): void;
   addMedia(list: Media[]): void;
@@ -401,14 +420,25 @@ const splitOnTrack = (track: Track, c: Clip, time: number) => {
   return right;
 };
 
+/** The active timeline's live state, as a tab. */
+const snapshot = (s: EditorState, id: string): TimelineTab => ({ id, project: s.project, filePath: s.filePath, dirty: s.dirty, past: s.past, future: s.future, playhead: s.playhead, selected: s.selected });
+/** A tab's state back into the live fields. */
+const restore = (t: TimelineTab) => ({ project: t.project, filePath: t.filePath, dirty: t.dirty, past: t.past, future: t.future, playhead: t.playhead, selected: t.selected });
+
+const FIRST_PROJECT = newProject();
+const FIRST_TAB = uid('tl');
+const samePath = (a: string | null, b: string | null) => Boolean(a && b && a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase());
+
 export const useEditor = create<EditorState>((set, get) => ({
   page: 'edit',
   setPage(page) {
     set({ page });
   },
-  project: newProject(),
+  project: FIRST_PROJECT,
   filePath: null,
   dirty: false,
+  timelines: [{ id: FIRST_TAB, project: FIRST_PROJECT, filePath: null, dirty: false, past: [], future: [], playhead: 0, selected: null }],
+  activeTimeline: FIRST_TAB,
   selected: null,
   playhead: 0,
   playing: false,
@@ -476,10 +506,57 @@ export const useEditor = create<EditorState>((set, get) => ({
     textToVideo(p);
     separateAudio(p);
     if (mine && !get().userStyles[MY_STYLE_ID]) void get().saveUserStyle(MY_STYLE_ID, mine).catch(() => {});
-    set({ project: p, filePath: path, dirty: false, past: [], future: [], selected: null, playhead: 0, playing: false });
+    const s = get();
+    const fresh: TimelineTab = { id: uid('tl'), project: p, filePath: path, dirty: false, past: [], future: [], playhead: 0, selected: null };
+    // Keep the active timeline's live state in its tab before anything else.
+    const tabs = s.timelines.map((t) => (t.id === s.activeTimeline ? snapshot(s, t.id) : t));
+    const open = path ? tabs.find((t) => samePath(t.filePath, path)) : undefined;
+    // An untouched empty "new project" tab is reused instead of piling up empty tabs.
+    const active = tabs.find((t) => t.id === s.activeTimeline);
+    const blank = active && !active.filePath && !active.dirty && !active.past.length && active.project.tracks.every((t) => !t.clips.length);
+    let next: TimelineTab;
+    let list: TimelineTab[];
+    if (open) {
+      next = open.dirty ? open : { ...fresh, id: open.id };
+      list = tabs.map((t) => (t.id === open.id ? next : t));
+    } else if (blank) {
+      next = { ...fresh, id: active.id };
+      list = tabs.map((t) => (t.id === active.id ? next : t));
+    } else {
+      next = fresh;
+      const at = tabs.findIndex((t) => t.id === s.activeTimeline);
+      list = [...tabs.slice(0, at + 1), fresh, ...tabs.slice(at + 1)];
+    }
+    set({ timelines: list, activeTimeline: next.id, ...restore(next), playing: false });
   },
   reset() {
     get().load(newProject(), null);
+  },
+  switchTimeline(id) {
+    const s = get();
+    if (id === s.activeTimeline) return;
+    const target = s.timelines.find((t) => t.id === id);
+    if (!target) return;
+    const tabs = s.timelines.map((t) => (t.id === s.activeTimeline ? snapshot(s, t.id) : t));
+    set({ timelines: tabs, activeTimeline: id, ...restore(target), playing: false });
+  },
+  closeTimeline(id) {
+    const s = get();
+    const at = s.timelines.findIndex((t) => t.id === id);
+    if (at < 0) return;
+    const rest = s.timelines.filter((t) => t.id !== id);
+    if (!rest.length) {
+      // Closing the last one leaves an empty new project, like a fresh start.
+      const blank: TimelineTab = { id: uid('tl'), project: newProject(), filePath: null, dirty: false, past: [], future: [], playhead: 0, selected: null };
+      set({ timelines: [blank], activeTimeline: blank.id, ...restore(blank), playing: false });
+      return;
+    }
+    if (id !== s.activeTimeline) {
+      set({ timelines: rest });
+      return;
+    }
+    const next = rest[Math.min(at, rest.length - 1)]!;
+    set({ timelines: rest, activeTimeline: next.id, ...restore(next), playing: false });
   },
   setName(name) {
     get().commit((p) => void (p.name = name.trim() || 'Projeto sem título'));

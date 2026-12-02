@@ -166,7 +166,7 @@ export function LibraryPage() {
   const onOpen = async (x: LibraryItem) => {
     if (x.kind !== 'project') return setOpen(x);
     try {
-      if (S().dirty && !confirm('O projeto atual tem alterações por guardar. Abrir mesmo assim?')) return;
+      // Opens in its own timeline tab: the current one keeps its changes.
       await openProject(x.path);
       S().setPage('edit');
     } catch (e) {

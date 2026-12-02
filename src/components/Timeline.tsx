@@ -342,6 +342,41 @@ function TrackMenu({ menu, tracks, onClose, onRename }: { menu: Menu; tracks: Tr
   );
 }
 
+/** Open timelines as tabs (like Resolve): each keeps its own project, undo and playhead. */
+function TimelineTabs() {
+  const tabs = useEditor((s) => s.timelines);
+  const active = useEditor((s) => s.activeTimeline);
+  const liveName = useEditor((s) => s.project.name);
+  const liveDirty = useEditor((s) => s.dirty);
+  const close = (id: string, name: string, dirty: boolean) => {
+    if (dirty && !window.confirm(`"${name}" tem alterações por guardar. Fechar a timeline e perdê-las?`)) return;
+    useEditor.getState().closeTimeline(id);
+  };
+  return (
+    <div className="tl-tabs" role="tablist" aria-label="Timelines abertas">
+      {tabs.map((t) => {
+        const on = t.id === active;
+        const name = (on ? liveName : t.project.name) || 'Sem título';
+        const dirty = on ? liveDirty : t.dirty;
+        return (
+          <div key={t.id} className={`tl-tab${on ? ' on' : ''}`} role="tab" aria-selected={on} title={t.filePath ?? name}>
+            <button className="tl-tab-name" onClick={() => useEditor.getState().switchTimeline(t.id)}>
+              {dirty && <i className="tl-tab-dot" aria-label="Alterações por guardar" />}
+              {name}
+            </button>
+            <button className="tl-tab-x" onClick={() => close(t.id, name, dirty)} title="Fechar timeline" aria-label={`Fechar ${name}`}>
+              ×
+            </button>
+          </div>
+        );
+      })}
+      <button className="tl-tab-add" onClick={() => useEditor.getState().reset()} title="Timeline nova" aria-label="Timeline nova">
+        +
+      </button>
+    </div>
+  );
+}
+
 export function Timeline() {
   const project = useEditor((s) => s.project);
   const zoom = useEditor((s) => s.zoom);
@@ -729,6 +764,7 @@ export function Timeline() {
   const videoTracks = tracks.filter((x) => x.kind === 'video').length;
   return (
     <section className={`timeline tool-${tool} tls-${tlStyle}${extraTool ? ` xtool-${extraTool}` : ''}`} aria-label="Timeline">
+      <TimelineTabs />
       <div className="tl-tools">
         <StyleSwitch />
         <i className="tl-sep" />

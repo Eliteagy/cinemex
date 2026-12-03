@@ -1236,6 +1236,16 @@ function buildExport(project, outPath, { encoder = 'libx264', quality = 'alta' }
           chain.length = 0;
           chain.push('null');
         }
+        // A moved/scaled layer changes size every frame, but a blend mode needs a canvas-sized frame:
+        // lay it on a transparent canvas at its position first (the motion-blur path does the same).
+        if (composite && moved && !mb) {
+          const pre = `mv${layer}`;
+          filters.push(`${src}${chain.length ? chain.join(',') : 'null'}[${pre}]`);
+          filters.push(`color=c=black@0:s=${W}x${H}:r=${FPSc}:d=${fx(dur + 0.2)},format=rgba[mvc${layer}]`);
+          filters.push(`[mvc${layer}][${pre}]overlay=x='(W-w)/2+(${XL.x})':y='(H-h)/2+(${XL.y})':format=auto:eof_action=pass,format=rgba[mvo${layer}]`);
+          src = `[mvo${layer}]`;
+          chain.length = 0;
+        }
         // Blend modes need a frame at every moment of the base: pad the start instead of shifting it.
         chain.push(composite ? `tpad=start_duration=${start}:color=black@0,format=rgba` : `setpts=PTS+${start}/TB`);
         const v = `v${layer}`;

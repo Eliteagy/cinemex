@@ -110,3 +110,30 @@ test('real export: text matte, every effect, every blend mode, eased keyframes',
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('real export: a scaled image layer with a blend mode keeps the canvas size', { skip: !ffmpegOk, timeout: 240000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ec-ae-'));
+  try {
+    const src = join(dir, 'src.mp4');
+    const png = join(dir, 'sq.png');
+    spawnSync('ffmpeg', ['-hide_banner', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
+    spawnSync('ffmpeg', ['-hide_banner', '-y', '-f', 'lavfi', '-i', 'color=c=black@0:s=360x640,format=rgba', '-frames:v', '1', '-vf', 'format=rgba,drawbox=x=80:y=200:w=200:h=150:color=0xFFE2B8@1:t=fill', png]);
+    const p = {
+      name: 'sq',
+      canvas: { w: 360, h: 640, fps: 30 },
+      media: [
+        { id: 'm', path: src, kind: 'video', duration: 3, width: 640, height: 360, hasAudio: false },
+        { id: 'i', path: png, kind: 'image', duration: 5, width: 360, height: 640 },
+      ],
+      tracks: [
+        { id: 'v1', kind: 'video', clips: [{ id: 'a', mediaId: 'm', start: 0, in: 0, out: 2 }] },
+        { id: 'v2', kind: 'video', clips: [{ id: 'b', mediaId: 'i', start: 0.5, in: 0, out: 1, blend: 'softlight', keyframes: { opacity: [{ t: 0, v: 0 }, { t: 0.12, v: 0.85 }], scale: [{ t: 0, v: 0.8 }, { t: 0.12, v: 1.04 }, { t: 0.2, v: 1 }] } }] },
+      ],
+    };
+    const out = join(dir, 'out.mp4');
+    await runExport(p, out);
+    assert.ok(existsSync(out) && statSync(out).size > 2000);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

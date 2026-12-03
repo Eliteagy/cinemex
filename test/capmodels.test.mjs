@@ -16,7 +16,7 @@ const face = { y: 0.3, h: 0.08 };
 
 test('built-in models are valid and keep their values', () => {
   for (const [id, m] of Object.entries(BUILTIN_MODELS)) assert.deepEqual(validateModel(m), m, id);
-  assert.equal(Object.keys(BUILTIN_MODELS).length, 7);
+  assert.equal(Object.keys(BUILTIN_MODELS).length, 8);
 });
 
 test('validation clamps numbers and drops unsafe fonts, colours and unknown kinds', () => {
@@ -121,4 +121,36 @@ test('editorial: a changed gold and fonts go into the overrides', async () => {
   const { back, front } = modelCaptions(m, groups, 1080, 1920, null);
   assert.equal(back[0].override.keywordColor, '#FF0000');
   assert.equal(front[0].override.font, 'Inter Bold');
+});
+
+test('cinematico: few giant words behind the head, italic money words, no overlapping words in front', () => {
+  const blocks = [g(0, 'posso', 'ser', 'honesto'), g(1.2, 'os', 'consultores', 'nunca'), g(2.4, 'mas', 'dinheiro', 'há'), g(3.6, 'quer', 'ter', 'retorno'), g(5.2, 'isso', 'é', 'tudo')];
+  const { back, front } = modelCaptions(BUILTIN_MODELS.cinematico, blocks, W, H, face);
+  // One giant word every 2.5 s at most.
+  for (let i = 1; i < back.length; i++) assert.ok(back[i].start - back[i - 1].start >= 2.5);
+  assert.ok(back.length >= 2 && back.length <= 3);
+  for (const c of back) {
+    assert.equal(c.style, 'atras-grande');
+    assert.ok(c.y < face.y, 'above the eyes');
+    assert.ok(c.out <= 1.1);
+  }
+  // Money word in the italic, Title case; other giant words in capitals with the upright font.
+  const money = back.find((c) => /retorno|dinheiro/i.test(c.text));
+  assert.ok(money);
+  assert.equal(money.override.font, 'Bodoni Old Money Italic');
+  assert.match(money.text, /^[A-Z][a-zà-ú]+$/);
+  assert.equal(back[0].text, back[0].text.toUpperCase());
+  assert.equal(back[0].override.font, 'Bodoni Old Money');
+  // A giant word is not repeated in front; front words never overlap and use Didact Gothic.
+  const giants = back.map((c) => c.text.toLowerCase());
+  assert.ok(front.every((c) => !giants.includes(c.text.toLowerCase())));
+  const fs2 = front.slice().sort((a, b) => a.start - b.start);
+  for (let i = 1; i < fs2.length; i++) assert.ok(fs2[i - 1].start + fs2[i - 1].out <= fs2[i].start + 1e-6, `${fs2[i - 1].text} overlaps ${fs2[i].text}`);
+  assert.ok(front.every((c) => c.override?.font === 'Didact Gothic'));
+});
+
+test('cinematico: words that start together share one caption', () => {
+  const tight = { start: 0, in: 0, out: 1, text: 'é para tudo', words: [{ w: 'é', s: 0, e: 0.1 }, { w: 'para', s: 0.05, e: 0.3 }, { w: 'tudo', s: 0.4, e: 0.7 }] };
+  const { front } = modelCaptions({ ...BUILTIN_MODELS.cinematico, every: 99 }, [tight], W, H, face);
+  assert.equal(front[0].text, 'é para');
 });

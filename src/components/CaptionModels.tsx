@@ -19,6 +19,7 @@ const KINDS: [CaptionModel['kind'], string][] = [
   ['gigante', 'Palavra gigante'],
   ['duas-linhas', 'Duas linhas'],
   ['editorial', 'Editorial'],
+  ['cinematico', 'Cinematográfico'],
 ];
 
 const FRONT_DEFAULT = { font: 'Inter Bold', color: '#FFFFFF', size: 0.05, drop: 2.6 };
@@ -101,7 +102,12 @@ export function CaptionModels() {
           <button key={m.id} role="option" aria-selected={m.id === pick} className={`cm-card${m.id === pick ? ' on' : ''}`} onClick={() => setPick(m.id)} title={m.label}>
             {m.thumb ? <img className="cm-thumb" src={mediaUrl(m.thumb)} alt="" /> : null}
             <span className="cm-demo" data-kind={m.kind} hidden={Boolean(m.thumb)}>
-              {m.kind === 'editorial' ? (
+              {m.kind === 'cinematico' ? (
+                <>
+                  <b style={{ color: m.back.color, fontFamily: `'${m.back.font}', serif` }}>CASA</b>
+                  <i style={{ color: m.front?.color, fontFamily: `'${m.front?.font ?? 'Didact Gothic'}', sans-serif` }}>a tua nova</i>
+                </>
+              ) : m.kind === 'editorial' ? (
                 <>
                   <b className="cm-ed-sans">quanto lhe</b>
                   <b className="cm-ed-kw" style={{ color: m.accent?.color }}>custa</b>
@@ -127,7 +133,7 @@ export function CaptionModels() {
           <summary>Mudar este modelo</summary>
           <div className="seg sm" role="radiogroup" aria-label="Tipo">
             {KINDS.map(([k, l]) => (
-              <button key={k} className={draft.kind === k ? 'on' : ''} onClick={() => set(k === 'editorial' ? { ...BUILTIN_MODELS.editorial!, label: draft.label } : { kind: k, maxWords: k === 'gigante' ? 1 : k === 'duas-linhas' ? 4 : 3, ...(k === 'atras-frente' && !draft.front ? { front: FRONT_DEFAULT } : {}) })}>
+              <button key={k} className={draft.kind === k ? 'on' : ''} onClick={() => set(k === 'editorial' || k === 'cinematico' ? { ...BUILTIN_MODELS[k]!, label: draft.label } : { kind: k, maxWords: k === 'gigante' ? 1 : k === 'duas-linhas' ? 4 : 3, ...(k === 'atras-frente' && !draft.front ? { front: FRONT_DEFAULT } : {}) })}>
                 {l}
               </button>
             ))}
@@ -140,7 +146,14 @@ export function CaptionModels() {
           <Slider label="Altura (sobre a cabeça)" value={draft.back.lift} min={-1} max={3} step={0.05} onChange={(lift) => back({ lift })} />
           {draft.kind !== 'gigante' && <Slider label="Palavras por legenda" value={draft.maxWords} min={2} max={5} step={1} onChange={(maxWords) => set({ maxWords })} />}
           {draft.kind === 'editorial' && <Slider label="Título dourado a cada (legendas)" value={draft.every ?? 4} min={2} max={10} step={1} onChange={(every) => set({ every })} />}
-          {(draft.kind === 'atras-frente' || draft.kind === 'editorial') && (
+          {draft.kind === 'cinematico' && (
+            <>
+              <FontPicker label="Itálico (dinheiro, resultados)" value={draft.back.italic ?? draft.back.font} onChange={(italic) => back({ italic })} />
+              <Slider label="Palavra grande a cada (s)" value={draft.every ?? 2.5} min={1} max={10} step={0.5} onChange={(every) => set({ every })} />
+              <Slider label="Tempo no ecrã (s)" value={draft.hold ?? 1.1} min={0.4} max={3} step={0.1} onChange={(hold) => set({ hold })} />
+            </>
+          )}
+          {(draft.kind === 'atras-frente' || draft.kind === 'editorial' || draft.kind === 'cinematico') && (
             <>
               <p className="panel-sub">{draft.kind === 'editorial' ? 'Palavra a palavra (serifada)' : 'À frente (no peito)'}</p>
               <FontPicker label="Fonte" value={draft.front?.font ?? FRONT_DEFAULT.font} onChange={(font) => front({ font })} />

@@ -10,7 +10,7 @@ const path = require('node:path');
 const MODEL_URL = 'https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.onnx';
 const MODEL_BYTES = 14975696;
 const SCRIPT = path.join(__dirname, '..', 'engine', 'matte.py');
-const { PYTHON, WIN, venvPython } = require('./bin.cjs');
+const { PYTHON, WIN, venvPython, pyEnv } = require('./bin.cjs');
 // DirectML only exists on Windows; elsewhere the plain onnxruntime (CPU) runs the same model.
 const PY_PACKAGES = [WIN ? 'onnxruntime-directml' : 'onnxruntime', 'numpy', 'opencv-python-headless>=4.8,<5']; // <5: reframe.py needs HOGDescriptor, same venv
 
@@ -75,7 +75,7 @@ function createMatteEngine(userData, { python = PYTHON } = {}) {
     if (x != null && y != null) args.push('--x', String(x), '--y', String(y));
     onStatus('A recortar a pessoa…');
     await new Promise((resolve, reject) => {
-      const p = spawn(venvPy, args, { windowsHide: true });
+      const p = spawn(venvPy, args, { windowsHide: true, env: pyEnv() });
       let err = '';
       let buf = '';
       const abort = () => p.kill();

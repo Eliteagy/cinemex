@@ -139,6 +139,10 @@ export const FONT_METRICS = {
   'Cormorant Garamond Medium': { upem: 1000, a: 1097, d: 283 },
   'Cinemex Italic': { upem: 1000, a: 1159, d: 251 },
   'Montserrat SemiBold': { upem: 1000, a: 1109, d: 453 },
+  // Cinematic ("Old Money") model: Bodoni capitals / italic behind the head, Didact Gothic in front.
+  'Bodoni Old Money': { upem: 2000, a: 2250, d: 800 },
+  'Bodoni Old Money Italic': { upem: 2000, a: 2250, d: 800 },
+  'Didact Gothic': { upem: 1000, a: 1169, d: 267 },
 };
 const DEFAULT_METRICS = { upem: 1000, a: 900, d: 250 };
 export const metricsOf = (font) => FONT_METRICS[font] ?? DEFAULT_METRICS;

@@ -9,13 +9,16 @@
 //   atras-frente  main word big behind the head, the other words small on the chest (Vitor)
 //   gigante       one word at a time, every word big behind the head, nothing in front
 //   duas-linhas   the block in two big lines behind the person (top line bigger), magazine cover
+//   cinematico    reference reels ("Old Money"): the speech word by word in a clean sans in front of the
+//                 person, and every few seconds ONE giant word behind the head (serif capitals; money and
+//                 result words in the italic), held about a second, with a pop on the sound track
 //   editorial     premium reels: the speech word by word in a thin serif in front of the person, and every
 //                 few blocks a key moment as a stacked title behind the head: heavy sans lines with the
 //                 keyword in a gold italic serif (styles editorial-palavra / editorial-titulo)
 // accent: words in the accent colour (numbers, money, %, a word list) - "Atrás com cor".
 import { cleanWord, metricsOf, pickKeyword } from './emphasis.js';
 
-export const MODEL_KINDS = ['atras-frente', 'gigante', 'duas-linhas', 'editorial'];
+export const MODEL_KINDS = ['atras-frente', 'gigante', 'duas-linhas', 'editorial', 'cinematico'];
 export const ED_WORD_STYLE = 'editorial-palavra';
 export const ED_TITLE_STYLE = 'editorial-titulo';
 const ED_GOLD = '#EAD39A';
@@ -74,6 +77,17 @@ export const BUILTIN_MODELS = {
     front: { font: 'Cormorant Garamond Medium', color: '#FFFFFF', size: 0.05, drop: 2.2 },
     accent: { color: '#39E639', numbers: true, words: ['dinheiro', 'money', 'euros', 'mil', 'milhões', 'lucro', 'rico', 'riqueza', 'investimento', 'vendido'] },
   },
+  cinematico: {
+    label: 'Cinematográfico (Old Money)',
+    kind: 'cinematico',
+    maxWords: 4,
+    every: 2.5,
+    hold: 1.1,
+    sfx: true,
+    back: { font: 'Bodoni Old Money', italic: 'Bodoni Old Money Italic', color: '#F4EEE2', width: 0.8, maxSize: 0.14, lift: 0.9 },
+    front: { font: 'Didact Gothic', color: '#FFFFFF', size: 0.048, drop: 2.4 },
+    accent: { color: '#F4EEE2', numbers: true, words: ['dinheiro', 'retorno', 'resultado', 'resultados', 'lucro', 'euros', 'milhões', 'mil', 'vendido', 'vendida', 'rico', 'riqueza', 'investimento', 'valor', 'preço'] },
+  },
   'duas-linhas': {
     label: 'Duas linhas atrás',
     kind: 'duas-linhas',
@@ -116,6 +130,15 @@ export function validateModel(raw) {
     out.front = { font: font(f.font, ED_SERIF), color: hex(f.color, '#FFFFFF'), size: r3(clamp(f.size, 0.025, 0.1, 0.052)), drop: r3(clamp(f.drop, 1, 6, 2.2)) };
   }
   if (kind === 'gigante') out.maxWords = 1;
+  if (kind === 'cinematico') {
+    out.every = r3(clamp(raw.every, 1, 10, 2.5));
+    out.hold = r3(clamp(raw.hold, 0.4, 3, 1.1));
+    out.sfx = raw.sfx !== false;
+    const it = font(b.italic, '');
+    if (it) out.back.italic = it;
+    const f = raw.front || {};
+    out.front = { font: font(f.font, 'Didact Gothic'), color: hex(f.color, '#FFFFFF'), size: r3(clamp(f.size, 0.025, 0.1, 0.048)), drop: r3(clamp(f.drop, 1, 6, 2.4)) };
+  }
   // Cinema look: serif capitals with a gold gradient and glow behind, thin tracked capitals in front.
   if (raw.look === 'cinema' && kind !== 'editorial') out.look = 'cinema';
   if (kind === 'atras-frente') {
@@ -203,6 +226,7 @@ export function modelCaptions(model, groups, W, H, face, { keywords } = {}) {
     return { text, style: BACK_STYLE, start, in: 0, out, size, y: r3(Math.max(size * 0.55, y)), words: [{ w: text, s: 0, e: out }], ...(Object.keys(override).length ? { override } : {}) };
   };
   if (m.kind === 'editorial') return editorialCaptions(m, groups, fy, fh, keywords);
+  if (m.kind === 'cinematico') return cinematicCaptions(m, groups, W, H, fy, fh, keywords);
   for (const [gi, g] of groups.entries()) {
     const ws = g.words?.length ? g.words : String(g.text).split(/\s+/).filter(Boolean).map((w) => ({ w, s: 0, e: g.out }));
     if (!ws.length) continue;
@@ -297,6 +321,67 @@ function editorialCaptions(m, groups, fy, fh, keywords) {
       front.push({ text, style: ED_WORD_STYLE, start: r3(g.start + s), in: 0, out, size: m.front.size, y: wordY, words: [{ w: text, s: 0, e: out }], ...(Object.keys(wordOv).length ? { override: wordOv } : {}) });
     }
   }
+  return { back, front };
+}
+
+/**
+ * Cinematic model. Front: every spoken word on its own, each until the next one starts (words that
+ * start within 0.14 s of each other share one caption, so nothing overlaps). Back: at most one giant
+ * word every `every` seconds, picked per block (accent word first, then the AI's / automatic keyword,
+ * words of 4+ letters only), held `hold` s or until the next giant word; accent words use the italic
+ * in Title case, the others are capitals. A giant word is not repeated in front.
+ */
+function cinematicCaptions(m, groups, W, H, fy, fh, keywords) {
+  const words = [];
+  const giants = [];
+  let lastBack = -Infinity;
+  for (const [gi, g] of groups.entries()) {
+    const ws = wordsOf(g);
+    if (!ws.length) continue;
+    const at = (w) => r3(g.start + Math.max(0, w.s));
+    let k = ws.findIndex((w) => isAccent(w.w, m.accent) && cleanWord(w.w).length >= 4);
+    if (k < 0) {
+      const picked = keywords?.[gi];
+      k = Number.isInteger(picked) && picked >= 0 && picked < ws.length ? picked : pickKeyword(ws.map((w) => w.w));
+    }
+    if (k >= 0 && cleanWord(ws[k].w).length < 4) k = -1;
+    if (k >= 0 && at(ws[k]) - lastBack >= m.every) {
+      lastBack = at(ws[k]);
+      giants.push({ w: ws[k], start: lastBack, accent: isAccent(ws[k].w, m.accent) });
+    } else k = -1;
+    ws.forEach((w, i) => i !== k && String(w.w).trim() && words.push({ text: String(w.w).trim(), start: at(w), end: r3(g.start + Math.max(0, w.e ?? w.s)) }));
+  }
+  const back = giants.map((gw, i) => {
+    const clean = cleanWord(gw.w.w);
+    const italic = gw.accent && m.back.italic;
+    const text = italic ? clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase() : clean.toUpperCase();
+    const fnt = italic ? m.back.italic : m.back.font;
+    const next = giants[i + 1]?.start ?? Infinity;
+    const out = r3(Math.max(0.3, Math.min(m.hold, next - gw.start - 0.05)));
+    // Italic lower case is narrower than capitals: let it grow a little more.
+    const size = italic ? Math.min(m.back.maxSize, r3(fitSize(text, fnt, m.back.width, m.back.maxSize, W, H) * 1.12)) : fitSize(text, fnt, m.back.width, m.back.maxSize, W, H);
+    const color = m.back.color;
+    const override = { font: fnt, ...(color !== '#FFFFFF' ? { color, highlight: color } : {}) };
+    // Centre of the word just above the eyes: the top of the head covers its lower part.
+    const y = r3(Math.max(size * 0.55, fy - fh * m.back.lift));
+    return { text, style: BACK_STYLE, start: gw.start, in: 0, out, size, y, words: [{ w: text, s: 0, e: out }], override };
+  });
+  words.sort((a, b) => a.start - b.start);
+  const merged = [];
+  for (const w of words) {
+    const last = merged[merged.length - 1];
+    if (last && w.start - last.start < 0.14) (last.text += ' ' + w.text), (last.end = Math.max(last.end, w.end));
+    else merged.push({ ...w });
+  }
+  const f = m.front;
+  const override = { ...(f.font !== 'Inter Bold' ? { font: f.font } : {}), ...(f.color !== '#FFFFFF' ? { color: f.color, highlight: f.color } : {}) };
+  const y = r3(Math.min(0.85, fy + Math.max(fh * f.drop, 0.09)));
+  const front = merged.map((w, i) => {
+    const next = merged[i + 1]?.start ?? Infinity;
+    // Until the next word (short gaps bridged, at most 1.2 s on screen), never over it.
+    const out = r3(Math.max(0.1, Math.min(next - w.start, Math.max(w.end - w.start, 0.25), 1.2)));
+    return { text: w.text, style: FRONT_STYLE, start: w.start, in: 0, out, size: f.size, y, words: [{ w: w.text, s: 0, e: out }], ...(Object.keys(override).length ? { override } : {}) };
+  });
   return { back, front };
 }
 

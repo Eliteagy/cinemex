@@ -42,6 +42,9 @@ export const BUNDLED_FONTS: Record<string, string> = {
   'Cormorant Garamond Medium': 'CormorantGaramond-Medium.ttf',
   'Cinemex Italic': 'CinemexItalic-SemiBold.ttf',
   'Montserrat SemiBold': 'Montserrat-SemiBold.ttf',
+  'Bodoni Old Money': 'BodoniOldMoney.ttf',
+  'Bodoni Old Money Italic': 'BodoniOldMoney-Italic.ttf',
+  'Didact Gothic': 'DidactGothic-Regular.ttf',
 };
 
 let fontsLoading: Promise<void> | null = null;

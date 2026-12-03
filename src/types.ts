@@ -494,13 +494,18 @@ export interface CaptionModel {
   id?: string;
   builtin?: boolean;
   label: string;
-  kind: 'atras-frente' | 'gigante' | 'duas-linhas' | 'editorial';
+  kind: 'atras-frente' | 'gigante' | 'duas-linhas' | 'editorial' | 'cinematico';
   maxWords: number;
-  /** editorial: a key moment (stacked gold title) every this many caption blocks. */
+  /** editorial: a key moment (stacked gold title) every this many caption blocks; cinematico: at most one giant word every this many seconds. */
   every?: number;
+  /** cinematico: seconds a giant word stays on screen (less when the next one comes sooner). */
+  hold?: number;
+  /** cinematico: a pop on the sound track under each giant word (default on). */
+  sfx?: boolean;
   /** atras-frente: 'cinema' = serif capitals with a gold gradient and glow (styles atras-cinema / frente-cinema). */
   look?: 'cinema';
-  back: { font: string; color: string; width: number; maxSize: number; lift: number };
+  /** italic (cinematico): font of the accent words, in Title case. */
+  back: { font: string; italic?: string; color: string; width: number; maxSize: number; lift: number };
   front?: { font: string; color: string; size: number; drop: number };
   accent?: { color: string; numbers: boolean; words: string[] };
 }

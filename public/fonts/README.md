@@ -13,6 +13,8 @@ Bundled so the preview and the export (libass, `fontsdir`) draw the same letters
 | Cinemex Italic | SIL Open Font License 1.1 (`licences/PlayfairDisplay-OFL.txt`); static instance (wght 600) of Playfair Display Italic. "Playfair Display" is a Reserved Font Name, so this modified version carries another name |
 | Montserrat SemiBold | SIL Open Font License 1.1 (`licences/Montserrat-OFL.txt`); static instance (wght 600) of the Montserrat variable font |
 | Luckiest Guy | Apache License 2.0 (`licences/luckiestguy-LICENSE.txt`) |
+| Bodoni Old Money, Bodoni Old Money Italic | SIL Open Font License 1.1 (`licences/BodoniModa-OFL.txt`, no Reserved Font Name); static instances of the Bodoni Moda variable fonts at opsz 28 (the 96 pt hairlines vanish in video), wght 800 / italic wght 700, renamed so libass finds them by name |
+| Didact Gothic | SIL Open Font License 1.1 (`licences/DidactGothic-OFL.txt`) |
 
 Source: github.com/google/fonts.
 

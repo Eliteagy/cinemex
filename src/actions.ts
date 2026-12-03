@@ -322,7 +322,7 @@ export async function applyCaptionModel(ref: string | CaptionModel, opts: { clip
     const old = (clip.masks ?? []).find((mk) => mk.shape === 'person' && mk.mode === 'front' && mk.matte && mk.matte.in <= clip.in + 0.01 && mk.matte.out >= clip.out - 0.01);
     const matte = old?.matte ?? { file: await window.ec.matte({ file: m.path, tin: clip.in, tout: clip.out }), in: clip.in, out: clip.out, px: -1, py: -1 };
     let keywords: (number | null)[] | undefined;
-    if ((model.kind === 'atras-frente' || model.kind === 'editorial') && opts.keywordAI !== false) {
+    if ((model.kind === 'atras-frente' || model.kind === 'editorial' || model.kind === 'cinematico') && opts.keywordAI !== false) {
       try {
         S().setStatus('A IA está a escolher a palavra principal de cada legenda…', true);
         const blocks = groups.map((g) => (g.words ?? []).map((w) => w.w));
@@ -358,8 +358,22 @@ export async function applyCaptionModel(ref: string | CaptionModel, opts: { clip
       // Graphics (titles, cards) stay readable over the person.
       for (const t of p.tracks) if (t.id !== 'cm-back' && t.kind === 'video' && t.clips.length && t.clips.every((c) => c.graphic)) t.front = true;
     });
-    S().setStatus(`Modelo "${model.label}": ${back.length + front.length} legendas`);
-    return { model: model.label, back: back.length, front: front.length, face };
+    // Cinematic model: a pop under each giant word (not where a sound effect already starts).
+    let pops = 0;
+    if (model.kind === 'cinematico' && model.sfx !== false) {
+      const taken = () => S().project.tracks.filter((t) => t.kind === 'audio' && /sfx/i.test(t.name)).flatMap((t) => t.clips.map((c) => c.start));
+      for (const b of back) {
+        if (taken().some((t) => Math.abs(t - b.start) < 0.15)) continue;
+        try {
+          await addSfx('kit:pop-large-in', b.start, 0.5);
+          pops++;
+        } catch {
+          break; // SFX Kit not installed: captions only
+        }
+      }
+    }
+    S().setStatus(`Modelo "${model.label}": ${back.length + front.length} legendas${pops ? ` · ${pops} pops` : ''}`);
+    return { model: model.label, back: back.length, front: front.length, face, ...(pops ? { sfx: pops } : {}) };
   } catch (e) {
     S().setStatus(`Modelo de legendas: ${(e as Error).message}`);
     throw e;

@@ -7,7 +7,7 @@ const { spawn, execFile } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PYTHON, FFMPEG, venvPython } = require('./bin.cjs');
+const { PYTHON, FFMPEG, venvPython, pyEnv } = require('./bin.cjs');
 
 const MODEL_URL = 'https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx';
 const MODEL_SHA256 = '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4';
@@ -89,7 +89,7 @@ function createReframeEngine(userData, { python = PYTHON, ffmpeg = FFMPEG } = {}
     const args = [SCRIPT, file, String(tin), String(tout), tmp, '--model', model, '--size', `${srcW}x${srcH}`, '--out-size', `${outW}x${outH}`, '--ffmpeg', ffmpeg, '--encoder', encoder];
     onStatus('A seguir a cara de quem fala…');
     const result = await new Promise((resolve, reject) => {
-      const p = spawn(venvPy, ['-I', ...args], { windowsHide: true });
+      const p = spawn(venvPy, ['-I', ...args], { windowsHide: true, env: pyEnv() });
       let err = '';
       let buf = '';
       let last = {};

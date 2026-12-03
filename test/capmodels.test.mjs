@@ -144,7 +144,11 @@ test('cinematico: few giant words behind the head, italic money words, no overla
   // A giant word is not repeated in front; front words never overlap and use Didact Gothic.
   const giants = back.map((c) => c.text.toLowerCase());
   assert.ok(front.every((c) => !giants.includes(c.text.toLowerCase())));
-  const fs2 = front.slice().sort((a, b) => a.start - b.start);
+  // Around each giant word: words before it top left, words after it bottom right, held with it.
+  const trio = front.filter((c) => c.x !== undefined);
+  assert.ok(trio.some((c) => c.x < 0.5 && c.y < back[0].y) && trio.some((c) => c.x > 0.5 && c.y > back[0].y));
+  for (const c of trio) assert.ok(back.some((g) => Math.abs(c.start + c.out - (g.start + g.out)) < 1e-3));
+  const fs2 = front.filter((c) => c.x === undefined).sort((a, b) => a.start - b.start);
   for (let i = 1; i < fs2.length; i++) assert.ok(fs2[i - 1].start + fs2[i - 1].out <= fs2[i].start + 1e-6, `${fs2[i - 1].text} overlaps ${fs2[i].text}`);
   assert.ok(front.every((c) => c.override?.font === 'Didact Gothic'));
 });

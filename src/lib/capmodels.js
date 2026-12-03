@@ -388,14 +388,38 @@ function cinematicCaptions(m, groups, W, H, fy, fh, keywords) {
   }
   const f = m.front;
   const override = { ...(f.font !== 'Inter Bold' ? { font: f.font } : {}), ...(f.color !== '#FFFFFF' ? { color: f.color, highlight: f.color } : {}) };
-  // The spoken words sit on one line just above the giant word (like the reference reels), not on the chest.
-  const y = r3(Math.max(0.08, Math.max(m.back.maxSize * 0.55, fy - fh * m.back.lift) - 0.07));
-  const front = merged.map((w, i) => {
-    const next = merged[i + 1]?.start ?? Infinity;
+  const ov = Object.keys(override).length ? { override } : {};
+  const y = r3(Math.min(0.85, fy + Math.max(fh * f.drop, 0.09)));
+  const cap = (text, start, out, extra) => ({ text, style: FRONT_STYLE, start, in: 0, out: r3(out), size: f.size, y, words: [{ w: text, s: 0, e: r3(out) }], ...ov, ...extra });
+  // Around each giant word, like the reference reels: the words just before it small at the top
+  // left, the words just after it small at the bottom right, all three held until the giant word
+  // goes. Every other word stays on the chest, one at a time.
+  const used = new Set();
+  const trio = [];
+  const bare = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  for (const g of back) {
+    const gEnd = g.start + g.out;
+    const gw = bare(g.text);
+    const tokens = (list) => list.flatMap((w) => w.text.split(/\s+/)).filter((t) => t && bare(t) !== gw);
+    const before = merged.filter((w) => !used.has(w) && w.start < g.start && w.start >= g.start - 0.8);
+    const after = merged.filter((w) => !used.has(w) && w.start >= g.start && w.start < gEnd);
+    for (const w of [...before, ...after]) used.add(w);
+    const bt = tokens(before).slice(-2).join(' ');
+    const at2 = tokens(after).slice(0, 2).join(' ');
+    const small = r3(f.size * 0.93);
+    if (bt) trio.push(cap(bt, before[0].start, gEnd - before[0].start, { x: 0.3, y: r3(Math.max(0.05, g.y - g.size * 0.55)), size: small, words: undefined }));
+    if (at2 && at2 !== bt) trio.push(cap(at2, after[0].start, gEnd - after[0].start, { x: 0.75, y: r3(g.y + g.size * 0.45), size: small, words: undefined }));
+  }
+  for (const c of trio) delete c.words;
+  const rest = merged.filter((w) => !used.has(w));
+  const starts = [...rest.map((w) => w.start), ...trio.map((c) => c.start)].sort((p, q) => p - q);
+  const front = rest.map((w) => {
+    const next = starts.find((t) => t > w.start + 1e-6) ?? Infinity;
     // Until the next word (short gaps bridged, at most 1.2 s on screen), never over it.
-    const out = r3(Math.max(0.1, Math.min(next - w.start, Math.max(w.end - w.start, 0.25), 1.2)));
-    return { text: w.text, style: FRONT_STYLE, start: w.start, in: 0, out, size: f.size, y, words: [{ w: w.text, s: 0, e: out }], ...(Object.keys(override).length ? { override } : {}) };
+    return cap(w.text, w.start, Math.max(0.1, Math.min(next - w.start, Math.max(w.end - w.start, 0.25), 1.2)));
   });
+  front.push(...trio);
+  front.sort((p, q) => p.start - q.start);
   return { back, front };
 }
 

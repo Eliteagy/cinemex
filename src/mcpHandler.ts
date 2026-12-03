@@ -195,6 +195,8 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
         patch.genColor = s(a.solid_color)!.toUpperCase();
       }
       for (const k of ['volume', 'y', 'size'] as const) if (n(a[k]) !== undefined) patch[k] = n(a[k]);
+      // Caption: horizontal centre, fraction of the width (0.5 = middle).
+      if (n(a.x) !== undefined) patch.x = Math.max(0.05, Math.min(0.95, n(a.x)!));
       for (const [k, key] of [['frame_x', 'frameX'], ['frame_y', 'frameY']] as const)
         if (n(a[k]) !== undefined) patch[key] = Math.max(-1, Math.min(1, n(a[k])!)) || undefined;
       if (n(a.orient) !== undefined) {

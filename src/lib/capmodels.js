@@ -11,7 +11,8 @@
 //   duas-linhas   the block in two big lines behind the person (top line bigger), magazine cover
 //   cinematico    reference reels ("Old Money"): the speech word by word in a clean sans in front of the
 //                 person, and every few seconds ONE giant word behind the head (serif capitals; money and
-//                 result words in the italic), held about a second, with a pop on the sound track
+//                 result words in the italic, or in the accent colour when there is no italic), held about
+//                 a second, with a pop on the sound track
 //   editorial     premium reels: the speech word by word in a thin serif in front of the person, and every
 //                 few blocks a key moment as a stacked title behind the head: heavy sans lines with the
 //                 keyword in a gold italic serif (styles editorial-palavra / editorial-titulo)
@@ -87,6 +88,17 @@ export const BUILTIN_MODELS = {
     back: { font: 'Bodoni Old Money', italic: 'Bodoni Old Money Italic', color: '#F4EEE2', width: 0.8, maxSize: 0.14, lift: 0.9 },
     front: { font: 'Didact Gothic', color: '#FFFFFF', size: 0.048, drop: 2.4 },
     accent: { color: '#F4EEE2', numbers: true, words: ['dinheiro', 'retorno', 'resultado', 'resultados', 'lucro', 'euros', 'milhões', 'mil', 'vendido', 'vendida', 'rico', 'riqueza', 'investimento', 'valor', 'preço'] },
+  },
+  'cinematico-miami': {
+    label: 'Cinematográfico (Miami)',
+    kind: 'cinematico',
+    maxWords: 4,
+    every: 2.5,
+    hold: 1.1,
+    sfx: true,
+    back: { font: 'Inter Black', color: '#FFFFFF', width: 0.86, maxSize: 0.15, lift: 0.9 },
+    front: { font: 'Cormorant Garamond Medium', color: '#FFFFFF', size: 0.05, drop: 2.4 },
+    accent: { color: '#2BD52B', numbers: true, words: ['dinheiro', 'retorno', 'resultado', 'resultados', 'lucro', 'euros', 'milhões', 'mil', 'vendido', 'vendida', 'rico', 'riqueza', 'investimento', 'valor', 'preço', 'money'] },
   },
   'duas-linhas': {
     label: 'Duas linhas atrás',
@@ -360,7 +372,8 @@ function cinematicCaptions(m, groups, W, H, fy, fh, keywords) {
     const out = r3(Math.max(0.3, Math.min(m.hold, next - gw.start - 0.05)));
     // Italic lower case is narrower than capitals: let it grow a little more.
     const size = italic ? Math.min(m.back.maxSize, r3(fitSize(text, fnt, m.back.width, m.back.maxSize, W, H) * 1.12)) : fitSize(text, fnt, m.back.width, m.back.maxSize, W, H);
-    const color = m.back.color;
+    // Without an italic font, accent words stand out by the accent colour (Miami: green money).
+    const color = gw.accent && !m.back.italic && m.accent ? m.accent.color : m.back.color;
     const override = { font: fnt, ...(color !== '#FFFFFF' ? { color, highlight: color } : {}) };
     // Centre of the word just above the eyes: the top of the head covers its lower part.
     const y = r3(Math.max(size * 0.55, fy - fh * m.back.lift));

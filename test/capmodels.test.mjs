@@ -16,7 +16,7 @@ const face = { y: 0.3, h: 0.08 };
 
 test('built-in models are valid and keep their values', () => {
   for (const [id, m] of Object.entries(BUILTIN_MODELS)) assert.deepEqual(validateModel(m), m, id);
-  assert.equal(Object.keys(BUILTIN_MODELS).length, 8);
+  assert.equal(Object.keys(BUILTIN_MODELS).length, 9);
 });
 
 test('validation clamps numbers and drops unsafe fonts, colours and unknown kinds', () => {
@@ -153,4 +153,14 @@ test('cinematico: words that start together share one caption', () => {
   const tight = { start: 0, in: 0, out: 1, text: 'é para tudo', words: [{ w: 'é', s: 0, e: 0.1 }, { w: 'para', s: 0.05, e: 0.3 }, { w: 'tudo', s: 0.4, e: 0.7 }] };
   const { front } = modelCaptions({ ...BUILTIN_MODELS.cinematico, every: 99 }, [tight], W, H, face);
   assert.equal(front[0].text, 'é para');
+});
+
+test('cinematico-miami: giant capitals, money words in the accent colour, serif words in front', () => {
+  const blocks = [g(0, 'posso', 'ser', 'honesto'), g(3, 'mas', 'dinheiro', 'há')];
+  const { back, front } = modelCaptions(BUILTIN_MODELS['cinematico-miami'], blocks, W, H, face);
+  assert.deepEqual(back.map((c) => c.text), ['HONESTO', 'DINHEIRO']);
+  assert.equal(back[1].override.color, '#2BD52B');
+  assert.equal(back[0].override.color, undefined);
+  assert.ok(back.every((c) => c.override.font === 'Inter Black'));
+  assert.ok(front.every((c) => c.override?.font === 'Cormorant Garamond Medium'));
 });

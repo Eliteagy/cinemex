@@ -388,7 +388,8 @@ function cinematicCaptions(m, groups, W, H, fy, fh, keywords) {
   }
   const f = m.front;
   const override = { ...(f.font !== 'Inter Bold' ? { font: f.font } : {}), ...(f.color !== '#FFFFFF' ? { color: f.color, highlight: f.color } : {}) };
-  const y = r3(Math.min(0.85, fy + Math.max(fh * f.drop, 0.09)));
+  // The spoken words sit on one line just above the giant word (like the reference reels), not on the chest.
+  const y = r3(Math.max(0.08, Math.max(m.back.maxSize * 0.55, fy - fh * m.back.lift) - 0.07));
   const front = merged.map((w, i) => {
     const next = merged[i + 1]?.start ?? Infinity;
     // Until the next word (short gaps bridged, at most 1.2 s on screen), never over it.

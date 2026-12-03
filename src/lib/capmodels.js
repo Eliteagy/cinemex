@@ -393,7 +393,7 @@ function cinematicCaptions(m, groups, W, H, fy, fh, keywords) {
   const cap = (text, start, out, extra) => ({ text, style: FRONT_STYLE, start, in: 0, out: r3(out), size: f.size, y, words: [{ w: text, s: 0, e: r3(out) }], ...ov, ...extra });
   // Around each giant word, like the reference reels: the words just before it small at the top
   // left, the words just after it small at the bottom right, all three held until the giant word
-  // goes. Every other word stays on the chest, one at a time.
+  // goes, all behind the person. Every other word stays on the chest, one at a time.
   const used = new Set();
   const trio = [];
   const bare = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -418,8 +418,9 @@ function cinematicCaptions(m, groups, W, H, fy, fh, keywords) {
     // Until the next word (short gaps bridged, at most 1.2 s on screen), never over it.
     return cap(w.text, w.start, Math.max(0.1, Math.min(next - w.start, Math.max(w.end - w.start, 0.25), 1.2)));
   });
-  front.push(...trio);
-  front.sort((p, q) => p.start - q.start);
+  // The small words of the trio go behind the person too, with the giant word.
+  back.push(...trio);
+  back.sort((p, q) => p.start - q.start);
   return { back, front };
 }
 

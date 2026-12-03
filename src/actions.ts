@@ -362,7 +362,7 @@ export async function applyCaptionModel(ref: string | CaptionModel, opts: { clip
     let pops = 0;
     if (model.kind === 'cinematico' && model.sfx !== false) {
       const taken = () => S().project.tracks.filter((t) => t.kind === 'audio' && /sfx/i.test(t.name)).flatMap((t) => t.clips.map((c) => c.start));
-      for (const b of back) {
+      for (const b of back.filter((c) => c.style === 'atras-grande')) {
         if (taken().some((t) => Math.abs(t - b.start) < 0.15)) continue;
         try {
           await addSfx('kit:pop-large-in', b.start, 0.5);

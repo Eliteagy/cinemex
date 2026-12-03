@@ -125,7 +125,8 @@ test('editorial: a changed gold and fonts go into the overrides', async () => {
 
 test('cinematico: few giant words behind the head, italic money words, no overlapping words in front', () => {
   const blocks = [g(0, 'posso', 'ser', 'honesto'), g(1.2, 'os', 'consultores', 'nunca'), g(2.4, 'mas', 'dinheiro', 'há'), g(3.6, 'quer', 'ter', 'retorno'), g(5.2, 'isso', 'é', 'tudo')];
-  const { back, front } = modelCaptions(BUILTIN_MODELS.cinematico, blocks, W, H, face);
+  const { back: all, front } = modelCaptions(BUILTIN_MODELS.cinematico, blocks, W, H, face);
+  const back = all.filter((c) => c.style === 'atras-grande');
   // One giant word every 2.5 s at most.
   for (let i = 1; i < back.length; i++) assert.ok(back[i].start - back[i - 1].start >= 2.5);
   assert.ok(back.length >= 2 && back.length <= 3);
@@ -145,23 +146,25 @@ test('cinematico: few giant words behind the head, italic money words, no overla
   const giants = back.map((c) => c.text.toLowerCase());
   assert.ok(front.every((c) => !giants.includes(c.text.toLowerCase())));
   // Around each giant word: words before it top left, words after it bottom right, held with it.
-  const trio = front.filter((c) => c.x !== undefined);
-  assert.ok(trio.some((c) => c.x < 0.5 && c.y < back[0].y) && trio.some((c) => c.x > 0.5 && c.y > back[0].y));
-  for (const c of trio) assert.ok(back.some((g) => Math.abs(c.start + c.out - (g.start + g.out)) < 1e-3));
-  const fs2 = front.filter((c) => c.x === undefined).sort((a, b) => a.start - b.start);
+  const trio = all.filter((c) => c.style !== 'atras-grande');
+  const big = back;
+  assert.ok(trio.some((c) => c.x < 0.5 && c.y < big[0].y) && trio.some((c) => c.x > 0.5 && c.y > big[0].y));
+  for (const c of trio) assert.ok(big.some((g) => Math.abs(c.start + c.out - (g.start + g.out)) < 1e-3));
+  const fs2 = front.slice().sort((a, b) => a.start - b.start);
   for (let i = 1; i < fs2.length; i++) assert.ok(fs2[i - 1].start + fs2[i - 1].out <= fs2[i].start + 1e-6, `${fs2[i - 1].text} overlaps ${fs2[i].text}`);
   assert.ok(front.every((c) => c.override?.font === 'Didact Gothic'));
 });
 
 test('cinematico: words that start together share one caption', () => {
   const tight = { start: 0, in: 0, out: 1, text: 'é para tudo', words: [{ w: 'é', s: 0, e: 0.1 }, { w: 'para', s: 0.05, e: 0.3 }, { w: 'tudo', s: 0.4, e: 0.7 }] };
-  const { front } = modelCaptions({ ...BUILTIN_MODELS.cinematico, every: 99 }, [tight], W, H, face);
-  assert.equal(front[0].text, 'é para');
+  const { back, front } = modelCaptions({ ...BUILTIN_MODELS.cinematico, every: 99 }, [tight], W, H, face);
+  assert.ok([...back, ...front].some((c) => c.text === 'é para'));
 });
 
 test('cinematico-miami: giant capitals, money words in the accent colour, serif words in front', () => {
   const blocks = [g(0, 'posso', 'ser', 'honesto'), g(3, 'mas', 'dinheiro', 'há')];
-  const { back, front } = modelCaptions(BUILTIN_MODELS['cinematico-miami'], blocks, W, H, face);
+  const { back: all, front } = modelCaptions(BUILTIN_MODELS['cinematico-miami'], blocks, W, H, face);
+  const back = all.filter((c) => c.style === 'atras-grande');
   assert.deepEqual(back.map((c) => c.text), ['HONESTO', 'DINHEIRO']);
   assert.equal(back[1].override.color, '#2BD52B');
   assert.equal(back[0].override.color, undefined);

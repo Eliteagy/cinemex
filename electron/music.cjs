@@ -30,7 +30,7 @@ function moodOf(file) {
   return null;
 }
 
-function createMusic({ folder, cacheDir, env = process.env, fetchFn = fetch }) {
+function createMusic({ folder, cacheDir, env = process.env, fetchFn = fetch, spend = null }) {
   const indexFile = path.join(cacheDir, 'music-index.json');
   const readIndex = () => {
     try {
@@ -115,6 +115,10 @@ function createMusic({ folder, cacheDir, env = process.env, fetchFn = fetch }) {
   async function generateTrack(mood, { onStatus = () => {} } = {}) {
     const key = env.ELEVENLABS_API_KEY;
     if (!key) throw new Error('Sem música na pasta Música\\Cinemex e sem ELEVENLABS_API_KEY para gerar uma');
+    if (spend) {
+      const g = spend.gate(spend.estimate('music', { seconds: 60 }).usd ?? 0, {}, { canConfirm: false });
+      if (g.warn) onStatus(`Atenção ao custo: ${g.warn}`);
+    }
     onStatus(`A gerar música (${mood}) no ElevenLabs, só desta vez…`);
     const r = await fetchFn('https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128', {
       method: 'POST',
@@ -132,6 +136,7 @@ function createMusic({ folder, cacheDir, env = process.env, fetchFn = fetch }) {
     const file = path.join(cacheDir, `elevenlabs-${mood}.mp3`);
     fs.writeFileSync(file + '.part', buf);
     fs.renameSync(file + '.part', file);
+    spend?.record({ usd: spend.estimate('music', { seconds: 60 }).usd ?? 0, service: 'elevenlabs', model: 'music', kind: 'música', note: mood });
     const p = await probe(file).catch(() => ({ duration: 120 }));
     return { path: file, name: `ElevenLabs ${mood}`, mood, duration: p.duration || 120, source: 'elevenlabs' };
   }

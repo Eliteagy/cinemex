@@ -128,20 +128,25 @@ function runPiper({ text, voice, rate }, out, dir) {
 }
 
 /** Makes (or reuses) the speech file. Returns { file, engine, voice, cached }. */
-async function speak(req, dir) {
+async function speak(req, dir, spend = null) {
   const r = cleanRequest(req);
   fs.mkdirSync(dir, { recursive: true });
   const id = crypto.createHash('sha1').update(JSON.stringify(r)).digest('hex').slice(0, 16);
   const out = path.join(dir, `voz-${id}.mp3`);
   if (fs.existsSync(out) && fs.statSync(out).size > 1000) return { file: out, engine: r.engine, voice: r.voice, cached: true };
+  let warn = '';
   if (r.engine === 'edge') await runEdge(r, out, dir);
   else if (r.engine === 'piper') await runPiper(r, out, dir);
   else {
+    // ElevenLabs is paid: cost control first (electron/costs.cjs), then record what really ran.
+    const usd = spend ? (spend.estimate('tts', { chars: r.text.length }).usd ?? 0) : 0;
+    if (spend) warn = spend.gate(usd, {}, { canConfirm: false }).warn;
     const buf = await dubber.speak(r.text, { voiceId: r.voice });
     fs.writeFileSync(out, buf);
+    spend?.record({ usd, service: 'elevenlabs', model: 'tts', kind: 'voz', note: r.text.slice(0, 80) });
   }
   if (!fs.existsSync(out) || fs.statSync(out).size < 1000) throw new Error('A voz saiu vazia (sem internet?)');
-  return { file: out, engine: r.engine, voice: r.voice, cached: false };
+  return { file: out, engine: r.engine, voice: r.voice, cached: false, ...(warn ? { warn } : {}) };
 }
 
 /** Voices for the picker: the Edge list always, the ElevenLabs ones when the key is set. */

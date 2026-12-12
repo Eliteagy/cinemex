@@ -1,6 +1,7 @@
 // Definições (the gear at the bottom left): the app's colour, the extra shortcuts and a few repairs.
 import { useEffect, useRef, useState } from 'react';
 import { useProxies } from '../proxies';
+import type { CostConfig, CostSummary } from '../types';
 import { ACCENTS, DEFAULT_ACCENT, TL_KINDS, savedAccent, savedGlass, savedTlColors, setAccent, setGlass, setTlColor } from '../lib/accent';
 import { useKeys } from '../keys';
 import { useEditor } from '../store';
@@ -132,6 +133,7 @@ export function SettingsButton() {
           </section>
 
           <ProxySettings />
+          <CostSettings />
 
           <section>
             <h5>Atalhos novos</h5>
@@ -176,6 +178,61 @@ export function SettingsButton() {
 }
 
 /** Viewer proxies (src/proxies.ts): on/off, how many, disk used, delete. */
+const usd = (n: number) => `${n.toFixed(2)} $`;
+const MODE_LABEL: [CostConfig['mode'], string][] = [
+  ['observar', 'Só registar'],
+  ['avisar', 'Perguntar / avisar'],
+  ['limite', 'Bloquear acima do orçamento'],
+];
+
+/** Definições > Custos: limits and spending of paid AI calls (electron/costs.cjs). */
+function CostSettings() {
+  const [s, setS] = useState<CostSummary | null>(null);
+  const load = () => void window.ec.costsSummary().then(setS);
+  useEffect(load, []);
+  if (!s) return null;
+  const save = (c: Partial<CostConfig>) => void window.ec.costsSetConfig(c).then(load);
+  return (
+    <section>
+      <h5>Custos de IA</h5>
+      <p className="settings-note">
+        Este projeto: <b>{usd(s.project)}</b> de {usd(s.config.budget)} · este mês: <b>{usd(s.month)}</b> · total: {usd(s.total)}
+      </p>
+      <label className="settings-row">
+        <span>Modo</span>
+        <select value={s.config.mode} onChange={(e) => save({ mode: e.target.value as CostConfig['mode'] })}>
+          {MODE_LABEL.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="settings-row">
+        <span>Perguntar acima de ($ por ação)</span>
+        <input type="number" min={0} step={0.1} defaultValue={s.config.perAction} onBlur={(e) => save({ perAction: Number(e.target.value) })} />
+      </label>
+      <label className="settings-row">
+        <span>Orçamento por projeto ($)</span>
+        <input type="number" min={0} step={1} defaultValue={s.config.budget} onBlur={(e) => save({ budget: Number(e.target.value) })} />
+      </label>
+      {s.recent.length > 0 && (
+        <ul className="settings-costs">
+          {s.recent.slice(0, 8).map((e) => (
+            <li key={e.at + e.model}>
+              <span>{e.at.slice(5, 16).replace('T', ' ')}</span>
+              <span>{e.kind || e.service}</span>
+              <span title={e.note}>{e.project || 'sem projeto'}</span>
+              <b>{usd(e.usd)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="settings-note">Preços aproximados (vídeo Replicate por segundo, voz ElevenLabs por 1000 caracteres). Claude, GPT e Gemini correm nas tuas subscrições: sem custo por pedido.</p>
+    </section>
+  );
+}
+
 function ProxySettings() {
   const enabled = useProxies((p) => p.enabled);
   const files = useProxies((p) => p.files);

@@ -274,6 +274,13 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
     }
     case 'check_sync':
       return syncCheck(!!a.fix);
+    case 'estimate_cost': {
+      const kind = String(a.kind ?? '');
+      if (!['video', 'tts', 'music'].includes(kind)) throw new Error('kind: video, tts ou music');
+      return window.ec.costsEstimate(kind as 'video' | 'tts' | 'music', { model: a.model ? String(a.model) : undefined, seconds: n(a.seconds), chars: n(a.chars) });
+    }
+    case 'get_spend':
+      return window.ec.costsSummary();
     case 'set_anchor':
       S().setAnchor(String(a.clip_id), String(a.word ?? ''));
       return { ok: true };

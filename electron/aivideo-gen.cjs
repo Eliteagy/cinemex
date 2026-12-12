@@ -115,7 +115,7 @@ const sleep = (ms, signal) =>
  *   askJson?: (prompt: string) => Promise<any>, stock?: (query: string, o: {portrait: boolean}) => Promise<{path:string}|null>,
  *   pollMs?: number }} o
  */
-function createAiVideo({ keyFile, outRoot, env = process.env, fetchFn = fetch, askJson = null, stock = null, pollMs = 4000 }) {
+function createAiVideo({ keyFile, outRoot, env = process.env, fetchFn = fetch, askJson = null, stock = null, pollMs = 4000, spend = null }) {
   const key = () => {
     if (env.REPLICATE_API_TOKEN) return String(env.REPLICATE_API_TOKEN).trim();
     try {
@@ -228,6 +228,8 @@ function createAiVideo({ keyFile, outRoot, env = process.env, fetchFn = fetch, a
       if (!MODELS.some((m) => m.id === model)) throw new Error('Modelo desconhecido.');
       if (!key()) throw new Error('Falta a chave do Replicate. Sem chave, escolhe "Stock (grátis)".');
       if (confirm !== true) throw new Error('Geração paga: confirma primeiro (confirm: true).');
+      // Cost control (electron/costs.cjs): blocked over the budget in 'limite' mode.
+      if (spend) spend.gate(estimateCost(shots, model)?.usd ?? 0, {}, { canConfirm: true, confirmed: true });
     } else if (!stock) throw new Error('Stock indisponível.');
     const out = new Array(shots.length).fill(null);
     let next = 0;
@@ -240,6 +242,7 @@ function createAiVideo({ keyFile, outRoot, env = process.env, fetchFn = fetch, a
           const r = useStock ? await stock(s.stock || s.prompt.split(/\s+/).slice(0, 4).join(' '), { portrait: ratio === '9:16' }) : await makeShot(model, s, ratio, dir, { signal, onState: (st) => onProgress({ i, state: st }) });
           if (!r) throw new Error('Nada encontrado no stock para este plano.');
           out[i] = { ...s, path: r.path, cached: Boolean(r.cached) };
+          if (spend && !useStock && !r.cached) spend.record({ usd: spend.estimate('video', { model, seconds: s.duration }).usd ?? 0, service: 'replicate', model, kind: 'video', note: String(s.prompt || '').slice(0, 120) });
           onProgress({ i, state: 'done', path: r.path });
         } catch (e) {
           out[i] = { ...s, path: null, error: e.message };
@@ -252,7 +255,16 @@ function createAiVideo({ keyFile, outRoot, env = process.env, fetchFn = fetch, a
     return { title: p.title, ratio, dir, shots: out.map((x, i) => x ?? { ...shots[i], path: null, error: 'Cancelado' }) };
   }
 
-  return { plan, generate, setKey, hasKey: () => Boolean(key()), models: () => MODELS, inputProps };
+  /** Estimated cost of a plan with a model (null for stock or without cost control). */
+  function estimateCost(shots, model) {
+    if (!spend || model === 'stock') return null;
+    const list = Array.isArray(shots) ? shots.slice(0, MAX_SHOTS) : [];
+    const seconds = list.reduce((s, x) => s + (Number(x?.duration) >= 8 ? 10 : 5), 0);
+    const e = spend.estimate('video', { model, seconds });
+    return e.usd === null ? { ...e, seconds } : { ...e, seconds, ...spend.check(e.usd) };
+  }
+
+  return { plan, generate, setKey, hasKey: () => Boolean(key()), models: () => MODELS, inputProps, estimate: (p, model) => estimateCost(p?.shots, model) };
 }
 
 module.exports = { createAiVideo, planPrompt, parsePlan, inputFor, outputUrl, MODELS, RATIOS, MAX_SHOTS };

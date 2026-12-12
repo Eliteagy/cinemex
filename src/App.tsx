@@ -45,6 +45,9 @@ export function App() {
   useEffect(() => window.ec.onMcpCall(handleMcp), []);
   useEffect(() => initCollab(), []);
   useEffect(() => initProxies(), []);
+  // Cost control keeps spending per project (electron/costs.cjs).
+  const projectName = useEditor((st) => st.project.name);
+  useEffect(() => void window.ec.costsSetProject(projectName || ''), [projectName]);
   useEffect(() => void useEditor.getState().loadUserStyles(), []);
   useEffect(() => window.ec.onClaudeEvent((ev) => useChat.getState().onEvent(ev)), []);
   // Ctrl+K opens/closes the Claude chat, also while typing in it.

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useEditor } from '../store';
 import { placeAiVideo } from '../actions';
 import { Icon } from './Icon';
-import type { AiVideoModel, AiVideoPlan, AiVideoResult, VoiceRequest } from '../types';
+import type { AiVideoModel, AiVideoPlan, AiVideoResult, CostCheck, VoiceRequest } from '../types';
 
 const S = useEditor.getState;
 const SAVE = 'cinemex.aivideo.v1';
@@ -48,6 +48,7 @@ export function AiVideoGen() {
   const [note, setNote] = useState('');
   const [keyIn, setKeyIn] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [cost, setCost] = useState<CostCheck | null>(null);
 
   const refresh = () => void window.ec.aiVideoStatus().then(setStatus);
   useEffect(refresh, []);
@@ -207,8 +208,14 @@ export function AiVideoGen() {
                 </a>
                 . Planos iguais já gerados não são pagos outra vez.
               </p>
+              {cost && cost.usd !== null && (
+                <p className={cost.blocked || cost.needsConfirm ? 'aiv-cost warn' : 'aiv-cost'}>
+                  Custo estimado: <b>{cost.usd.toFixed(2)} $</b> · já gasto neste projeto: {(cost.spentProject ?? 0).toFixed(2)} ${cost.reason ? ` · ${cost.reason}` : ''}
+                  {cost.blocked ? ' · bloqueado pelo controlo de custos (Definições).' : ''}
+                </p>
+              )}
               <div className="row">
-                <button className="btn primary" onClick={() => void generate()}>
+                <button className="btn primary" disabled={!!cost?.blocked} onClick={() => void generate()}>
                   Sim, gerar
                 </button>
                 <button className="btn ghost" onClick={() => setConfirming(false)}>
@@ -223,7 +230,12 @@ export function AiVideoGen() {
                   <Icon name="stop" /> Parar
                 </button>
               ) : (
-                <button className="btn primary" disabled={busy !== null || (paid && !status?.replicate) || (!paid && !status?.pexels)} onClick={() => (paid ? setConfirming(true) : void generate())}>
+                <button className="btn primary" disabled={busy !== null || (paid && !status?.replicate) || (!paid && !status?.pexels)} onClick={() => {
+                    if (!paid) return void generate();
+                    setCost(null);
+                    void window.ec.aiVideoEstimate(plan, o.model).then(setCost);
+                    setConfirming(true);
+                  }}>
                   <Icon name="spark" /> Gerar {plan.shots.length} planos
                 </button>
               )}

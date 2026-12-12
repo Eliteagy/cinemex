@@ -391,6 +391,12 @@ export interface Hotclip {
   text: string;
 }
 
+/** Cost control of paid AI calls (electron/costs.cjs). */
+export interface CostConfig { mode: 'observar' | 'avisar' | 'limite'; perAction: number; budget: number }
+export interface CostCheck { usd: number | null; note: string; seconds?: number; spentProject?: number; overAction?: boolean; overBudget?: boolean; blocked?: boolean; needsConfirm?: boolean; mode?: CostConfig['mode']; reason?: string }
+export interface CostEntry { at: string; project: string; service: string; model: string; kind: string; usd: number; note: string }
+export interface CostSummary { total: number; project: number; month: number; byProject: Record<string, number>; byModel: Record<string, number>; byMonth: Record<string, number>; config: CostConfig; currentProject: string; recent: CostEntry[] }
+
 /** Timeline marker (all three editors have them); beats found in music are markers too. */
 export interface Marker {
   id: string;
@@ -814,7 +820,7 @@ export interface EcBridge {
   dubVoices(): Promise<{ id: string; name: string; labels: Record<string, string> }[]>;
   /** Voice generator: Edge voices always, ElevenLabs ones when the key is set. */
   ttsVoices(): Promise<{ edge: { id: string; name: string; lang: string }[]; elevenlabs: { id: string; name: string }[]; piper?: { id: string; name: string; lang: string }[] }>;
-  ttsSpeak(req: VoiceRequest): Promise<{ file: string; engine: string; voice: string; cached: boolean }>;
+  ttsSpeak(req: VoiceRequest): Promise<{ file: string; engine: string; voice: string; cached: boolean; warn?: string }>;
   dub(cues: { start: number; end: number; text: string }[], opts: { total: number; voiceId?: string; maxSpeed?: number }): Promise<{ file: string; lines: number; sped: number; overflow: number }>;
   onAiProgress(cb: (p: { step: number; of: number }) => void): () => void;
   buildShorts(media: Media, clips: Hotclip[], opts?: { outDir?: string; style?: string; reframe?: 'cover' | 'fit' | 'face'; layout?: 'atras'; model?: string | CaptionModel; pack?: string; cards?: boolean; preset?: CanvasPreset; gpu?: boolean }): Promise<(Hotclip & { file: string; project: string; name: string; cover?: string | null; posts?: PublishPosts })[] | null>;
@@ -833,6 +839,13 @@ export interface EcBridge {
   proxyRemove(paths?: string[] | null): Promise<number>;
   onProxyProgress(cb: (p: ProxyState & { path: string }) => void): () => void;
   aiVideoStatus(): Promise<{ replicate: boolean; pexels: boolean; models: AiVideoModel[]; folder: string }>;
+  aiVideoEstimate(plan: AiVideoPlan, model: string): Promise<CostCheck | null>;
+  costsSummary(): Promise<CostSummary>;
+  costsSetConfig(c: Partial<CostConfig>): Promise<CostConfig>;
+  costsSetPrices(p: unknown): Promise<unknown>;
+  costsSetProject(name: string): Promise<void>;
+  costsClear(): Promise<void>;
+  costsEstimate(kind: 'video' | 'tts' | 'music', a: { model?: string; seconds?: number; chars?: number }): Promise<CostCheck>;
   aiVideoSetKey(key: string): Promise<boolean>;
   aiVideoPlan(brief: string, opts?: { shots?: number; ratio?: string; style?: string }): Promise<AiVideoPlan>;
   aiVideoGenerate(plan: AiVideoPlan, opts: { model: string; confirm?: boolean }): Promise<AiVideoResult>;

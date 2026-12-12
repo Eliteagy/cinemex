@@ -142,6 +142,13 @@ contextBridge.exposeInMainWorld('ec', {
     return () => ipcRenderer.removeListener('proxy:progress', f);
   },
   aiVideoStatus: () => ipcRenderer.invoke('aivideo:status'),
+  aiVideoEstimate: (plan, model) => ipcRenderer.invoke('aivideo:estimate', plan, model),
+  costsSummary: () => ipcRenderer.invoke('costs:summary'),
+  costsSetConfig: (c) => ipcRenderer.invoke('costs:set-config', c),
+  costsSetPrices: (p) => ipcRenderer.invoke('costs:set-prices', p),
+  costsSetProject: (name) => ipcRenderer.invoke('costs:set-project', name),
+  costsClear: () => ipcRenderer.invoke('costs:clear'),
+  costsEstimate: (kind, a) => ipcRenderer.invoke('costs:estimate', kind, a),
   aiVideoSetKey: (key) => ipcRenderer.invoke('aivideo:set-key', key),
   aiVideoPlan: (brief, opts) => ipcRenderer.invoke('aivideo:plan', brief, opts),
   aiVideoGenerate: (plan, opts) => ipcRenderer.invoke('aivideo:generate', plan, opts),

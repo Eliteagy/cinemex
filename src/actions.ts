@@ -754,7 +754,7 @@ export async function generateVoice(req: VoiceRequest & { at?: number; captions?
     const clipId = S().addClip(m.id, { trackId, start: at });
     S().select(clipId);
     if (req.captions) await autoCaptions({ clipId });
-    S().setStatus(`Voz pronta: ${m.duration.toFixed(1)} s na pista Voz IA${req.captions ? ', com legendas' : ''}`);
+    S().setStatus(`Voz pronta: ${m.duration.toFixed(1)} s na pista Voz IA${req.captions ? ', com legendas' : ''}${r.warn ? ` · atenção ao custo: ${r.warn}` : ''}`);
     return { clipId, mediaId: m.id, duration: m.duration, file: r.file, cached: r.cached };
   } catch (e) {
     S().setStatus((e as Error).message);

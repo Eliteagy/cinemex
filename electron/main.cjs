@@ -46,6 +46,7 @@ const { mapPaths, toShared, fromShared } = require('../src/lib/collab.js');
 const { createLibrary } = require('./library.cjs');
 const { createAiVideo } = require('./aivideo-gen.cjs');
 const { createProxies, needsProxy } = require('./proxy.cjs');
+const { createCosts } = require('./costs.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const allowed = new Set(); // media files the renderer may stream (imported or from opened projects)
@@ -66,6 +67,8 @@ const prox = () =>
       if (win && !win.isDestroyed()) win.webContents.send('proxy:progress', p);
     },
   }));
+let costs = null; // cost control of paid AI calls (electron/costs.cjs), made once the app paths exist
+const cst = () => (costs ??= createCosts({ dir: app.getPath('userData') }));
 let library = null; // Biblioteca page (electron/library.cjs), made once the app paths exist
 const lib = () =>
   (library ??= createLibrary({
@@ -413,11 +416,15 @@ function handlers() {
   ipcMain.handle('ai:cancel', () => aiAbort?.abort());
   ipcMain.handle('dub:voices', () => dubber.listVoices());
   ipcMain.handle('tts:voices', () => tts.voices());
-  ipcMain.handle('tts:speak', (e, req) => tts.speak(req, path.join(app.getPath('userData'), 'voices')));
+  ipcMain.handle('tts:speak', (e, req) => tts.speak(req, path.join(app.getPath('userData'), 'voices'), cst()));
   ipcMain.handle('dub:run', async (e, cues, opts = {}) => {
     const dir = path.join(app.getPath('userData'), 'dubs');
     fs.mkdirSync(dir, { recursive: true });
     const out = path.join(dir, `dobragem-${Date.now()}.wav`);
+    // ElevenLabs is paid: cost control on the characters to speak (warns, or blocks in 'limite' mode).
+    const chars = (Array.isArray(cues) ? cues.slice(0, 2000) : []).reduce((n, c) => n + String(c?.text ?? '').length, 0);
+    const usd = cst().estimate('tts', { chars }).usd ?? 0;
+    const g = cst().gate(usd, {}, { canConfirm: false });
     aiAbort = new AbortController();
     try {
       const plan = await dubber.dub(Array.isArray(cues) ? cues.slice(0, 2000) : [], {
@@ -430,7 +437,8 @@ function handlers() {
         onProgress: (p) => !e.sender.isDestroyed() && e.sender.send('ai:progress', p),
       });
       allow(out);
-      return { file: out, lines: plan.length, sped: plan.filter((x) => x.speed > 1).length, overflow: plan.filter((x) => x.overflow).length };
+      cst().record({ usd, service: 'elevenlabs', model: 'tts', kind: 'dobragem', note: `${chars} caracteres` });
+      return { ...(g.warn ? { warn: g.warn } : {}), file: out, lines: plan.length, sped: plan.filter((x) => x.speed > 1).length, overflow: plan.filter((x) => x.overflow).length };
     } finally {
       aiAbort = null;
     }
@@ -492,7 +500,7 @@ function handlers() {
     return effectLib.delete(String(id));
   });
   const learn = createLearnStore(path.join(app.getPath('userData'), 'learned.json'));
-  const musicLib = createMusic({ folder: path.join(app.getPath('music'), 'Cinemex'), cacheDir: path.join(app.getPath('userData'), 'music') });
+  const musicLib = createMusic({ folder: path.join(app.getPath('music'), 'Cinemex'), cacheDir: path.join(app.getPath('userData'), 'music'), spend: cst() });
   ipcMain.handle('music:library', async () => {
     const list = await musicLib.library();
     list.forEach((x) => allow(x.path));
@@ -554,8 +562,20 @@ function handlers() {
       if (!brollSrc.hasPexels()) throw new Error('Falta a chave Pexels (ficheiro pexels.key nos dados do Cinemex, ou PEXELS_API_KEY).');
       return brollSrc.pexels(q, o);
     },
+    spend: cst(),
   });
   let aiVideoAbort = null;
+  ipcMain.handle('aivideo:estimate', (_e, plan, model) => aiVideo.estimate(plan, String(model || '')));
+  // Cost control panel (Definições > Custos) and the MCP estimate_cost / get_spend tools.
+  ipcMain.handle('costs:summary', () => cst().summary());
+  ipcMain.handle('costs:set-config', (_e, c) => cst().setConfig(c && typeof c === 'object' ? c : {}));
+  ipcMain.handle('costs:set-prices', (_e, p) => cst().setPrices(p));
+  ipcMain.handle('costs:set-project', (_e, name) => cst().setProject(name));
+  ipcMain.handle('costs:clear', () => cst().clear());
+  ipcMain.handle('costs:estimate', (_e, kind, a) => {
+    const e = cst().estimate(String(kind || ''), a && typeof a === 'object' ? a : {});
+    return e.usd === null ? e : { ...e, ...cst().check(e.usd) };
+  });
   // Proxies: the renderer sends the project's media; only heavy, allowed video files get one.
   const proxyList = (list) => (Array.isArray(list) ? list : []).filter((m) => m && typeof m.path === 'string' && allowed.has(norm(m.path)));
   ipcMain.handle('proxy:auto', (_e, list) => {

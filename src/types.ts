@@ -391,6 +391,22 @@ export interface Hotclip {
   text: string;
 }
 
+/** Herk motion cards (motion/herk/index.json, electron/cards.cjs). Slot text uses *word* for the accent. */
+export interface HerkCard {
+  id: string;
+  style: 'vox' | 'kallaway';
+  tier: 'tier1' | 'tier2';
+  purpose: string;
+  name: string;
+  about: string;
+  file: string;
+  comp: string;
+  transparent: boolean;
+  slots: { name: string; text: string; hint?: string }[];
+  knobs: { attr: string; on: string; range: string; def: number }[];
+}
+export interface HerkCardOptions { slots?: Record<string, string>; knobs?: Record<string, number>; accent?: string; fps?: number; width?: number }
+
 /** Cost control of paid AI calls (electron/costs.cjs). */
 export interface CostConfig { mode: 'observar' | 'avisar' | 'limite'; perAction: number; budget: number }
 export interface CostCheck { usd: number | null; note: string; seconds?: number; spentProject?: number; overAction?: boolean; overBudget?: boolean; blocked?: boolean; needsConfirm?: boolean; mode?: CostConfig['mode']; reason?: string }
@@ -841,6 +857,11 @@ export interface EcBridge {
   aiVideoStatus(): Promise<{ replicate: boolean; pexels: boolean; models: AiVideoModel[]; folder: string }>;
   aiVideoEstimate(plan: AiVideoPlan, model: string): Promise<CostCheck | null>;
   costsSummary(): Promise<CostSummary>;
+  cardsList(): Promise<HerkCard[]>;
+  cardsStill(id: string, opts?: HerkCardOptions, at?: number): Promise<string>;
+  cardsRender(id: string, opts?: HerkCardOptions): Promise<{ path: string; cached: boolean; transparent: boolean; duration?: number }>;
+  cardsCancel(): Promise<void>;
+  onCardsProgress(cb: (p: { id: string; p: number }) => void): () => void;
   costsSetConfig(c: Partial<CostConfig>): Promise<CostConfig>;
   costsSetPrices(p: unknown): Promise<unknown>;
   costsSetProject(name: string): Promise<void>;

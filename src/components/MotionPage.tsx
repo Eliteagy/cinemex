@@ -21,6 +21,7 @@ void loadMotionFonts();
 import { COMMON, TEMPLATES, templateById, type Field, type MotionCategory, type MotionTemplate } from '../../motion/templates';
 import type { BrandKit, MotionGenResult, MotionSpec } from '../types';
 import { BrandBar } from './BrandBar';
+import { HerkCards } from './HerkCards';
 
 const st = useEditor.getState;
 /** Size of each template in the 16:9 library tiles (graphics scale from the shorter side). */
@@ -63,7 +64,7 @@ export function MotionPage() {
   const selected = useEditor((s) => s.selected);
   const tracks = useEditor((s) => s.project.tracks);
   const [mode, setMode] = useLocal<Mode>('mode', 'video');
-  const [left, setLeft] = useLocal<'lib' | 'ia'>('left', 'lib');
+  const [left, setLeft] = useLocal<'lib' | 'ia' | 'cartoes'>('left', 'lib');
   const [right, setRight] = useLocal<'props' | 'code'>('right', 'props');
   const [draft, setDraft] = useState<Draft>(() => fresh(templateById('contador')!));
   const player = useMemo(() => new FrameCtl(), []);
@@ -93,12 +94,13 @@ export function MotionPage() {
         className="mo-left"
         tabs={[
           ['lib', 'Biblioteca'],
+          ['cartoes', 'Cartões'],
           ['ia', 'Gerar com IA'],
         ]}
         tab={left}
-        onTab={(t) => setLeft(t as 'lib' | 'ia')}
+        onTab={(t) => setLeft(t as 'lib' | 'ia' | 'cartoes')}
       >
-        {left === 'lib' ? <Library current={draft.tpl} onPick={(t) => setDraft(fresh(t, st().project.brand))} canvas={canvas} /> : <Generate onDraft={(d) => setDraft(d)} />}
+        {left === 'lib' ? <Library current={draft.tpl} onPick={(t) => setDraft(fresh(t, st().project.brand))} canvas={canvas} /> : left === 'cartoes' ? <HerkCards /> : <Generate onDraft={(d) => setDraft(d)} />}
       </Box>
       <Box
         className="mo-center"

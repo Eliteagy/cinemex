@@ -42,6 +42,7 @@ import { LOOKS, PRESETS, STYLES, findClip, parseSrt, toSrt } from './lib/project
 import type { CaptionStyle, FNodeType, Grade, Mask, MaskMode } from './types';
 import { ANIMS, MY_STYLE_ID, applyOverride, cleanOverride, validateStyle } from './lib/capstyle.js';
 import { cleanLines } from './lib/emphasis.js';
+import { addHerkCard, herkCards } from './cardActions';
 import { applySpeechCuts, findSpeechMistakes, reviewTimelineCuts, saveCutReview, syncCheck } from './mistakeActions';
 import type { Mistake } from './lib/mistakes.js';
 
@@ -278,6 +279,17 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const kind = String(a.kind ?? '');
       if (!['video', 'tts', 'music'].includes(kind)) throw new Error('kind: video, tts ou music');
       return window.ec.costsEstimate(kind as 'video' | 'tts' | 'music', { model: a.model ? String(a.model) : undefined, seconds: n(a.seconds), chars: n(a.chars) });
+    }
+    case 'list_cards': {
+      const q = String(a.search ?? '').toLowerCase();
+      const all = (await herkCards()).filter((c) => (!a.style || c.style === a.style) && (!a.purpose || c.purpose === a.purpose) && (!q || `${c.name} ${c.about}`.toLowerCase().includes(q)));
+      return { total: all.length, cards: all.slice(0, Math.max(1, Math.min(200, n(a.limit) ?? 30))).map((c) => ({ id: c.id, name: c.name, style: c.style, purpose: c.purpose, overlay: c.transparent, about: c.about, slots: c.slots, knobs: c.knobs })) };
+    }
+    case 'add_card': {
+      const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+      const slots = Object.fromEntries(Object.entries(obj(a.slots)).map(([k, v]) => [k, String(v)]));
+      const knobs = Object.fromEntries(Object.entries(obj(a.knobs)).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number)));
+      return addHerkCard(String(a.card_id), { slots, knobs: knobs as Record<string, number> }, n(a.start));
     }
     case 'get_spend':
       return window.ec.costsSummary();

@@ -2250,3 +2250,17 @@ body.glass .pk-box {position: relative; }
 .settings-costs li span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aiv-cost { margin: 6px 0; font-size: 12.5px; color: var(--text-2); }
 .aiv-cost.warn { color: #eab308; }
+
+/* Motion page > Cartões (Herk motion cards, src/components/HerkCards.tsx) */
+.hc-thumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; overflow: hidden; background: #0b0b0d; }
+.hc-thumb.alpha { background: repeating-conic-gradient(#2a2a2e 0% 25%, #1c1c20 0% 50%) 0 0 / 16px 16px; }
+.hc-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.hc-thumb i { font-style: normal; font-size: 11px; color: var(--text-3); }
+.hc-thumb.big { width: 100%; border-radius: 6px; }
+.hc-title { margin: 0; font: 600 14px/1.3 var(--ui); color: var(--text); }
+.hc-title span { display: block; font-weight: 500; font-size: 11.5px; color: var(--text-3); }
+.hc-about { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--text-3); }
+.hc-field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--text-2); }
+.hc-field em { font-style: normal; color: var(--text-3); }
+.hc-field input { height: 30px; border-radius: 6px; border: 1px solid var(--stroke-2); background: var(--bg-0); color: var(--text); padding: 0 8px; font: 13px/1 var(--ui); }
+.hc-edit .row { display: flex; gap: 8px; }

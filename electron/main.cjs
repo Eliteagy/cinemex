@@ -47,6 +47,7 @@ const { createLibrary } = require('./library.cjs');
 const { createAiVideo } = require('./aivideo-gen.cjs');
 const { createProxies, needsProxy } = require('./proxy.cjs');
 const { createCosts } = require('./costs.cjs');
+const { createCards } = require('./cards.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const allowed = new Set(); // media files the renderer may stream (imported or from opened projects)
@@ -67,6 +68,7 @@ const prox = () =>
       if (win && !win.isDestroyed()) win.webContents.send('proxy:progress', p);
     },
   }));
+let cardsEngine = null; // Herk motion cards renderer (closed on quit)
 let costs = null; // cost control of paid AI calls (electron/costs.cjs), made once the app paths exist
 const cst = () => (costs ??= createCosts({ dir: app.getPath('userData') }));
 let library = null; // Biblioteca page (electron/library.cjs), made once the app paths exist
@@ -303,6 +305,35 @@ function handlers() {
     }
   });
   ipcMain.handle('motion:cancel', () => motionAbort?.abort());
+  // Herk motion cards (electron/cards.cjs, motion/herk): gallery stills and the animated card as media.
+  const herkCards = createCards({ root: path.join(ROOT, 'motion', 'herk'), cacheDir: path.join(app.getPath('userData'), 'cards'), ffmpeg: require('./bin.cjs').FFMPEG, electron: require('electron') });
+  cardsEngine = herkCards;
+  let cardsAbort = null;
+  const cardOpts = (o) => {
+    const x = o && typeof o === 'object' ? o : {};
+    const strs = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, s]) => typeof s === 'string').map(([k, s]) => [k, s.slice(0, 400)]));
+    const nums = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, n]) => Number.isFinite(Number(n))).map(([k, n]) => [k, Number(n)]));
+    return { slots: strs(x.slots), knobs: nums(x.knobs), accent: /^#[0-9a-f]{6}$/i.test(String(x.accent || '')) ? x.accent : '', fps: Number(x.fps) || 30, width: Number(x.width) || undefined };
+  };
+  ipcMain.handle('cards:list', () => herkCards.catalog());
+  ipcMain.handle('cards:still', async (_e, id, o, at) => {
+    const f = await herkCards.still(String(id), cardOpts(o), Math.max(0, Math.min(1, Number(at) || 0.7)));
+    allow(f);
+    return f;
+  });
+  ipcMain.handle('cards:render', async (e, id, o) => {
+    cardsAbort?.abort();
+    const ac = new AbortController();
+    cardsAbort = ac;
+    try {
+      const r = await herkCards.render(String(id), cardOpts(o), { signal: ac.signal, onProgress: (p) => !e.sender.isDestroyed() && e.sender.send('cards:progress', { id, p }) });
+      allow(r.path);
+      return r;
+    } finally {
+      if (cardsAbort === ac) cardsAbort = null;
+    }
+  });
+  ipcMain.handle('cards:cancel', () => cardsAbort?.abort());
   ipcMain.handle('motion:raea', () => Boolean(require('./motion.cjs').findRaea()));
   // "Prender ao cenário": render the picture under the motion (sub-project from src/lib/trackrange.js),
   // then follow the point with engine/track.py (OpenCV, in the matte venv).
@@ -1083,6 +1114,7 @@ app.on('second-instance', (_e, argv) => {
 });
 
 app.on('will-quit', () => {
+  cardsEngine?.close();
   proxies?.cancel();
   collabClient?.stop();
   chat?.cleanup();

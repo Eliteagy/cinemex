@@ -144,6 +144,15 @@ contextBridge.exposeInMainWorld('ec', {
   aiVideoStatus: () => ipcRenderer.invoke('aivideo:status'),
   aiVideoEstimate: (plan, model) => ipcRenderer.invoke('aivideo:estimate', plan, model),
   costsSummary: () => ipcRenderer.invoke('costs:summary'),
+  cardsList: () => ipcRenderer.invoke('cards:list'),
+  cardsStill: (id, opts, at) => ipcRenderer.invoke('cards:still', id, opts, at),
+  cardsRender: (id, opts) => ipcRenderer.invoke('cards:render', id, opts),
+  cardsCancel: () => ipcRenderer.invoke('cards:cancel'),
+  onCardsProgress: (cb) => {
+    const f = (_e, p) => cb(p);
+    ipcRenderer.on('cards:progress', f);
+    return () => ipcRenderer.removeListener('cards:progress', f);
+  },
   costsSetConfig: (c) => ipcRenderer.invoke('costs:set-config', c),
   costsSetPrices: (p) => ipcRenderer.invoke('costs:set-prices', p),
   costsSetProject: (name) => ipcRenderer.invoke('costs:set-project', name),

@@ -48,6 +48,7 @@ const { createAiVideo } = require('./aivideo-gen.cjs');
 const { createProxies, needsProxy } = require('./proxy.cjs');
 const { createCosts } = require('./costs.cjs');
 const { createCards } = require('./cards.cjs');
+const { createQc } = require('./qc.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const allowed = new Set(); // media files the renderer may stream (imported or from opened projects)
@@ -334,6 +335,15 @@ function handlers() {
     }
   });
   ipcMain.handle('cards:cancel', () => cardsAbort?.abort());
+  // Post-render review (electron/qc.cjs): only files the app may read (exports, imported media).
+  const qc = createQc({ ffmpeg: require('./bin.cjs').FFMPEG, ffprobe: require('./bin.cjs').FFPROBE });
+  ipcMain.handle('qc:review', async (_e, file, ctx = {}) => {
+    const f = String(file || '');
+    if (!allowed.has(norm(f))) throw new Error('Ficheiro não permitido');
+    const r = await qc.review(f, { expectedDuration: Number(ctx?.expectedDuration) || 0, captions: Number.isFinite(Number(ctx?.captions)) ? Number(ctx.captions) : null, speech: Boolean(ctx?.speech) });
+    for (const fr of r.frames) allow(fr.file);
+    return r;
+  });
   ipcMain.handle('motion:raea', () => Boolean(require('./motion.cjs').findRaea()));
   // "Prender ao cenário": render the picture under the motion (sub-project from src/lib/trackrange.js),
   // then follow the point with engine/track.py (OpenCV, in the matte venv).
@@ -420,6 +430,7 @@ function handlers() {
       } catch {
         /* the library is a convenience: never fail an export for it */
       }
+      allow(out); // the post-render review (qc:review) and the preview may read the export
       return res;
     } finally {
       exportAbort = null;

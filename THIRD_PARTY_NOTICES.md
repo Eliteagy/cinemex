@@ -26,3 +26,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+## GSAP 3.14.2 (motion/herk/gsap.min.js)
+
+Copyright GreenSock / Webflow. https://gsap.com — distributed under the GSAP Standard
+"No Charge" License (https://gsap.com/standard-license), which allows use in free and
+commercial projects. Used unmodified, only to play the Herk motion cards.
+
+## OpenMontage (ideas only)
+
+The "Fazer vídeo" pipelines (stages with approval gates, decision log, post-render
+review) and the AI cost control follow ideas described by OpenMontage
+(https://github.com/OpenMontageInc/OpenMontage, AGPL-3.0). No OpenMontage code was
+copied; Cinemex's implementation is its own (src/lib/pipelines.js,
+src/pipelineActions.ts, electron/qc.cjs, electron/costs.cjs).

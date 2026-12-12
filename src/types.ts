@@ -391,6 +391,16 @@ export interface Hotclip {
   text: string;
 }
 
+/** Post-render review (electron/qc.cjs). */
+export interface QcReport {
+  file: string;
+  ok: boolean;
+  warnings: number;
+  checks: { id: string; label: string; ok: boolean; level: 'erro' | 'aviso'; detail: string }[];
+  measures: { duration: number; width: number; height: number; lufs: number | null; peak: number | null };
+  frames: { at: number; file: string }[];
+}
+
 /** Herk motion cards (motion/herk/index.json, electron/cards.cjs). Slot text uses *word* for the accent. */
 export interface HerkCard {
   id: string;
@@ -858,6 +868,7 @@ export interface EcBridge {
   aiVideoEstimate(plan: AiVideoPlan, model: string): Promise<CostCheck | null>;
   costsSummary(): Promise<CostSummary>;
   cardsList(): Promise<HerkCard[]>;
+  qcReview(file: string, ctx?: { expectedDuration?: number; captions?: number; speech?: boolean }): Promise<QcReport>;
   cardsStill(id: string, opts?: HerkCardOptions, at?: number): Promise<string>;
   cardsRender(id: string, opts?: HerkCardOptions): Promise<{ path: string; cached: boolean; transparent: boolean; duration?: number }>;
   cardsCancel(): Promise<void>;

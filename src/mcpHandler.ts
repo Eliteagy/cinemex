@@ -43,6 +43,7 @@ import type { CaptionStyle, FNodeType, Grade, Mask, MaskMode } from './types';
 import { ANIMS, MY_STYLE_ID, applyOverride, cleanOverride, validateStyle } from './lib/capstyle.js';
 import { cleanLines } from './lib/emphasis.js';
 import { addHerkCard, herkCards } from './cardActions';
+import { approveStage, pipelineStatus, retryStage, sendBackStage, startPipeline } from './pipelineActions';
 import { applySpeechCuts, findSpeechMistakes, reviewTimelineCuts, saveCutReview, syncCheck } from './mistakeActions';
 import type { Mistake } from './lib/mistakes.js';
 
@@ -279,6 +280,18 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       const kind = String(a.kind ?? '');
       if (!['video', 'tts', 'music'].includes(kind)) throw new Error('kind: video, tts ou music');
       return window.ec.costsEstimate(kind as 'video' | 'tts' | 'music', { model: a.model ? String(a.model) : undefined, seconds: n(a.seconds), chars: n(a.chars) });
+    }
+    case 'start_pipeline': {
+      await startPipeline(String(a.pipeline), { brief: s(a.brief), mediaId: s(a.media_id), language: s(a.language), model: s(a.model), ratio: s(a.ratio), count: n(a.count) });
+      return pipelineStatus();
+    }
+    case 'pipeline_status':
+      return pipelineStatus();
+    case 'approve_stage': {
+      if (a.back_to) await sendBackStage(String(a.back_to), s(a.why) ?? '');
+      else if (a.retry === true) await retryStage();
+      else await approveStage(a.choice ?? null);
+      return pipelineStatus();
     }
     case 'list_cards': {
       const q = String(a.search ?? '').toLowerCase();

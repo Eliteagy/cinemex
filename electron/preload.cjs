@@ -145,6 +145,7 @@ contextBridge.exposeInMainWorld('ec', {
   aiVideoEstimate: (plan, model) => ipcRenderer.invoke('aivideo:estimate', plan, model),
   costsSummary: () => ipcRenderer.invoke('costs:summary'),
   cardsList: () => ipcRenderer.invoke('cards:list'),
+  qcReview: (file, ctx) => ipcRenderer.invoke('qc:review', file, ctx),
   cardsStill: (id, opts, at) => ipcRenderer.invoke('cards:still', id, opts, at),
   cardsRender: (id, opts) => ipcRenderer.invoke('cards:render', id, opts),
   cardsCancel: () => ipcRenderer.invoke('cards:cancel'),

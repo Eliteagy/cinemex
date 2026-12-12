@@ -13,6 +13,7 @@ import { MistakesTab } from './MistakesTab';
 import { YouTubeTab } from './YouTubeTab';
 import { Viewer } from './Viewer';
 import { Tiles } from './Tiles';
+import { PipelineTab } from './PipelineTab';
 import type { Clip } from '../types';
 
 const st = useEditor.getState;
@@ -312,15 +313,15 @@ function SourcePick() {
 
 /** The Cut page laid out like the approved mock (docs/design/som-cut-mock.png, bottom half). */
 export function CutFull() {
-  const [tab, setTab] = useState<'cut' | 'youtube' | 'erros'>(() => {
+  const [tab, setTab] = useState<'cut' | 'youtube' | 'erros' | 'fazer'>(() => {
     try {
       const t = localStorage.getItem('cinemex.cut.tab');
-      return t === 'youtube' || t === 'erros' ? t : 'cut';
+      return t === 'youtube' || t === 'erros' || t === 'fazer' ? t : 'cut';
     } catch {
       return 'cut';
     }
   });
-  const choose = (t: 'cut' | 'youtube' | 'erros') => {
+  const choose = (t: 'cut' | 'youtube' | 'erros' | 'fazer') => {
     setTab(t);
     try {
       localStorage.setItem('cinemex.cut.tab', t);
@@ -340,8 +341,11 @@ export function CutFull() {
         <button role="tab" aria-selected={tab === 'erros'} className={tab === 'erros' ? 'on' : ''} onClick={() => choose('erros')}>
           Erros
         </button>
+        <button role="tab" aria-selected={tab === 'fazer'} className={tab === 'fazer' ? 'on' : ''} onClick={() => choose('fazer')}>
+          Fazer vídeo
+        </button>
       </nav>
-      {tab === 'cut' ? <CutMain /> : tab === 'youtube' ? <YouTubeTab /> : <MistakesTab />}
+      {tab === 'cut' ? <CutMain /> : tab === 'youtube' ? <YouTubeTab /> : tab === 'erros' ? <MistakesTab /> : <PipelineTab />}
     </div>
   );
 }

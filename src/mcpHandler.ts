@@ -19,6 +19,7 @@ import { noteLines, notesPrompt, parseNotes } from './lib/notes.js';
 import { transcriptLines } from './lib/aivideo.js';
 import { SFX_CATS, sfxCategory, sfxPack } from './lib/sfxcats.js';
 import { useFavs } from './libfavs';
+import { useProxies } from './proxies';
 import { lyricCaptions, addSfx, applyCaptionModel, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
 import { MOTION_PRESETS, TRANSITION_TYPES } from './lib/fx.js';
 import type { MotionPreset } from './lib/fx.js';
@@ -443,6 +444,13 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       }
       if (!file) throw new Error('add_music: falta id (search_music) ou path (list_music)');
       return { clip_id: await addMusicFile(file, n(a.time) ?? S().playhead, undefined, n(a.volume) ?? 0.2), path: file, credit: credit || undefined };
+    }
+    case 'make_proxies': {
+      const pick = s(a.media_id) ? S().project.media.filter((m) => m.id === s(a.media_id)) : S().project.media;
+      const list = pick.filter((m) => m.kind === 'video').map(({ path, kind, width, height, duration }) => ({ path, kind, width, height, duration }));
+      const st = s(a.media_id) ? await window.ec.proxyMake(list) : await window.ec.proxyAuto(list);
+      for (const [path, v] of Object.entries(st)) useProxies.getState().apply({ path, ...v });
+      return Object.fromEntries(Object.entries(st).map(([p, v]) => [p.split(/[\/]/).pop(), { status: v.status, progress: Math.round(v.progress * 100) + '%' }]));
     }
     case 'get_transcript': {
       const m = sourceMedia(s(a.media_id));
@@ -878,6 +886,19 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
     case 'open_project': {
       const r = await openProject(s(a.path) ?? undefined);
       return r ? { opened: r.path, name: r.project.name } : { opened: null };
+    }
+    case 'list_timelines': {
+      const st = S();
+      return st.timelines.map((t) => {
+        const on = t.id === st.activeTimeline;
+        return { id: t.id, name: on ? st.project.name : t.project.name, file: on ? st.filePath : t.filePath, dirty: on ? st.dirty : t.dirty, active: on };
+      });
+    }
+    case 'switch_timeline': {
+      const id = s(a.id);
+      if (!id || !S().timelines.some((t) => t.id === id)) throw new Error('Timeline não encontrada (usa list_timelines)');
+      S().switchTimeline(id);
+      return { active: id, name: S().project.name };
     }
     case 'save_project':
       return { path: await saveProject(s(a.path) ?? null) };

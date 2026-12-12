@@ -8,6 +8,15 @@ export interface Word {
 
 export type MediaKind = 'video' | 'audio' | 'image';
 
+/** Viewer proxy of a heavy video (electron/proxy.cjs). */
+export interface ProxyState {
+  status: 'queued' | 'making' | 'ready' | 'failed' | 'cancelled';
+  progress: number;
+  proxy: string | null;
+  error?: string | null;
+}
+export type ProxyMedia = Pick<Media, 'path' | 'kind' | 'width' | 'height' | 'duration'>;
+
 /** Vídeo IA (electron/aivideo-gen.cjs). */
 export interface AiVideoModel {
   id: string;
@@ -815,6 +824,12 @@ export interface EcBridge {
   capcutImport(file?: string | null): Promise<{ project: Project; warnings: string[] } | null>;
   peaks(file: string): Promise<string | null>;
   saveText(name: string, content: string, ext: string): Promise<string | null>;
+  proxyAuto(list: ProxyMedia[]): Promise<Record<string, ProxyState>>;
+  proxyMake(list: ProxyMedia[]): Promise<Record<string, ProxyState>>;
+  proxyStatus(): Promise<{ files: Record<string, ProxyState>; bytes: number; busy: boolean }>;
+  proxyCancel(): Promise<void>;
+  proxyRemove(paths?: string[] | null): Promise<number>;
+  onProxyProgress(cb: (p: ProxyState & { path: string }) => void): () => void;
   aiVideoStatus(): Promise<{ replicate: boolean; pexels: boolean; models: AiVideoModel[]; folder: string }>;
   aiVideoSetKey(key: string): Promise<boolean>;
   aiVideoPlan(brief: string, opts?: { shots?: number; ratio?: string; style?: string }): Promise<AiVideoPlan>;

@@ -1,4 +1,5 @@
 import { useEditor } from '../store';
+import { useProxies } from '../proxies';
 import { fmtShort } from '../lib/project';
 import { importDialog } from '../actions';
 import { Icon } from './Icon';
@@ -64,6 +65,7 @@ export function MediaBin() {
                   {m.kind === 'audio' && <Icon name="sound" className="icon" />}
                   {m.kind === 'video' && !m.thumb && <Icon name="play" className="icon" />}
                   {m.kind !== 'image' && <span className="badge">{fmtShort(m.duration)}</span>}
+                  {m.kind === 'video' && <ProxyBadge path={m.path} />}
                 </div>
                 {m.kind === 'audio' && <div className="media-name">{m.name}</div>}
               </div>
@@ -73,4 +75,13 @@ export function MediaBin() {
       </div>
     </aside>
   );
+}
+
+/** "Proxy" when the light copy plays in the viewer, the progress while it is being made. */
+function ProxyBadge({ path }: { path: string }) {
+  const f = useProxies((p) => (p.enabled ? p.files[path] : undefined));
+  if (!f || f.status === 'cancelled') return null;
+  if (f.status === 'ready') return <span className="proxy-badge" title="O visor usa uma cópia leve deste vídeo; o export usa o original">Proxy</span>;
+  if (f.status === 'failed') return <span className="proxy-badge bad" title={f.error ?? 'Falhou'}>Proxy ✕</span>;
+  return <span className="proxy-badge busy" title="A preparar a cópia leve para o visor">{f.status === 'queued' ? 'Proxy…' : `Proxy ${Math.round(f.progress * 100)} %`}</span>;
 }

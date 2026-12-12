@@ -9,6 +9,7 @@ import { DeliverContext, Dock, resetDock } from './components/Dock';
 import { ClaudePanel } from './components/ClaudePanel';
 import { LigacaoPanel } from './components/Ligacao';
 import { initCollab } from './collab';
+import { initProxies } from './proxies';
 import { useChat } from './chat';
 import { handleKey, useKeys } from './keys';
 import { Shortcuts } from './components/Shortcuts';
@@ -43,6 +44,7 @@ export function App() {
   }, []);
   useEffect(() => window.ec.onMcpCall(handleMcp), []);
   useEffect(() => initCollab(), []);
+  useEffect(() => initProxies(), []);
   useEffect(() => void useEditor.getState().loadUserStyles(), []);
   useEffect(() => window.ec.onClaudeEvent((ev) => useChat.getState().onEvent(ev)), []);
   // Ctrl+K opens/closes the Claude chat, also while typing in it.

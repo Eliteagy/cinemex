@@ -169,6 +169,19 @@ class Mixer {
     this.limiter.ratio.value = ms.limiter ? 20 : 1;
   }
 
+  /** An element the player let go: its nodes leave the graph (connected nodes are never collected). */
+  forget(el: El) {
+    const s = this.sources.get(el);
+    if (!s) return;
+    try {
+      s.node.disconnect();
+      s.gain.disconnect();
+    } catch {
+      /* already gone */
+    }
+    this.sources.delete(el);
+  }
+
   /**
    * Sends a playing element through its track's bus with a clip gain (volume x fade x gain line).
    * Returns false when Web Audio is not available (the caller then sets the element's own volume).

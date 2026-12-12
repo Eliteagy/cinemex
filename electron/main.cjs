@@ -45,6 +45,7 @@ const updater = require('./update.cjs');
 const { mapPaths, toShared, fromShared } = require('../src/lib/collab.js');
 const { createLibrary } = require('./library.cjs');
 const { createAiVideo } = require('./aivideo-gen.cjs');
+const { createProxies, needsProxy } = require('./proxy.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const allowed = new Set(); // media files the renderer may stream (imported or from opened projects)
@@ -55,6 +56,16 @@ let mcpToken = '';
 let chat = null;
 let aiChats = null; // GPT and Gemini chats (cleaned up on quit)
 let exportAbort = null;
+let proxies = null; // viewer proxies of heavy footage (electron/proxy.cjs), made once the app paths exist
+const prox = () =>
+  (proxies ??= createProxies({
+    dir: path.join(app.getPath('userData'), 'proxies'),
+    ffmpeg: require('./bin.cjs').FFMPEG,
+    onProgress: (p) => {
+      if (p.proxy) allow(p.proxy);
+      if (win && !win.isDestroyed()) win.webContents.send('proxy:progress', p);
+    },
+  }));
 let library = null; // Biblioteca page (electron/library.cjs), made once the app paths exist
 const lib = () =>
   (library ??= createLibrary({
@@ -545,6 +556,24 @@ function handlers() {
     },
   });
   let aiVideoAbort = null;
+  // Proxies: the renderer sends the project's media; only heavy, allowed video files get one.
+  const proxyList = (list) => (Array.isArray(list) ? list : []).filter((m) => m && typeof m.path === 'string' && allowed.has(norm(m.path)));
+  ipcMain.handle('proxy:auto', (_e, list) => {
+    const heavy = proxyList(list).filter(needsProxy);
+    prox().make(heavy);
+    return prox().status();
+  });
+  ipcMain.handle('proxy:make', (_e, list) => {
+    prox().make(proxyList(list).filter((m) => m.kind === 'video'));
+    return prox().status();
+  });
+  ipcMain.handle('proxy:status', () => {
+    const st = prox().status();
+    for (const v of Object.values(st)) if (v.proxy) allow(v.proxy);
+    return { files: st, bytes: prox().size(), busy: prox().busy() };
+  });
+  ipcMain.handle('proxy:cancel', () => prox().cancel());
+  ipcMain.handle('proxy:remove', (_e, paths) => prox().remove(Array.isArray(paths) ? paths.map(String) : null));
   ipcMain.handle('aivideo:status', () => ({ replicate: aiVideo.hasKey(), pexels: brollSrc.hasPexels(), models: aiVideo.models(), folder: path.join(app.getPath('videos'), 'Cinemex IA') }));
   ipcMain.handle('aivideo:set-key', (_e, k) => aiVideo.setKey(k));
   ipcMain.handle('aivideo:plan', (_e, brief, opts) => aiVideo.plan(String(brief || ''), opts || {}));
@@ -1034,6 +1063,7 @@ app.on('second-instance', (_e, argv) => {
 });
 
 app.on('will-quit', () => {
+  proxies?.cancel();
   collabClient?.stop();
   chat?.cleanup();
   aiChats?.gpt?.cleanup();

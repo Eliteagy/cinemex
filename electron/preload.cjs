@@ -131,6 +131,16 @@ contextBridge.exposeInMainWorld('ec', {
   writeSrt: (file, content) => ipcRenderer.invoke('srt:write', file, content),
   readSrt: (file) => ipcRenderer.invoke('srt:read', file),
   reveal: (file) => ipcRenderer.invoke('shell:reveal', file),
+  proxyAuto: (list) => ipcRenderer.invoke('proxy:auto', list),
+  proxyMake: (list) => ipcRenderer.invoke('proxy:make', list),
+  proxyStatus: () => ipcRenderer.invoke('proxy:status'),
+  proxyCancel: () => ipcRenderer.invoke('proxy:cancel'),
+  proxyRemove: (paths) => ipcRenderer.invoke('proxy:remove', paths),
+  onProxyProgress: (cb) => {
+    const f = (_e, p) => cb(p);
+    ipcRenderer.on('proxy:progress', f);
+    return () => ipcRenderer.removeListener('proxy:progress', f);
+  },
   aiVideoStatus: () => ipcRenderer.invoke('aivideo:status'),
   aiVideoSetKey: (key) => ipcRenderer.invoke('aivideo:set-key', key),
   aiVideoPlan: (brief, opts) => ipcRenderer.invoke('aivideo:plan', brief, opts),

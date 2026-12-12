@@ -1,5 +1,6 @@
 // Definições (the gear at the bottom left): the app's colour, the extra shortcuts and a few repairs.
 import { useEffect, useRef, useState } from 'react';
+import { useProxies } from '../proxies';
 import { ACCENTS, DEFAULT_ACCENT, TL_KINDS, savedAccent, savedGlass, savedTlColors, setAccent, setGlass, setTlColor } from '../lib/accent';
 import { useKeys } from '../keys';
 import { useEditor } from '../store';
@@ -25,7 +26,9 @@ function removeKeys(test: (k: string) => boolean) {
 }
 
 function reload(what: string) {
-  if (useEditor.getState().dirty && !window.confirm(`O projeto tem alterações por guardar. ${what} recarrega a janela e perde-as. Continuar?`)) return;
+  const st = useEditor.getState();
+  const unsaved = st.dirty || st.timelines.some((t) => t.id !== st.activeTimeline && t.dirty);
+  if (unsaved && !window.confirm(`Há timelines com alterações por guardar. ${what} recarrega a janela e perde-as. Continuar?`)) return;
   location.reload();
 }
 
@@ -128,6 +131,8 @@ export function SettingsButton() {
             </div>
           </section>
 
+          <ProxySettings />
+
           <section>
             <h5>Atalhos novos</h5>
             <ul className="settings-keys">
@@ -167,5 +172,34 @@ export function SettingsButton() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Viewer proxies (src/proxies.ts): on/off, how many, disk used, delete. */
+function ProxySettings() {
+  const enabled = useProxies((p) => p.enabled);
+  const files = useProxies((p) => p.files);
+  const [bytes, setBytes] = useState<number | null>(null);
+  useEffect(() => {
+    void window.ec.proxyStatus().then((s) => setBytes(s.bytes));
+  }, [files]);
+  const list = Object.values(files);
+  const ready = list.filter((f) => f.status === 'ready').length;
+  const making = list.filter((f) => f.status === 'making' || f.status === 'queued').length;
+  return (
+    <section>
+      <h5>Proxies no visor</h5>
+      <label className="check settings-glass">
+        <input type="checkbox" checked={enabled} onChange={(e) => useProxies.getState().setEnabled(e.target.checked)} />
+        <span>Usar cópias leves dos vídeos pesados (4K) no visor. Recomendado: a reprodução fica fluida e o export continua a usar o original.</span>
+      </label>
+      <p className="settings-note">
+        {ready} prontos{making ? `, ${making} a preparar` : ''}
+        {bytes !== null ? ` · ${(bytes / 1048576).toFixed(0)} MB no disco` : ''}
+      </p>
+      <button className="btn sm" disabled={!bytes} onClick={() => void window.ec.proxyRemove(null).then(() => { useProxies.setState({ files: {} }); setBytes(0); })}>
+        Apagar proxies
+      </button>
+    </section>
   );
 }

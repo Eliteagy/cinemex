@@ -42,6 +42,10 @@ import { LOOKS, PRESETS, STYLES, findClip, parseSrt, toSrt } from './lib/project
 import type { CaptionStyle, FNodeType, Grade, Mask, MaskMode } from './types';
 import { ANIMS, MY_STYLE_ID, applyOverride, cleanOverride, validateStyle } from './lib/capstyle.js';
 import { cleanLines } from './lib/emphasis.js';
+import { applySpeechCuts, findSpeechMistakes, reviewTimelineCuts, saveCutReview, syncCheck } from './mistakeActions';
+import type { Mistake } from './lib/mistakes.js';
+
+let lastMistakes: Mistake[] = [];
 
 const S = () => useEditor.getState();
 
@@ -251,6 +255,28 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       });
     case 'cut_silences':
       return cutSilences(String(a.clip_id), n(a.min_pause) ?? 0.5, n(a.padding) ?? 0.12);
+    case 'find_mistakes': {
+      lastMistakes = await findSpeechMistakes();
+      return { count: lastMistakes.length, candidates: lastMistakes };
+    }
+    case 'apply_mistake_cuts': {
+      const ids = Array.isArray(a.ids) ? a.ids.map(String) : [];
+      const fromIds = lastMistakes.filter((m) => ids.includes(m.id)).map((m) => m.cut);
+      if (ids.length && fromIds.length !== ids.length) throw new Error('Alguns ids não existem: corre find_mistakes outra vez');
+      const ranges = Array.isArray(a.cuts) ? (a.cuts as { start?: unknown; end?: unknown }[]).map((c) => ({ start: Number(c.start), end: Number(c.end) })) : [];
+      const r = await applySpeechCuts([...fromIds, ...ranges]);
+      lastMistakes = [];
+      return r;
+    }
+    case 'review_cuts': {
+      const cuts = await reviewTimelineCuts();
+      return { cuts, saved: a.save ? await saveCutReview() : undefined };
+    }
+    case 'check_sync':
+      return syncCheck(!!a.fix);
+    case 'set_anchor':
+      S().setAnchor(String(a.clip_id), String(a.word ?? ''));
+      return { ok: true };
     case 'set_speed':
       S().setSpeed(String(a.clip_id), n(a.speed) ?? 1);
       return { ok: true };

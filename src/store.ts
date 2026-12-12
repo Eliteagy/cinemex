@@ -18,6 +18,7 @@ import { GENERATORS, GEN_DURATION, genColor, hasPicture, isGen, newComp } from '
 import type { GenKind } from './types';
 import * as ED from './lib/edit.js';
 import * as TL from './lib/tlstyles.js';
+import * as MK from './lib/mistakes.js';
 import { cleanGainKeys, cleanMaster, cleanMix } from './lib/audiofx.js';
 import { applySplit, refineEdges } from './lib/autoedit.js';
 import type { SafeZoneId, SplitLayout } from './lib/autoedit.js';
@@ -111,6 +112,10 @@ export interface EditorState {
   /** Premiere Q / W: ripple delete from the previous edit to the playhead ('prev') or from the playhead to the next edit ('next'). */
   rippleToPlayhead(side: 'prev' | 'next'): number;
   cutSilences(id: string, minPause?: number, padding?: number, peaks?: ArrayLike<number> | null): { removed: number; pieces: number; ids: string[]; range: { start: number; end: number } };
+  /** Ripple delete of approved speech-mistake ranges (timeline seconds), one undo step. Returns seconds removed. */
+  applyMistakeCuts(cuts: { start: number; end: number }[]): number;
+  /** Spoken word a graphic should land on (empty clears it). */
+  setAnchor(id: string, word: string): void;
   toggleTrack(id: string, key: 'muted' | 'hidden' | 'locked' | 'front'): void;
   /** Pointer tool of the timeline. */
   tool: Tool;
@@ -826,6 +831,23 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
     if (side === 'prev') get().seek(from);
     return n;
+  },
+  applyMistakeCuts(cuts) {
+    if (!MK.mergeCuts(cuts).length) return 0;
+    let removed = 0;
+    get().commit((p) => {
+      removed = MK.applyCuts(p, cuts, (q, from, to) => ED.rippleDeleteRange(q, from, to, { split: splitOnTrack }));
+    });
+    return removed;
+  },
+  setAnchor(id, word) {
+    get().commit((p) => {
+      const f = findClip(p, id);
+      if (!f) throw new Error(`Clip não encontrado: ${id}`);
+      const w = String(word ?? '').trim();
+      if (w) f.clip.anchor = w;
+      else delete f.clip.anchor;
+    });
   },
   cutSilences(id, minPause = 0.5, padding = 0.12, peaks = null) {
     const p0 = get().project;

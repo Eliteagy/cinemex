@@ -9,6 +9,7 @@ import { dur, end, fmtTime, isText, projectDuration } from '../lib/project';
 import { editPoints, mainTrack } from '../lib/tlstyles.js';
 import { exportVideo } from '../actions';
 import { Icon } from './Icon';
+import { MistakesTab } from './MistakesTab';
 import { YouTubeTab } from './YouTubeTab';
 import { Viewer } from './Viewer';
 import { Tiles } from './Tiles';
@@ -311,14 +312,15 @@ function SourcePick() {
 
 /** The Cut page laid out like the approved mock (docs/design/som-cut-mock.png, bottom half). */
 export function CutFull() {
-  const [tab, setTab] = useState<'cut' | 'youtube'>(() => {
+  const [tab, setTab] = useState<'cut' | 'youtube' | 'erros'>(() => {
     try {
-      return localStorage.getItem('cinemex.cut.tab') === 'youtube' ? 'youtube' : 'cut';
+      const t = localStorage.getItem('cinemex.cut.tab');
+      return t === 'youtube' || t === 'erros' ? t : 'cut';
     } catch {
       return 'cut';
     }
   });
-  const choose = (t: 'cut' | 'youtube') => {
+  const choose = (t: 'cut' | 'youtube' | 'erros') => {
     setTab(t);
     try {
       localStorage.setItem('cinemex.cut.tab', t);
@@ -335,8 +337,11 @@ export function CutFull() {
         <button role="tab" aria-selected={tab === 'youtube'} className={tab === 'youtube' ? 'on' : ''} onClick={() => choose('youtube')}>
           YouTube
         </button>
+        <button role="tab" aria-selected={tab === 'erros'} className={tab === 'erros' ? 'on' : ''} onClick={() => choose('erros')}>
+          Erros
+        </button>
       </nav>
-      {tab === 'cut' ? <CutMain /> : <YouTubeTab />}
+      {tab === 'cut' ? <CutMain /> : tab === 'youtube' ? <YouTubeTab /> : <MistakesTab />}
     </div>
   );
 }

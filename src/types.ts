@@ -275,6 +275,8 @@ export interface Clip {
   id: string;
   /** Flag colour on the timeline (Resolve's clip flags). */
   flag?: string;
+  /** Graphics: the spoken word this graphic should land on (sync check, src/lib/mistakes.js). */
+  anchor?: string;
   mediaId?: string;
   /** Position on the timeline. */
   start: number;

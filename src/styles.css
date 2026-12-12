@@ -2221,3 +2221,23 @@ body.glass .pk-box {position: relative; }
 .tl-tab-x:hover { opacity: 1; background: var(--bg-2); color: var(--text); }
 .tl-tab-add { flex: none; width: 26px; border: 0; border-radius: 6px 6px 0 0; background: none; color: var(--text-2); font-size: 16px; cursor: pointer; }
 .tl-tab-add:hover { background: var(--bg-2); color: var(--text); }
+
+/* Erros tab of the Cut page (src/components/MistakesTab.tsx) */
+.mk-sections { display: flex; gap: 4px; }
+.mk-sections button { height: 30px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--stroke-2); background: var(--bg-1); color: var(--text-2); font: 600 12.5px/1 var(--ui); cursor: pointer; }
+.mk-sections button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mk-tab .yt-bar .yt-note { flex: 1 1 320px; }
+.mk-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.mk-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--stroke-2); background: var(--bg-1); color: var(--text); text-align: left; font: 13px/1.35 var(--ui); cursor: pointer; }
+.mk-item.on { border-color: var(--accent); }
+.mk-item.bad { border-color: #ff6b6b; }
+.mk-item input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+.mk-cutrow { flex-direction: column; gap: 4px; width: 100%; }
+.mk-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mk-head { display: flex; align-items: center; gap: 12px; color: var(--text-2); }
+.mk-head b { color: var(--text); }
+.mk-head em { font-style: normal; font-size: 11.5px; padding: 2px 6px; border-radius: 4px; background: rgba(234, 179, 8, 0.18); color: #eab308; }
+.mk-head .btn { margin-left: auto; }
+.mk-cut s { color: #ff6b6b; }
+.mk-keep { color: #22c55e; }
+.mk-ctx, .mk-note { color: var(--text-3); font-size: 12px; }

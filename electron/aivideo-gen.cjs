@@ -264,7 +264,7 @@ function createAiVideo({ keyFile, outRoot, env = process.env, fetchFn = fetch, a
     return e.usd === null ? { ...e, seconds } : { ...e, seconds, ...spend.check(e.usd) };
   }
 
-  return { plan, generate, setKey, hasKey: () => Boolean(key()), models: () => MODELS, inputProps, estimate: (p, model) => estimateCost(p?.shots, model) };
+  return { plan, generate, setKey, key, hasKey: () => Boolean(key()), models: () => MODELS, inputProps, estimate: (p, model) => estimateCost(p?.shots, model) };
 }
 
 module.exports = { createAiVideo, planPrompt, parsePlan, inputFor, outputUrl, MODELS, RATIOS, MAX_SHOTS };

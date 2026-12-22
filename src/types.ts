@@ -753,6 +753,78 @@ export interface CaptionOptions {
 }
 
 /** The model behind the chat panel. */
+// ---- OpenMontage (electron/openmontage.cjs)
+export type OmRatio = '9:16' | '16:9' | '1:1';
+export interface OmRequest {
+  brief: string;
+  title?: string;
+  pipeline: string;
+  ratio?: OmRatio;
+  seconds?: number;
+  sources?: string[];
+  paid?: boolean;
+  budget?: number;
+}
+export interface OmStatus {
+  installed: boolean;
+  claude: boolean;
+  dir: string;
+  busy: { kind: 'run' | 'install'; id: string | null } | null;
+  paidReady: boolean;
+  pipelines: { id: string; label: string; source?: boolean }[];
+}
+export interface OmItem {
+  id: string;
+  title: string;
+  pipeline: string;
+  running: boolean;
+  waiting: string | null;
+  error: string;
+  ready: boolean;
+  thumb: string | null;
+  created: number;
+  updated: number;
+}
+export interface OmScene {
+  id: string;
+  start: number;
+  end: number;
+  about: string;
+  text: string;
+  thumb: string | null;
+  cost: number;
+}
+export interface OmState extends Omit<OmItem, 'ready' | 'thumb'> {
+  stages: { id: string; label: string; gate: boolean; status: string; error?: string }[];
+  scenes: OmScene[];
+  script: { start: number; end: number; text: string }[];
+  renders: string[];
+  spent: number;
+  ratio: OmRatio;
+  seconds: number;
+  paid: boolean;
+  budget: number;
+  needsSpend: boolean;
+  brief: string;
+  text: string;
+  denials: string[];
+}
+export interface OmImport {
+  id: string;
+  title: string;
+  ratio: OmRatio;
+  pieces: { path: string; track: string; start: number; in: number; out: number | null; speed?: number; volume?: number }[];
+  warnings: string[];
+  credits: { id: string; license: string; url: string }[];
+}
+export type OmEvent =
+  | { type: 'install'; text: string }
+  | { type: 'installed'; ok: boolean; error?: string }
+  | { type: 'message'; id: string }
+  | { type: 'text'; id: string; delta: string }
+  | { type: 'tool'; id: string; name: string; about: string }
+  | { type: 'done'; id: string; ok: boolean; text: string; error?: string; denials: string[] };
+
 export type AiProvider = 'claude' | 'gemini' | 'gpt';
 
 export type ClaudeEvent = { runId: number } & (
@@ -883,6 +955,16 @@ export interface EcBridge {
   aiVideoGenerate(plan: AiVideoPlan, opts: { model: string; confirm?: boolean }): Promise<AiVideoResult>;
   aiVideoCancel(): Promise<void>;
   onAiVideoProgress(cb: (p: { i: number; state: string; path?: string; error?: string }) => void): () => void;
+  /** OpenMontage page: the separate engine (electron/openmontage.cjs). */
+  omStatus(): Promise<OmStatus>;
+  omInstall(): Promise<boolean>;
+  omList(): Promise<OmItem[]>;
+  omState(id: string): Promise<OmState>;
+  omStart(a: OmRequest): Promise<{ id: string }>;
+  omReply(id: string, a: { approve?: boolean; text?: string; spend?: boolean }): Promise<{ id: string }>;
+  omCancel(): Promise<boolean>;
+  omImport(id: string, mode: 'video' | 'assets'): Promise<OmImport>;
+  onOmEvent(cb: (ev: OmEvent) => void): () => void;
   libraryList(): Promise<LibraryItem[]>;
   libraryThumb(file: string): Promise<string | null>;
   libraryProgress(file: string, seconds: number, duration?: number): Promise<void>;

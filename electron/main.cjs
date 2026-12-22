@@ -49,6 +49,8 @@ const { createProxies, needsProxy } = require('./proxy.cjs');
 const { createCosts } = require('./costs.cjs');
 const { createCards } = require('./cards.cjs');
 const { createQc } = require('./qc.cjs');
+const { createOpenMontage } = require('./openmontage.cjs');
+const { FFMPEG } = require('./bin.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const allowed = new Set(); // media files the renderer may stream (imported or from opened projects)
@@ -57,6 +59,7 @@ let mcp = null;
 let mcpUrl = '';
 let mcpToken = '';
 let chat = null;
+let openMontage = null; // OpenMontage page: the separate engine (electron/openmontage.cjs)
 let aiChats = null; // GPT and Gemini chats (cleaned up on quit)
 let exportAbort = null;
 let proxies = null; // viewer proxies of heavy footage (electron/proxy.cjs), made once the app paths exist
@@ -607,6 +610,35 @@ function handlers() {
     spend: cst(),
   });
   let aiVideoAbort = null;
+  // OpenMontage (separate AGPL program): narrow handlers; the renderer never sees the CLI, its env or the key.
+  openMontage = createOpenMontage({
+    dir: path.join(process.env.LOCALAPPDATA || app.getPath('userData'), 'Cinemex', 'openmontage'),
+    userData: app.getPath('userData'),
+    outDir: path.join(app.getPath('videos'), 'Cinemex OpenMontage'),
+    installer: path.join(ROOT, 'tools', 'install-openmontage.ps1'),
+    ffmpegDir: path.isAbsolute(FFMPEG) ? path.dirname(FFMPEG) : undefined,
+    getReplicateKey: () => aiVideo.key(),
+    recordCost: (e) => cst().record(e),
+    send: (ev) => win && !win.isDestroyed() && win.webContents.send('om:event', ev),
+  });
+  const omState = (id) => {
+    const s = openMontage.state(String(id));
+    for (const x of s.scenes) if (x.thumb) allow(x.thumb);
+    s.renders.forEach(allow);
+    return s;
+  };
+  ipcMain.handle('om:status', () => openMontage.status());
+  ipcMain.handle('om:install', () => openMontage.install());
+  ipcMain.handle('om:list', () => {
+    const list = openMontage.list();
+    for (const x of list) if (x.thumb) allow(x.thumb);
+    return list;
+  });
+  ipcMain.handle('om:state', (_e, id) => omState(id));
+  ipcMain.handle('om:start', (_e, a) => openMontage.start(a && typeof a === 'object' ? a : {}));
+  ipcMain.handle('om:reply', (_e, id, a) => openMontage.reply(String(id), a && typeof a === 'object' ? a : {}));
+  ipcMain.handle('om:cancel', () => openMontage.cancel());
+  ipcMain.handle('om:import', (_e, id, mode) => openMontage.importProject(String(id), mode === 'assets' ? 'assets' : 'video'));
   ipcMain.handle('aivideo:estimate', (_e, plan, model) => aiVideo.estimate(plan, String(model || '')));
   // Cost control panel (Definições > Custos) and the MCP estimate_cost / get_spend tools.
   ipcMain.handle('costs:summary', () => cst().summary());
@@ -1131,6 +1163,7 @@ app.on('will-quit', () => {
   chat?.cleanup();
   aiChats?.gpt?.cleanup();
   aiChats?.gemini?.cleanup();
+  openMontage?.cleanup();
 });
 
 if (process.platform === 'win32') app.setAppUserModelId('com.eliteagency.cinemex');

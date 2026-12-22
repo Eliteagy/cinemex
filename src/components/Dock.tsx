@@ -76,6 +76,7 @@ const LAYOUTS: Record<Page, { left: PanelId; leftW: number; right?: PanelId; rig
   cut: { left: 'media', leftW: 280, bottom: 'cutPanel', bottomH: 400 },
   sound: { left: 'soundFx', leftW: 340, right: 'voice', rightW: 640, bottom: 'timeline', bottomH: 320, tabs: ['mixer'] },
   library: { left: 'media', leftW: 300 }, // own full page (LibraryPage), never docked
+  openmontage: { left: 'media', leftW: 300 }, // own full page (OpenMontagePage), never docked
   deliver: { left: 'deliverSettings', leftW: 300, right: 'deliverQueue', rightW: 320, bottom: 'timeline' },
 };
 const BOTTOM_H = 300;

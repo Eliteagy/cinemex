@@ -1,0 +1,3 @@
+Sample loops of the OpenMontage page.
+montar.mp4: NASA, "Earth from Space in 4K - Expedition 65 Edition" (jsc2022m000172), images.nasa.gov. Cropped and shortened. NASA does not endorse this app.
+explicar.mp4, trailer.mp4, editar.mp4: made for Cinemex from AI-generated stills.

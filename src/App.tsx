@@ -19,6 +19,8 @@ import { CaptionsPage, ColorPage, DeliverPage, EditPage, FusionPage, MediaPage }
 import { CutFull } from './components/CutPage';
 import { MotionPage } from './components/MotionPage';
 import { LibraryPage } from './components/LibraryPage';
+import { OpenMontagePage } from './components/OpenMontagePage';
+import { initOpenMontage } from './openmontageActions';
 
 const PAGES = [
   { id: 'media', label: 'Média', icon: 'import' },
@@ -31,6 +33,7 @@ const PAGES = [
   { id: 'captions', label: 'Legendas', icon: 'captions' },
   { id: 'deliver', label: 'Entregar', icon: 'export' },
   { id: 'library', label: 'Biblioteca', icon: 'play' },
+  { id: 'openmontage', label: 'OpenMontage', icon: 'spark' },
 ] as const;
 
 export function App() {
@@ -45,6 +48,7 @@ export function App() {
   useEffect(() => window.ec.onMcpCall(handleMcp), []);
   useEffect(() => initCollab(), []);
   useEffect(() => initProxies(), []);
+  useEffect(() => initOpenMontage(), []);
   // Cost control keeps spending per project (electron/costs.cjs).
   const projectName = useEditor((st) => st.project.name);
   useEffect(() => void window.ec.costsSetProject(projectName || ''), [projectName]);
@@ -117,6 +121,8 @@ export function App() {
           <DeliverPage />
         ) : page === 'library' ? (
           <LibraryPage />
+        ) : page === 'openmontage' ? (
+          <OpenMontagePage />
         ) : (
           <Dock key={`${page}:${dockRev}`} page={page} />
         )}

@@ -168,6 +168,19 @@ contextBridge.exposeInMainWorld('ec', {
     ipcRenderer.on('aivideo:progress', f);
     return () => ipcRenderer.removeListener('aivideo:progress', f);
   },
+  omStatus: () => ipcRenderer.invoke('om:status'),
+  omInstall: () => ipcRenderer.invoke('om:install'),
+  omList: () => ipcRenderer.invoke('om:list'),
+  omState: (id) => ipcRenderer.invoke('om:state', id),
+  omStart: (a) => ipcRenderer.invoke('om:start', a),
+  omReply: (id, a) => ipcRenderer.invoke('om:reply', id, a),
+  omCancel: () => ipcRenderer.invoke('om:cancel'),
+  omImport: (id, mode) => ipcRenderer.invoke('om:import', id, mode),
+  onOmEvent: (cb) => {
+    const f = (_e, ev) => cb(ev);
+    ipcRenderer.on('om:event', f);
+    return () => ipcRenderer.removeListener('om:event', f);
+  },
   libraryList: () => ipcRenderer.invoke('library:list'),
   libraryThumb: (file) => ipcRenderer.invoke('library:thumb', file),
   libraryProgress: (file, seconds, duration) => ipcRenderer.invoke('library:progress', file, seconds, duration),

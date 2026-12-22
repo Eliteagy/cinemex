@@ -43,6 +43,8 @@ import type { CaptionStyle, FNodeType, Grade, Mask, MaskMode } from './types';
 import { ANIMS, MY_STYLE_ID, applyOverride, cleanOverride, validateStyle } from './lib/capstyle.js';
 import { cleanLines } from './lib/emphasis.js';
 import { addHerkCard, herkCards } from './cardActions';
+import { openOm, placeOm, refreshOm, replyOm, startOm } from './openmontageActions';
+import type { OmRatio } from './types';
 import { approveStage, pipelineStatus, retryStage, sendBackStage, startPipeline } from './pipelineActions';
 import { applySpeechCuts, findSpeechMistakes, reviewTimelineCuts, saveCutReview, syncCheck } from './mistakeActions';
 import type { Mistake } from './lib/mistakes.js';
@@ -292,6 +294,23 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
       else if (a.retry === true) await retryStage();
       else await approveStage(a.choice ?? null);
       return pipelineStatus();
+    }
+    case 'openmontage_start': {
+      const id = await startOm({ brief: String(a.brief ?? ''), pipeline: String(a.pipeline ?? ''), title: s(a.title), ratio: s(a.ratio) as OmRatio | undefined, seconds: n(a.seconds), sources: Array.isArray(a.sources) ? a.sources.map(String) : [] });
+      return { id, note: 'A trabalhar em segundo plano: usa openmontage_status.' };
+    }
+    case 'openmontage_status': {
+      if (!a.id) return { status: await window.ec.omStatus(), productions: await window.ec.omList() };
+      openOm(String(a.id));
+      return window.ec.omState(String(a.id));
+    }
+    case 'openmontage_reply':
+      await replyOm(String(a.id), { approve: a.approve === true, text: s(a.text) });
+      return { id: a.id, running: true };
+    case 'openmontage_import': {
+      const r = await placeOm(String(a.id), a.mode === 'assets' ? 'assets' : 'video');
+      await refreshOm();
+      return r;
     }
     case 'list_cards': {
       const q = String(a.search ?? '').toLowerCase();
@@ -861,7 +880,7 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
     }
     case 'show_page': {
       const page = s(a.page);
-      if (page !== 'media' && page !== 'cut' && page !== 'edit' && page !== 'fusion' && page !== 'color' && page !== 'sound' && page !== 'captions' && page !== 'deliver') throw new Error('Página: media, cut, edit, fusion, color, sound, captions ou deliver');
+      if (page !== 'media' && page !== 'cut' && page !== 'edit' && page !== 'fusion' && page !== 'color' && page !== 'sound' && page !== 'captions' && page !== 'deliver' && page !== 'openmontage') throw new Error('Página: media, cut, edit, fusion, color, sound, captions, deliver ou openmontage');
       S().setPage(page);
       return { page };
     }

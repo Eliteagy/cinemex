@@ -2298,3 +2298,133 @@ body.glass .pk-box {position: relative; }
 .pl-frames { display: flex; gap: 6px; }
 .pl-frames img { height: 90px; border-radius: 4px; background: #000; }
 .pl-log { font: 12px/1.4 var(--ui); color: var(--text-3); }
+
+/* ------------------------------------------------------------------ OpenMontage page
+   One question per screen (docs/design/openmontage-mock-v2-*.png): pure black, one big blue
+   button, colour only from real pictures. */
+.om-page { position: relative; min-height: 0; margin: 0 calc(-1 * var(--gutter)); overflow-y: auto; background: #000; color: var(--text); }
+.om-page h1 { margin: 0; font: 650 36px/1.15 var(--display); letter-spacing: -0.015em; }
+.om-page button { font-family: inherit; }
+.om-page button:focus-visible, .om-page select:focus-visible, .om-page summary:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.om-page button:disabled { opacity: 0.45; cursor: default; }
+.om-error { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; align-items: center; gap: 12px; margin: 0; padding: 10px 16px; background: #3a1512; color: #ffd9d6; font-size: 14px; }
+.om-error button { border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; }
+.om-hint { min-height: 20px; margin: 0; text-align: center; color: var(--text-2); font-size: 14px; }
+
+.om-ask { width: min(1300px, 100% - 48px); min-height: 100%; margin: 0 auto; padding: 24px 0 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 1.6vh, 18px); }
+.om-box { position: relative; width: min(1210px, 100%); padding: 20px 20px 16px 28px; border: 1px solid var(--stroke-3); border-radius: 18px; background: #151515; }
+.om-box:focus-within { border-color: var(--text-3); }
+.om-box textarea { display: block; width: 100%; min-height: 42px; max-height: 180px; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: 400 26px/1.35 var(--ui); resize: none; field-sizing: content; }
+.om-box textarea::placeholder, .om-change::placeholder { color: var(--text-3); }
+.om-box-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0 -10px; }
+.om-box select, .om-pill { height: 40px; padding: 0 18px; border: 0; border-radius: var(--r-pill); background: #2c2c2c; color: var(--text); font: 400 15px/1 var(--ui); cursor: pointer; }
+.om-box select { appearance: none; text-align: center; field-sizing: content; }
+.om-box select:hover, .om-pill:hover:not(:disabled) { background: #3a3a3a; }
+.om-pill.on { background: var(--text); color: #000; }
+.om-go { height: 50px; margin-left: auto; padding: 0 36px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: 600 18px/1 var(--ui); cursor: pointer; }
+.om-go:hover:not(:disabled), .om-main:hover:not(:disabled) { background: var(--accent-hi); }
+.om-sources { position: absolute; z-index: 4; left: 20px; top: calc(100% - 6px); width: min(420px, 90%); padding: 12px; border: 1px solid var(--stroke-3); border-radius: 14px; background: #1c1c1c; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7); }
+.om-sources-list { max-height: 240px; overflow-y: auto; }
+.om-sources p { margin: 4px 6px 10px; color: var(--text-2); font-size: 14px; }
+.om-sources label { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.om-sources label:hover { background: #2a2a2a; }
+.om-sources label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.om-sources-foot { display: flex; justify-content: space-between; margin-top: 10px; }
+
+.om-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; width: 100%; max-width: calc((100vh - 470px) * 3.52 + 72px); min-width: min(760px, 100%); }
+.om-kind { display: flex; flex-direction: column; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 15px; line-height: 1.4; text-align: left; cursor: pointer; }
+.om-kind b { margin: 10px 4px 0; color: var(--text); font-size: 19px; font-weight: 600; line-height: 1.3; }
+.om-kind > span:last-child { margin: 0 4px; }
+.om-kind-pic { position: relative; display: block; aspect-ratio: 0.88; border-radius: 18px; overflow: hidden; background: #111; outline: 3px solid transparent; outline-offset: 2px; transition: outline-color 0.15s; }
+.om-kind.on .om-kind-pic { outline-color: var(--accent); }
+.om-kind:hover:not(.on) .om-kind-pic { outline-color: var(--stroke-3); }
+.om-kind-pic video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.om-kind-pic .icon { position: absolute; right: 16px; bottom: 16px; width: 26px; height: 26px; color: #fff; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7)); }
+.om-kind:hover .om-kind-pic .icon { opacity: 0; }
+.om-recent { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 18px; color: var(--text-2); font-size: 15px; }
+.om-recent button { padding: 6px 2px; border: 0; background: none; color: var(--text); font-size: 15px; cursor: pointer; }
+.om-recent button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.om-recent i { color: var(--text-3); font-style: normal; }
+.om-recent i.you { color: var(--accent-hi); }
+
+.om-prod { --om-ar: 9 / 16; width: min(1430px, 100% - 64px); min-height: 100%; margin: 0 auto; padding: 48px 0 20px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-content: center; gap: 64px; }
+.om-prod.r169 { --om-ar: 16 / 9; }
+.om-prod.r11 { --om-ar: 1; }
+.om-back { position: absolute; left: 20px; top: 12px; padding: 6px 8px; border: 0; background: none; color: var(--text-2); font-size: 15px; cursor: pointer; }
+.om-back:hover { color: var(--text); }
+.om-stage { position: relative; height: min(690px, 100vh - 220px); aspect-ratio: var(--om-ar); border-radius: 18px; overflow: hidden; background: #141414; }
+.om-prod.r169 .om-stage, .om-prod.r11 .om-stage { height: auto; width: min(44vw, 640px); }
+.om-prod.r11 .om-stage { width: min(38vw, 560px, 100vh - 220px); }
+.om-stage video, .om-stage img, .om-thumb video, .om-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.om-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; padding: 0 8px; color: var(--text-2); font-size: 12px; line-height: 1.35; text-align: center; }
+.om-words.big { -webkit-line-clamp: 9; padding: 0 28px; color: var(--text); font: 650 28px/1.25 var(--display); }
+.om-stage, .om-thumb { display: grid; place-items: center; }
+.om-busy { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; overflow: hidden; background: #333; }
+.om-busy::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 35%; background: var(--accent-hi); animation: om-busy 1.6s ease-in-out infinite; }
+@keyframes om-busy { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+.om-side { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.om-side p { margin: 0; }
+.om-step { color: var(--text-2); font-size: 17px; }
+.om-side .om-step + h1 { margin-top: -8px; }
+.om-facts { margin-top: -8px !important; font-size: 18px; color: var(--text); }
+.om-strip { display: flex; gap: 12px; overflow-x: auto; padding: 5px 5px 8px; margin: 0 -5px; }
+.om-strip button { flex: 1 0 104px; max-width: 152px; padding: 0; border: 0; background: none; color: var(--text); font-size: 16px; line-height: 2; text-align: center; cursor: pointer; }
+.om-strip button:disabled { opacity: 1; }
+.om-prod.r169 .om-strip button { flex-basis: 150px; max-width: 220px; }
+.om-thumb { aspect-ratio: var(--om-ar); border-radius: 12px; overflow: hidden; background: #1c1c1c; outline: 3px solid transparent; outline-offset: 1px; }
+.om-strip button.on .om-thumb { outline-color: var(--accent); }
+.om-line { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; font-size: 18px; line-height: 1.4; }
+.om-line small { color: var(--text-3); font-size: 14px; }
+.om-line button { flex: none; padding: 4px 0; border: 0; background: none; color: var(--accent-hi); font-size: 16px; cursor: pointer; }
+.om-line button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.om-change { width: 100%; padding: 16px 20px; border: 1px solid var(--stroke-3); border-radius: 12px; background: #141414; color: var(--text); font: 400 17px/1.4 var(--ui); resize: none; field-sizing: content; min-height: 58px; max-height: 160px; outline: 0; }
+.om-change:focus { border-color: var(--accent); }
+.om-actions { display: flex; gap: 16px; }
+.om-main { flex: 1; height: 66px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font-size: 22px; font-weight: 600; cursor: pointer; }
+.om-second { flex: 0 0 auto; min-width: 200px; height: 66px; padding: 0 28px; border: 0; border-radius: 12px; background: #1c1c1c; color: var(--text); font-size: 19px; font-weight: 500; cursor: pointer; }
+.om-second:hover:not(:disabled) { background: #2a2a2a; }
+.om-running { display: flex; align-items: center; justify-content: space-between; gap: 24px; color: var(--text-2); font-size: 17px; line-height: 1.45; }
+.om-running p { min-width: 0; overflow-wrap: anywhere; }
+.om-running .om-second { min-width: 140px; height: 54px; }
+.om-text { max-height: 34vh; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #d6d6d8; font-size: 16px; line-height: 1.55; }
+.om-example { position: absolute; left: 14px; bottom: 14px; padding: 6px 12px; border-radius: var(--r-pill); background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 13px; }
+.om-script { list-style: decimal; max-height: 34vh; overflow-y: auto; margin: 0; padding-left: 28px; font-size: 19px; line-height: 1.45; }
+.om-script li { margin-bottom: 8px; padding-left: 6px; }
+.om-script li::marker { color: var(--text-3); }
+.om-more { color: var(--text-2); font-size: 15px; }
+.om-more summary { cursor: pointer; }
+.om-more ul { list-style: disc; margin: 8px 0 0; padding-left: 20px; max-height: 20vh; overflow-y: auto; }
+.om-more .om-text { margin-top: 8px; max-height: 24vh; }
+.om-note { color: #ffb4ad; font-size: 16px; overflow-wrap: anywhere; }
+.om-spend p { margin-bottom: 14px; font-size: 18px; line-height: 1.5; }
+@media (max-width: 1100px) {
+  .om-prod { gap: 32px; }
+  .om-stage { height: min(520px, 100vh - 220px); }
+  .om-second { min-width: 130px; }
+}
+@media (max-height: 860px) {
+  .om-page h1 { font-size: 28px; }
+  .om-ask { padding: 12px 0 8px; }
+  .om-box { padding-top: 14px; padding-bottom: 12px; }
+  .om-box textarea { font-size: 22px; min-height: 34px; }
+  .om-box-row { margin-top: 8px; }
+  .om-kinds { max-width: calc((100vh - 420px) * 3.52 + 72px); min-width: min(640px, 100%); }
+  .om-kind b { margin-top: 8px; font-size: 16px; }
+  .om-kind { font-size: 13.5px; }
+  .om-prod { padding: 40px 0 10px; }
+  .om-stage { height: calc(100vh - 190px); }
+  .om-side { gap: 10px; }
+  .om-strip button { max-width: calc((100vh - 560px) * 0.62); flex-basis: 70px; font-size: 14px; line-height: 1.6; }
+  .om-prod.r169 .om-strip button { max-width: 150px; flex-basis: 110px; }
+  .om-line { font-size: 16px; }
+  .om-change { min-height: 46px; padding: 10px 16px; font-size: 15px; }
+  .om-main, .om-second { height: 52px; font-size: 18px; }
+}
+/* This page has the longest name: the bars make room for it instead of cutting buttons. */
+@media (max-width: 1750px) { .page-openmontage .topbar .snd-meter.h, .page-openmontage .tb-vol input { display: none; } }
+/* Eleven pages: on narrow windows the page bar gets tighter, so it never covers the buttons beside it. */
+@media (max-width: 1500px) {
+  .pagebar button { padding: 0 8px; font-size: 13px; }
+  .pagebar .pg-sep { display: none; }
+}

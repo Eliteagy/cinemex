@@ -166,7 +166,12 @@ function captionClipsFor(clip, words, opts = {}) {
   const style = opts.style || 'elite';
   const em = STYLES[style]?.emphasis;
   const speed = Math.max(0.25, Math.min(4, clip.speed ?? 1));
-  const inside = glueClitics(words).filter((w) => w.s >= clip.in - 0.05 && w.e <= clip.out + 0.05);
+  // After a pause Whisper often starts the word early, inside the silence: a clip cut at the real voice
+  // still says that word. Same rule as timelineWords (src/lib/autoedit.js). Without a pause before it, a
+  // word cut by the in point stays out.
+  const inside = glueClitics(words)
+    .filter((w, i, all) => w.e <= clip.out + 0.05 && (w.s >= clip.in - 0.05 || (w.e - clip.in > 0.1 && (i === 0 || w.s - all[i - 1].e >= 0.3))))
+    .map((w) => (w.s < clip.in - 0.05 ? { ...w, s: clip.in } : w));
   const moved = inside.map((w) => ({ w: w.w, s: clip.start + (w.s - clip.in) / speed, e: clip.start + (w.e - clip.in) / speed }));
   const group = { ...opts, maxWords: opts.maxWords ?? em?.maxWords ?? 3 };
   if (em) {

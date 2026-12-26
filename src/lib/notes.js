@@ -26,6 +26,12 @@ const fold = (s) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
+/** A sentence whose start is outside every clip but whose rest is on the timeline: where that rest begins. */
+const cutStart = (clips, s) => {
+  const c = clips.filter((x) => s.s < x.in && s.e > x.in + 0.1).sort((a, b) => a.start - b.start)[0];
+  return c ? c.start : null;
+};
+
 /** Sentences of a transcript, each with `at` (timeline time or null) and `hit` (matches the query). */
 export function noteLines(words, { clips = null, query = '' } = {}) {
   const q = fold(query).trim();
@@ -34,7 +40,7 @@ export function noteLines(words, { clips = null, query = '' } = {}) {
     text: s.text,
     s: s.s,
     e: s.e,
-    at: clips ? timelineTime(clips, s.s) : s.s,
+    at: clips ? timelineTime(clips, s.s) ?? cutStart(clips, s) : s.s,
     hit: !!q && fold(s.text).includes(q),
   }));
 }

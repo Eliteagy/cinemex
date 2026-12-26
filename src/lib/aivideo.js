@@ -292,6 +292,24 @@ export function cleanResidue(t) {
 }
 
 /**
+ * Spoken words that no caption shows near the moment they are said (within `slack` s). Each caption word
+ * answers for one spoken word, so a repeated word needs to be written twice.
+ */
+export function missingWords(words, cues, slack = 0.6) {
+  const norm = (t) => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const pool = [...(cues || [])].sort((a, b) => a.start - b.start).flatMap((c) => String(c.text ?? '').split(/\s+/).map(norm).filter(Boolean).map((w) => ({ w, start: c.start, end: c.end, used: false })));
+  const out = [];
+  for (const x of [...(words || [])].sort((a, b) => a.s - b.s)) {
+    for (const w of String(x.w ?? '').split(/\s+/).map(norm).filter(Boolean)) {
+      const hit = pool.find((c) => !c.used && c.w === w && x.s < c.end + slack && x.e > c.start - slack);
+      if (hit) hit.used = true;
+      else out.push({ w: String(x.w).trim(), at: x.s });
+    }
+  }
+  return out;
+}
+
+/**
  * Caption problems: cues = [{id, start, end, text}] in timeline seconds.
  * kinds: empty, timing (end <= start), overlap (> 0.2 s), residue, duplicate (same text 3+ times in a row), long (> 20 chars/s).
  */

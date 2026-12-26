@@ -171,3 +171,15 @@ test('cinematico-miami: giant capitals, money words in the accent colour, serif 
   assert.ok(back.every((c) => c.override.font === 'Inter Black'));
   assert.ok(front.every((c) => c.override?.font === 'Cormorant Garamond Medium'));
 });
+
+test('cinematico: every spoken word is on screen, also with many words around the giant one', () => {
+  const say = (start, text, step) => {
+    const ws = text.split(' ').map((w, i) => ({ w, s: +(i * step).toFixed(3), e: +((i + 1) * step).toFixed(3) }));
+    return { start, in: 0, out: ws.at(-1).e, text, words: ws };
+  };
+  const text = ['tem uma casa para arrendar em benfica', 'pode n\u00e3o pagar um euro de irs sobre as rendas'];
+  const blocks = [say(0, text[0], 0.18), say(1.9, text[1], 0.2)];
+  const { back, front } = modelCaptions({ ...BUILTIN_MODELS.cinematico, every: 1.5 }, blocks, W, H, face, { keywords: [4, 4] });
+  const shown = [...back, ...front].flatMap((c) => c.text.toLowerCase().split(' ')).sort();
+  assert.deepEqual(shown, text.join(' ').split(' ').sort());
+});

@@ -72,7 +72,24 @@ function judge(m) {
 }
 
 function createQc({ ffmpeg, ffprobe }) {
-  /** Review an exported file. ctx: { expectedDuration?, captions?, speech? } from the project. */
+  /**
+   * Contact sheet: `count` frames spread over the video in one picture, 6 per row, read left to right.
+   * Returns { file, times } (times = seconds of each frame, same order).
+   */
+  async function sheet(file, duration, count = 24) {
+    const n = Math.max(4, Math.min(48, Math.round(count)));
+    const cols = 6;
+    const step = duration / n;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cinemex-folha-'));
+    const times = Array.from({ length: n }, (_, i) => +((i + 0.5) * step).toFixed(2));
+    for (const [i, t] of times.entries()) await run(ffmpeg, ['-v', 'error', '-y', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', 'scale=270:-2', path.join(dir, `f${String(i).padStart(3, '0')}.png`)]);
+    const out = path.join(dir, 'folha.jpg');
+    const r = await run(ffmpeg, ['-v', 'error', '-y', '-framerate', '1', '-i', path.join(dir, 'f%03d.png'), '-vf', `tile=${cols}x${Math.ceil(n / cols)}:padding=6:color=white`, '-frames:v', '1', '-q:v', '3', out]);
+    if (!fs.existsSync(out)) throw new Error(`Folha de imagens falhou: ${r.err.slice(-200)}`);
+    return { file: out, times };
+  }
+
+  /** Review an exported file. ctx: { expectedDuration?, captions?, speech?, sheet? } from the project. */
   async function review(file, ctx = {}) {
     if (!fs.existsSync(file)) throw new Error(`Ficheiro não encontrado: ${file}`);
     const pr = await run(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height', '-of', 'json', file]);
@@ -95,7 +112,7 @@ function createQc({ ffmpeg, ffprobe }) {
       await run(ffmpeg, ['-v', 'error', '-y', '-ss', (duration * f).toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=480:-2', out]);
       if (fs.existsSync(out)) frames.push({ at: duration * f, file: out });
     }
-    return { file, ...judge(m), measures: { duration, width: m.width, height: m.height, lufs: m.lufs, peak: m.peak }, frames };
+    return { file, ...judge(m), measures: { duration, width: m.width, height: m.height, lufs: m.lufs, peak: m.peak }, frames, ...(ctx.sheet ? { sheet: await sheet(file, duration, Number(ctx.sheet) || 24) } : {}) };
   }
   return { review };
 }

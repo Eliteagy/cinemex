@@ -107,11 +107,18 @@ async function exportStage() {
   return { file };
 }
 
-async function review(file: string) {
+async function review(file: string, sheet?: number) {
   const p = S().project;
   const caps = textClips(p).filter((c) => !c.graphic).length;
   const speech = p.tracks.some((t) => t.clips.some((c) => p.media.find((m) => m.id === c.mediaId)?.hasAudio));
-  return window.ec.qcReview(file, { expectedDuration: projectDuration(p), captions: caps, speech });
+  return window.ec.qcReview(file, { expectedDuration: projectDuration(p), captions: caps, speech, ...(sheet ? { sheet } : {}) });
+}
+
+/** Looks at the edit without exporting it: a small draft in the app's data folder, measured, with a contact sheet. */
+export async function reviewDraft(opts: { frames?: number; gpu?: boolean } = {}) {
+  const file = await exportVideo({ ask: false, quality: 'leve', draft: true, gpu: opts.gpu });
+  if (!file) throw new Error('Rascunho cancelado');
+  return review(file, Math.max(4, Math.min(48, Math.round(opts.frames ?? 24))));
 }
 
 const pctOf = (v: string) => {

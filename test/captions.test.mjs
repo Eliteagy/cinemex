@@ -131,3 +131,12 @@ test('clitics split off by Whisper are glued back onto the verb', () => {
   const caps = captionClipsFor({ start: 0, in: 0, out: 3 }, [{ w: 'ensinaram', s: 0, e: 0.5 }, { w: '-te', s: 0.5, e: 0.6 }, { w: 'tudo', s: 0.7, e: 1 }], { style: 'clean' });
   assert.ok(caps.every((c) => !/^-/.test(c.text)), 'no caption starts with a lone clitic');
 });
+
+test('a word that Whisper started before the cut keeps its caption; the word before it does not', () => {
+  const ws = [{ w: 'Ok.', s: 149.8, e: 150.55 }, { w: 'Tem', s: 150.56, e: 150.9 }, { w: 'casa', s: 150.9, e: 151.2 }];
+  const early = [{ w: 'Tem', s: 150.12, e: 150.64 }, { w: 'casa', s: 150.78, e: 151.02 }];
+  assert.equal(captionClipsFor({ start: 0, in: 150.5, out: 152 }, ws, { style: 'clean' }).map((c) => c.text).join(' '), 'Tem casa');
+  const r = captionClipsFor({ start: 0, in: 150.5, out: 152 }, early, { style: 'clean' });
+  assert.equal(r.map((c) => c.text).join(' '), 'Tem casa');
+  assert.equal(r[0].start, 0);
+});

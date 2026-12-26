@@ -344,7 +344,7 @@ function handlers() {
   ipcMain.handle('qc:review', async (_e, file, ctx = {}) => {
     const f = String(file || '');
     if (!allowed.has(norm(f))) throw new Error('Ficheiro não permitido');
-    const r = await qc.review(f, { expectedDuration: Number(ctx?.expectedDuration) || 0, captions: Number.isFinite(Number(ctx?.captions)) ? Number(ctx.captions) : null, speech: Boolean(ctx?.speech) });
+    const r = await qc.review(f, { expectedDuration: Number(ctx?.expectedDuration) || 0, captions: Number.isFinite(Number(ctx?.captions)) ? Number(ctx.captions) : null, speech: Boolean(ctx?.speech), sheet: Number(ctx?.sheet) || 0 });
     for (const fr of r.frames) allow(fr.file);
     return r;
   });
@@ -413,7 +413,11 @@ function handlers() {
   ipcMain.handle('youtube:version', () => youtube.version());
   ipcMain.handle('youtube:outdir', (_e, title) => path.join(app.getPath('videos'), 'Cinemex Shorts', youtube.safeName(title)));
   ipcMain.handle('export:run', async (_e, project, opts = {}) => {
-    let out = opts.path;
+    // A draft (review_draft) is one small file in the app's data folder, replaced each time: the edit can
+    // be looked at without an export of the Gui's.
+    const draft = opts.draft === true;
+    let out = draft ? path.join(app.getPath('userData'), 'rascunho', 'rascunho.mp4') : opts.path;
+    if (draft) fs.mkdirSync(path.dirname(out), { recursive: true });
     if (!out && opts.ask !== false) {
       const r = await dialog.showSaveDialog(win, { title: 'Exportar vídeo', defaultPath: defaultExportPath(project.name), filters: [{ name: 'Vídeo MP4', extensions: ['mp4'] }] });
       if (r.canceled) return null;
@@ -430,7 +434,7 @@ function handlers() {
         onProgress: (p) => win?.webContents.send('export:progress', p),
       });
       try {
-        lib().add(out, 'export', { project: project?.name || '' });
+        if (!draft) lib().add(out, 'export', { project: project?.name || '' });
       } catch {
         /* the library is a convenience: never fail an export for it */
       }

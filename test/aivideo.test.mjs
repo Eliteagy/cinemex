@@ -198,3 +198,10 @@ test('publish pack: one text per network, YouTube title short, #shorts, warnings
   assert.deepEqual(ai.publishPosts({ title: 'T', duration: 40 }).warnings, []);
   assert.match(ai.publishText({ title: 'T', hook: 'H', outro: 'O', why: 'W', text: 'x', hashtags: [], duration: 30, score: 8 }), /## TikTok/);
 });
+
+test('missingWords: spoken words no caption shows', async () => {
+  const { missingWords } = await import('../src/lib/aivideo.js');
+  const words = [{ w: 'Tem', s: 0, e: 0.1 }, { w: 'uma', s: 0.1, e: 0.3 }, { w: 'casa?', s: 0.3, e: 0.6 }, { w: 'casa', s: 4, e: 4.3 }];
+  const cues = [{ start: 0.1, end: 1, text: 'uma CASA' }];
+  assert.deepEqual(missingWords(words, cues), [{ w: 'Tem', at: 0 }, { w: 'casa', at: 4 }]);
+});

@@ -3,7 +3,8 @@
 // caption checks. Used by the Shorts panel and by the MCP tools, like src/actions.ts.
 import { useEditor } from './store';
 import { ensureTranscript, importPaths } from './actions';
-import { checkCaptions, chaptersPrompt, fixCaptions, parseChapters, parseTranslation, transcriptLines, translatePrompt, TRANSLATE_BATCH, youtubeChapters } from './lib/aivideo.js';
+import { timelineWords } from './lib/autoedit.js';
+import { missingWords, checkCaptions, chaptersPrompt, fixCaptions, parseChapters, parseTranslation, transcriptLines, translatePrompt, TRANSLATE_BATCH, youtubeChapters } from './lib/aivideo.js';
 import { end, isText, projectDuration, uid } from './lib/project';
 import type { CanvasPreset, Clip, Hotclip, Media, Track } from './types';
 
@@ -151,6 +152,13 @@ export async function translateCaptions(language: string, opts: { mode?: 'replac
 export function checkCaptionTrack(trackId?: string) {
   const { clips } = captionClips(trackId);
   return checkCaptions(clips.map((c) => ({ id: c.id, start: c.start, end: end(c), text: c.text ?? '' })));
+}
+
+/** Words said on the timeline that no caption (any track) shows. [] when there are no captions at all. */
+export function missingCaptionWords() {
+  const p = S().project;
+  const cues = p.tracks.flatMap((t) => (t.hidden ? [] : t.clips)).filter((c) => c.text !== undefined && !c.graphic).map((c) => ({ start: c.start, end: end(c), text: c.text ?? '' }));
+  return cues.length ? missingWords(timelineWords(p), cues) : [];
 }
 
 export function fixCaptionTrack(trackId?: string) {

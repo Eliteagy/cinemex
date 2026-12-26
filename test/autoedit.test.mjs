@@ -89,3 +89,14 @@ test('voice commands only reach allowed tools', () => {
   assert.match(prompt, /corta aqui/);
   assert.doesNotMatch(prompt, /export_video/);
 });
+
+test('timelineWords keeps a word that Whisper started early, before the cut', () => {
+  const m = { id: 'm', transcript: [{ w: 'Ok.', s: 149, e: 149.6 }, { w: 'Tem', s: 150.12, e: 150.64 }, { w: 'uma', s: 150.64, e: 150.78 }] };
+  const clip = (id, start, a, b) => ({ id, mediaId: 'm', start, in: a, out: b });
+  const p = (clips) => ({ media: [m], tracks: [{ kind: 'video', clips }] });
+  assert.deepEqual(timelineWords(p([clip('a', 0, 150.5, 151)])).map((x) => [x.w, x.s]), [['Tem', 0], ['uma', 0.14]]);
+  // Split in the middle of the word, nothing removed: it is not said twice.
+  assert.deepEqual(timelineWords(p([clip('a', 0, 150.06, 150.4), clip('b', 0.34, 150.4, 151)])).map((x) => x.w), ['Tem', 'uma']);
+  // No pause before it: a word cut by the in point stays out.
+  assert.deepEqual(timelineWords(p([clip('a', 0, 150.66, 151)])).map((x) => x.w), []);
+});

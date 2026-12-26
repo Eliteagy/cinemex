@@ -401,11 +401,21 @@ function cinematicCaptions(m, groups, W, H, fy, fh, keywords) {
     const gEnd = g.start + g.out;
     const gw = bare(g.text);
     const tokens = (list) => list.flatMap((w) => w.text.split(/\s+/)).filter((t) => t && bare(t) !== gw);
-    const before = merged.filter((w) => !used.has(w) && w.start < g.start && w.start >= g.start - 0.8);
-    const after = merged.filter((w) => !used.has(w) && w.start >= g.start && w.start < gEnd);
-    for (const w of [...before, ...after]) used.add(w);
-    const bt = tokens(before).slice(-2).join(' ');
-    const at2 = tokens(after).slice(0, 2).join(' ');
+    // Two words on each side at most. A word that does not fit stays on the chest: none is ever lost.
+    const nearest = (list) => {
+      const pick = [];
+      for (const w of list) {
+        if (pick.length && tokens([...pick, w]).length > 2) break;
+        pick.push(w);
+      }
+      return pick;
+    };
+    const before = nearest(merged.filter((w) => !used.has(w) && w.start < g.start && w.start >= g.start - 0.8).reverse()).reverse();
+    const after = nearest(merged.filter((w) => !used.has(w) && w.start >= g.start && w.start < gEnd));
+    const bt = tokens(before).join(' ');
+    const at2 = tokens(after).join(' ');
+    for (const w of before) used.add(w);
+    if (at2 !== bt) for (const w of after) used.add(w);
     const small = r3(f.size * 0.93);
     if (bt) trio.push(cap(bt, before[0].start, gEnd - before[0].start, { x: 0.3, y: r3(Math.max(0.05, g.y - g.size * 0.55)), size: small, words: undefined }));
     if (at2 && at2 !== bt) trio.push(cap(at2, after[0].start, gEnd - after[0].start, { x: 0.75, y: r3(g.y + g.size * 0.45), size: small, words: undefined }));

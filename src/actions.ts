@@ -287,6 +287,28 @@ export async function reviewCaptions(opts: { clipId?: string; context?: string }
 /** Face position per clip source range, so editing a model and applying it again is quick. */
 const faceCache = new Map<string, { faceX: number | null; faceY: number | null; faceH: number | null }>();
 
+/** The caption model on every picture clip with speech, in order (a cut video has many). */
+export async function applyCaptionModelToAll(ref: string | CaptionModel) {
+  const p = S().project;
+  const ids = speechClips()
+    .filter((c) => p.media.find((m) => m.id === c.mediaId)?.kind === 'video')
+    .sort((a, b) => a.start - b.start)
+    .map((c) => c.id);
+  if (!ids.length) throw new Error('Põe um vídeo com fala na timeline');
+  const clips: { clip_id: string; back?: number; front?: number; skipped?: string }[] = [];
+  for (const clipId of ids) {
+    try {
+      const r = await applyCaptionModel(ref, { clipId });
+      clips.push({ clip_id: clipId, back: r.back, front: r.front });
+    } catch (e) {
+      // A clip without speech (B-roll with sound) is not a failure; anything else is.
+      if (!/fala/.test((e as Error).message)) throw e;
+      clips.push({ clip_id: clipId, skipped: (e as Error).message });
+    }
+  }
+  return { clips };
+}
+
 export async function applyCaptionModel(ref: string | CaptionModel, opts: { clipId?: string; keywordAI?: boolean } = {}) {
   const p0 = S().project;
   const sel = S().selected;
@@ -401,17 +423,17 @@ export async function cutSilences(clipId: string, minPause = 0.5, padding = 0.12
 }
 
 let exporting = false;
-export async function exportVideo(opts: { path?: string; gpu?: boolean; ask?: boolean; quality?: 'alta' | 'media' | 'leve' } = {}) {
+export async function exportVideo(opts: { path?: string; gpu?: boolean; ask?: boolean; quality?: 'alta' | 'media' | 'leve'; draft?: boolean } = {}) {
   if (exporting) throw new Error('Já está uma exportação a correr');
   const project = withStyles();
   if (projectDuration(project) <= 0) throw new Error('A timeline está vazia');
   exporting = true;
   S().setExportProgress(0);
-  S().setStatus('A exportar…', true);
+  S().setStatus(opts.draft ? 'A preparar o rascunho para rever…' : 'A exportar…', true);
   const off = window.ec.onExportProgress((p) => S().setExportProgress(p));
   try {
     const out = await window.ec.exportVideo(project, opts);
-    S().setStatus(out ? `Exportado: ${out}` : 'Exportação cancelada');
+    S().setStatus(opts.draft && out ? 'Rascunho pronto para rever' : out ? `Exportado: ${out}` : 'Exportação cancelada');
     return out;
   } catch (e) {
     S().setStatus(`Exportação falhou: ${(e as Error).message}`);

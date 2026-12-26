@@ -30,6 +30,8 @@ export interface Cue {
   end: number;
   text: string;
 }
+/** Spoken words that no caption shows near the moment they are said. */
+export function missingWords(words: { w: string; s: number; e: number }[], cues: { start: number; end: number; text: string }[], slack?: number): { w: string; at: number }[];
 export function checkCaptions(cues: Cue[]): { id: string; kind: 'empty' | 'timing' | 'overlap' | 'residue' | 'duplicate' | 'long'; fix: boolean; msg: string }[];
 export function fixCaptions(cues: Cue[]): Cue[];
 

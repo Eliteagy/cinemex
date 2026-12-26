@@ -55,3 +55,9 @@ test('exports: SRT, TXT, MD and JSON', () => {
   assert.equal(j.words.length, 7);
   assert.throws(() => transcriptExport(words, null, 'pdf'), /Formato/);
 });
+
+test('a sentence cut only at its start keeps a timeline time', () => {
+  const ws = [{ w: 'Tem', s: 10.1, e: 10.6 }, { w: 'casa.', s: 10.6, e: 11 }, { w: 'Ok.', s: 12, e: 12.4 }];
+  const lines = noteLines(ws, { clips: [{ start: 3, in: 10.45, out: 11.2 }] });
+  assert.deepEqual(lines.map((l) => l.at), [3, null]);
+});

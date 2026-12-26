@@ -399,6 +399,8 @@ export interface QcReport {
   checks: { id: string; label: string; ok: boolean; level: 'erro' | 'aviso'; detail: string }[];
   measures: { duration: number; width: number; height: number; lufs: number | null; peak: number | null };
   frames: { at: number; file: string }[];
+  /** Contact sheet (one picture, 6 frames per row) and the time of each frame. */
+  sheet?: { file: string; times: number[] };
 }
 
 /** Herk motion cards (motion/herk/index.json, electron/cards.cjs). Slot text uses *word* for the accent. */
@@ -909,7 +911,7 @@ export interface EcBridge {
   saveCaptionModel(id: string | null, model: CaptionModel, thumb?: string | null): Promise<{ id: string; model: CaptionModel }>;
   deleteCaptionModel(id: string): Promise<boolean>;
   onMatteProgress(cb: (m: { id?: string; progress?: number; status?: string }) => void): () => void;
-  exportVideo(project: Project, opts: { path?: string; gpu?: boolean; ask?: boolean; quality?: 'alta' | 'media' | 'leve' }): Promise<string | null>;
+  exportVideo(project: Project, opts: { path?: string; gpu?: boolean; ask?: boolean; quality?: 'alta' | 'media' | 'leve'; draft?: boolean }): Promise<string | null>;
   cancelExport(): Promise<void>;
   /** One-shot Claude call (no tools) that answers JSON. */
   aiAsk(prompt: string, opts?: { model?: 'opus' | 'sonnet' | 'haiku' }): Promise<unknown>;
@@ -940,7 +942,7 @@ export interface EcBridge {
   aiVideoEstimate(plan: AiVideoPlan, model: string): Promise<CostCheck | null>;
   costsSummary(): Promise<CostSummary>;
   cardsList(): Promise<HerkCard[]>;
-  qcReview(file: string, ctx?: { expectedDuration?: number; captions?: number; speech?: boolean }): Promise<QcReport>;
+  qcReview(file: string, ctx?: { expectedDuration?: number; captions?: number; speech?: boolean; sheet?: number }): Promise<QcReport>;
   cardsStill(id: string, opts?: HerkCardOptions, at?: number): Promise<string>;
   cardsRender(id: string, opts?: HerkCardOptions): Promise<{ path: string; cached: boolean; transparent: boolean; duration?: number }>;
   cardsCancel(): Promise<void>;

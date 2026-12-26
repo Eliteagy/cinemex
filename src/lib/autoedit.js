@@ -120,7 +120,11 @@ export function partnerForSplit(p, id) {
 
 // ----------------------------------------------------------------- transcript on the timeline
 
-/** Words of the picture clips placed on the timeline (timeline seconds), in order. */
+/**
+ * Words of the picture clips placed on the timeline (timeline seconds), in order. After a pause Whisper
+ * often starts the word early, inside the silence, so a clip cut at the real voice still holds that word:
+ * it counts when more than 0.1 s of it is inside. Same rule as captionClipsFor (electron/captions.cjs).
+ */
 export function timelineWords(p) {
   const media = new Map((p.media ?? []).map((m) => [m.id, m]));
   const out = [];
@@ -130,7 +134,12 @@ export function timelineWords(p) {
       const m = c.mediaId && media.get(c.mediaId);
       if (!m?.transcript?.length) continue;
       const sp = speedOf(c);
-      for (const w of m.transcript) if (w.s >= c.in && w.e <= c.out) out.push({ w: w.w, s: r3(c.start + (w.s - c.in) / sp), e: r3(c.start + (w.e - c.in) / sp), clip: c.id });
+      for (const [i, w] of m.transcript.entries()) {
+        if (w.e > c.out) continue;
+        const early = w.s < c.in && w.e - c.in > 0.1 && (i === 0 || w.s - m.transcript[i - 1].e >= 0.3);
+        if (w.s < c.in && !early) continue;
+        out.push({ w: w.w, s: r3(c.start + (Math.max(w.s, c.in) - c.in) / sp), e: r3(c.start + (w.e - c.in) / sp), clip: c.id });
+      }
     }
   }
   return out.sort((a, b) => a.s - b.s);

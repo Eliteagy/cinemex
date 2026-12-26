@@ -79,7 +79,7 @@ export interface EditorState {
   timelines: TimelineTab[];
   activeTimeline: string;
   /** The "+" of the tabs: always a new tab, also when the open one is still empty. */
-  newTimeline(): void;
+  newTimeline(name?: string): void;
   switchTimeline(id: string): void;
   closeTimeline(id: string): void;
   setName(name: string): void;
@@ -539,12 +539,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   reset() {
     get().load(newProject(), null);
   },
-  newTimeline() {
+  newTimeline(name) {
     const s = get();
     const tabs = s.timelines.map((t) => (t.id === s.activeTimeline ? snapshot(s, t.id) : t));
     // A name of its own: the tabs can be told apart, and G1 keeps one conversation per project.
     const names = new Set(tabs.map((t) => t.project.name));
-    const project = newProject();
+    const project = newProject(name?.trim() || undefined);
     const base = project.name;
     for (let n = 2; names.has(project.name); n++) project.name = `${base} ${n}`;
     const fresh: TimelineTab = { id: uid('tl'), project, filePath: null, dirty: false, past: [], future: [], playhead: 0, selected: null };

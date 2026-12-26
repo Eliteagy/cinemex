@@ -20,7 +20,7 @@ import { transcriptLines } from './lib/aivideo.js';
 import { SFX_CATS, sfxCategory, sfxPack } from './lib/sfxcats.js';
 import { useFavs } from './libfavs';
 import { useProxies } from './proxies';
-import { lyricCaptions, addSfx, applyCaptionModel, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
+import { lyricCaptions, addSfx, applyCaptionModel, applyCaptionModelToAll, polishEdit, reviewCaptions, type PolishOptions, autoCaptions, autoSfx, cutSilences, describeProject, detectBeats, exportVideo, freezeFrame, importCapcut, importPaths, openProject, personMatte, saveProject, sfxLibrary } from './actions';
 import { MOTION_PRESETS, TRANSITION_TYPES } from './lib/fx.js';
 import type { MotionPreset } from './lib/fx.js';
 import { GRAPHIC_KINDS } from './lib/graphics.js';
@@ -34,7 +34,7 @@ import { BLEND_MODES, EFFECT_TYPES } from './lib/layerfx.js';
 import { LOOKS as DEV_LOOKS, autoTone, autoWhiteBalance, type DevSettings } from './lib/develop.js';
 import { sourcePixels } from './engine/glcolor';
 import { estimateAirlight } from './lib/detail.js';
-import { addWatermark, dubCaptions, sourceMedia, type Corner, aiChapters, checkCaptionTrack, findHotclips, fixCaptionTrack, hotclipState, makeShorts, translateCaptions } from './aiActions';
+import { addWatermark, dubCaptions, sourceMedia, type Corner, aiChapters, checkCaptionTrack, findHotclips, fixCaptionTrack, hotclipState, makeShorts, missingCaptionWords, translateCaptions } from './aiActions';
 import type { BlendMode, CaptionAnim, Ease, Effect, KeyProp, LayerMove, Modifier } from './types';
 import type { AutoCaptionOptions } from './actions';
 import type { CanvasPreset, Hotclip } from './types';
@@ -45,7 +45,7 @@ import { cleanLines } from './lib/emphasis.js';
 import { addHerkCard, herkCards } from './cardActions';
 import { openOm, placeOm, refreshOm, replyOm, startOm } from './openmontageActions';
 import type { OmRatio } from './types';
-import { approveStage, pipelineStatus, retryStage, sendBackStage, startPipeline } from './pipelineActions';
+import { approveStage, pipelineStatus, retryStage, reviewDraft, sendBackStage, startPipeline } from './pipelineActions';
 import { applySpeechCuts, findSpeechMistakes, reviewTimelineCuts, saveCutReview, syncCheck } from './mistakeActions';
 import type { Mistake } from './lib/mistakes.js';
 
@@ -681,6 +681,7 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
     case 'apply_caption_model': {
       const model = typeof a.model === 'object' && a.model ? (a.model as CaptionModel) : s(a.model);
       if (!model) throw new Error('Diz o modelo (id de list_caption_models ou o objeto)');
+      if (a.all === true) return applyCaptionModelToAll(model);
       return applyCaptionModel(model, { clipId: s(a.clip_id) });
     }
     case 'save_caption_model': {
@@ -706,7 +707,7 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
     case 'translate_captions':
       return translateCaptions(String(a.language), { mode: s(a.mode) === 'bilingual' ? 'bilingual' : 'replace', trackId: s(a.track_id) });
     case 'check_captions':
-      return a.fix === true ? fixCaptionTrack(s(a.track_id)) : { issues: checkCaptionTrack(s(a.track_id)) };
+      return a.fix === true ? fixCaptionTrack(s(a.track_id)) : { issues: checkCaptionTrack(s(a.track_id)), missing: missingCaptionWords() };
     case 'list_voices':
       return window.ec.dubVoices();
     case 'dub_captions':
@@ -963,6 +964,12 @@ export async function handleMcp(name: string, a: Record<string, unknown>): Promi
     case 'open_project': {
       const r = await openProject(s(a.path) ?? undefined);
       return r ? { opened: r.path, name: r.project.name } : { opened: null };
+    }
+    case 'review_draft':
+      return reviewDraft({ frames: n(a.frames), gpu: a.gpu === true });
+    case 'new_timeline': {
+      S().newTimeline(s(a.name));
+      return { id: S().activeTimeline, name: S().project.name };
     }
     case 'list_timelines': {
       const st = S();

@@ -39,4 +39,9 @@ test('review of a real file: black gap and long silence found', { timeout: 120_0
   assert.ok(r.checks.find((c) => c.id === 'preto' && !c.ok));
   assert.ok(r.checks.find((c) => c.id === 'silencio' && !c.ok));
   assert.equal(r.frames.length, 4);
+  assert.equal(r.sheet, undefined);
+  const s = await createQc({ ffmpeg: FFMPEG, ffprobe: FFPROBE }).review(f, { sheet: 12 });
+  assert.equal(s.sheet.times.length, 12);
+  assert.ok(s.sheet.times[0] > 0 && s.sheet.times.at(-1) < 6);
+  assert.ok(fs.statSync(s.sheet.file).size > 1000);
 });

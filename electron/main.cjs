@@ -39,6 +39,7 @@ const tts = require('./tts.cjs');
 const audiomix = require('./audiomix.cjs');
 const { askJson } = require('./llm.cjs');
 const { createClaudeChat } = require('./claude-chat.cjs');
+const { createTeam } = require('./team.cjs');
 const { createGptChat, createGeminiChat } = require('./ai-providers.cjs');
 const ear = require('./ear.cjs').createEar();
 const collab = require('./collab.cjs');
@@ -60,6 +61,7 @@ let mcp = null;
 let mcpUrl = '';
 let mcpToken = '';
 let chat = null;
+let team = null; // G1's editing team (stopped on quit)
 let openMontage = null; // OpenMontage page: the separate engine (electron/openmontage.cjs)
 let aiChats = null; // GPT and Gemini chats (cleaned up on quit)
 let exportAbort = null;
@@ -203,7 +205,7 @@ function defaultExportPath(name) {
 
 // ------------------------------------------------------------------ MCP bridge to the editor UI
 const pending = new Map();
-function callEditor(name, args) {
+function callEditor(name, args, agent) {
   if (!win || win.isDestroyed()) return Promise.reject(new Error('O Cinemex não tem janela aberta'));
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
@@ -212,7 +214,7 @@ function callEditor(name, args) {
       reject(new Error('O editor demorou demasiado a responder'));
     }, 45 * 60_000);
     pending.set(id, { resolve, reject, timer });
-    win.webContents.send('mcp:call', { id, name, args });
+    win.webContents.send('mcp:call', { id, name, args, agent });
   });
 }
 ipcMain.on('mcp:result', (_e, { id, ok, result, error }) => {
@@ -1061,6 +1063,14 @@ function handlers() {
     gpt: createGptChat({ userData: app.getPath('userData'), getMcp: () => (mcpUrl ? { url: mcpUrl, token: mcpToken } : null), send: aiSend('gpt') }),
     gemini: createGeminiChat({ userData: app.getPath('userData'), callTool: (name, args) => callEditor(name, args), send: aiSend('gemini') }),
   });
+  // G1's editing team (electron/team.cjs).
+  team = createTeam({
+    userData: app.getPath('userData'),
+    getMcp: () => (mcpUrl ? { url: mcpUrl, token: mcpToken } : null),
+    send: (ev) => win && !win.isDestroyed() && win.webContents.send('team:event', ev),
+  });
+  ipcMain.handle('team:run', (_e, id, task) => team.run(String(id), String(task || '')));
+  ipcMain.handle('team:stop', () => team.stop());
   const pick = (who) => chats[who] || chat;
   ipcMain.handle('claude:status', (_e, who) => pick(who).status());
   ipcMain.handle('claude:send', (_e, projectKey, text, who) => pick(who).sendMessage(typeof projectKey === 'string' ? projectKey : '', typeof text === 'string' ? text : ''));
@@ -1174,6 +1184,7 @@ app.on('will-quit', () => {
   cardsEngine?.close();
   proxies?.cancel();
   collabClient?.stop();
+  team?.cleanup();
   chat?.cleanup();
   aiChats?.gpt?.cleanup();
   aiChats?.gemini?.cleanup();
@@ -1385,6 +1396,7 @@ app.whenReady().then(async () => {
   }
 });
 app.on('window-all-closed', () => {
+  team?.cleanup();
   chat?.cleanup();
   mcp?.close();
   app.quit();

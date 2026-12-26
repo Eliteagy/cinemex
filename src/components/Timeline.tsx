@@ -396,6 +396,7 @@ export function Timeline({ roomy: wide = false }: { roomy?: boolean } = {}) {
   const status = useEditor((s) => s.status);
   const busy = useEditor((s) => s.busy);
   const progress = useEditor((s) => s.exportProgress);
+  const teamWorks = useEditor((s) => s.tabLock !== null);
   const scroll = useRef<HTMLDivElement>(null);
   const heads = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -1053,6 +1054,7 @@ export function Timeline({ roomy: wide = false }: { roomy?: boolean } = {}) {
                   return (
                     <div
                       key={c.id}
+                      data-clip={c.id}
                       className={`clip ${kind}${kind === 'text' ? ' r-text' : ''}${gen ? ` gk-${gen}` : ''}${sel === c.id ? ' sel' : ''}${selLink && c.link === selLink && sel !== c.id ? ' link-sel' : ''}${peerSel[c.id] ? ' peer-sel' : ''}`}
                       style={{ left: c.start * zoom, width: w, opacity: t.hidden || (t.kind === 'audio' && t.muted) ? 0.4 : 1, ...(peerSel[c.id] ? { ['--pc' as string]: peerSel[c.id] } : {}) }}
                       onPointerDown={(e) => onClipDown(e, c, 'move', grip, t)}
@@ -1122,7 +1124,7 @@ export function Timeline({ roomy: wide = false }: { roomy?: boolean } = {}) {
         <div className="spacer" />
         {progress !== null && (
           <>
-            <span>Exportar {Math.round(progress * 100)}%</span>
+            <span>{teamWorks ? 'Rascunho para rever' : 'Exportar'} {Math.round(progress * 100)}%</span>
             <span className="progress">
               <i style={{ width: `${progress * 100}%` }} />
             </span>

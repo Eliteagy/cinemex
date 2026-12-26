@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { AiProvider, ClaudeEvent, Project } from './types';
 import { ORDER, enginesFor, shouldMoveOn, withRecap, type EngineChoice } from './lib/g1/engines.js';
 import { useEditor } from './store';
+import { stopTeam, teamBusy, teamTurn, useTeam } from './team';
 
 export interface ToolChip {
   id: string;
@@ -25,6 +26,8 @@ export interface ChatMsg {
   /** The project before and after this answer, for "Desfazer tudo". */
   before?: Project;
   after?: Project;
+  /** Answer of the editing team (team.ts): its plan, or its work. */
+  team?: 'plan' | 'work';
 }
 
 /** Display names of the engines. */
@@ -156,22 +159,42 @@ export const useChat = create<ChatState>((set, get) => {
       const text = raw.trim();
       if (!text || get().running) return;
       const s = get();
+      const turn = teamTurn(text); // may open another tab
       project = projectKey();
       prompt = text;
       const user: ChatMsg = { id: mid(), role: 'user', text, tools: [] };
       const bot: ChatMsg = { id: mid(), role: 'assistant', text: '', tools: [], pending: true, before: useEditor.getState().project };
       const key = project;
       set((x) => ({ threads: { ...x.threads, [key]: [...(x.threads[key] ?? []), user, bot] }, running: true, runVoice: Boolean(o.voice), runKey: key, startedAt: Date.now() }));
+      if (turn) {
+        const team = turn.kind === 'say' ? undefined : turn.kind;
+        patchRun((m) => ({ ...m, team, before: turn.kind === 'work' ? m.before : undefined }));
+        if (turn.kind === 'plan') useTeam.setState({ workMsg: null });
+        if (turn.kind === 'work') useTeam.setState({ workMsg: bot.id, askMsg: null });
+        if (team) set({ open: true });
+        try {
+          const answer = await turn.run();
+          patchRun((m) => ({ ...m, text: answer }));
+          if (turn.kind === 'plan') useTeam.setState({ askMsg: bot.id });
+        } catch (e) {
+          const error = (e as Error).message;
+          patchRun((m) => ({ ...m, error, ...(error.startsWith('Parado') ? { code: 'cancelled' } : {}) }));
+        }
+        return finish();
+      }
       queue = enginesFor(s.engine, s.installed, s.down);
       await start(queue.shift()!);
     },
     cancel() {
+      if (teamBusy()) return stopTeam();
       queue = [];
       void window.ec.claudeCancel(get().runProvider);
     },
     reset() {
       const key = projectKey();
       queue = [];
+      if (teamBusy()) return stopTeam();
+      if (useTeam.getState().stage !== 'off') useTeam.setState({ stage: 'off', plan: null, askMsg: null, workMsg: null });
       if (get().running) void window.ec.claudeCancel(get().runProvider);
       for (const p of ORDER) void window.ec.claudeReset(key, p);
       delete lastEngine[key];

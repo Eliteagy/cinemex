@@ -5,8 +5,10 @@ import { ORDER, doneLines } from '../lib/g1/engines.js';
 import { useEditor } from '../store';
 import { G1Ball, G1Mic, PHASE_LABEL } from './G1';
 import { Icon } from './Icon';
+import { TeamCard } from './TeamCursors';
+import { useTeam } from '../team';
 
-const SUGGESTIONS = ['Põe legendas no estilo Felipe', 'Mete música emotiva baixinha', 'Corta as pausas', 'Exporta em 9:16'];
+const SUGGESTIONS = ['Edita a página 1', 'Põe legendas no estilo Felipe', 'Mete música emotiva baixinha', 'Corta as pausas', 'Exporta em 9:16'];
 const EMPTY: ChatMsg[] = [];
 
 /** "claude-opus-5-5" → "Opus 5.5" */
@@ -85,7 +87,7 @@ function Bubble({ m }: { m: ChatMsg }) {
   if (m.role === 'user') return <div className="cl-msg user"><div className="cl-bubble">{m.text}</div></div>;
   const cancelled = m.code === 'cancelled';
   const lines = doneLines(m.tools);
-  const canUndo = !m.pending && m.before && m.after === project && m.before !== project;
+  const canUndo = !m.team && !m.pending && m.before && m.after === project && m.before !== project;
   return (
     <div className="cl-msg bot">
       {lines.length > 0 && (
@@ -96,9 +98,10 @@ function Bubble({ m }: { m: ChatMsg }) {
         </ul>
       )}
       {m.text && <div className="cl-text"><Markdown text={m.text} /></div>}
-      {m.pending && !m.text && <div className="cl-typing" role="status" aria-label="A escrever"><i /><i /><i /></div>}
+      {m.pending && !m.text && m.team !== 'work' && <div className="cl-typing" role="status" aria-label="A escrever"><i /><i /><i /></div>}
       {m.error && <div className={`cl-note${cancelled ? '' : ' err'}`} role={cancelled ? undefined : 'alert'}>{m.error}</div>}
       {m.note && <div className="g1-note">{m.note}</div>}
+      {m.team && <TeamCard m={m} />}
       {canUndo && <button className="btn sm g1-undo" onClick={() => useChat.getState().undoAnswer(m.id)}>Desfazer tudo</button>}
     </div>
   );
@@ -157,6 +160,20 @@ export function G1Panel() {
   const msgs = threads[key] ?? EMPTY;
   const none = ORDER.every((p) => installed[p] === false);
   const [draft, setDraft] = useState('');
+  // While the team works the panel ends above the timeline, so the mice are seen.
+  const team = useTeam((s) => s.stage === 'work' || s.stage === 'stopping');
+  const changing = useTeam((s) => s.stage === 'ask' && s.changing);
+  const [bottom, setBottom] = useState<number | undefined>();
+  useLayoutEffect(() => {
+    if (!team) return setBottom(undefined);
+    const fit = () => {
+      const top = document.querySelector('.timeline')?.getBoundingClientRect().top;
+      setBottom(top && top > 420 ? innerHeight - top + 8 : undefined);
+    };
+    const t = setTimeout(fit, 400);
+    addEventListener('resize', fit);
+    return () => (clearTimeout(t), removeEventListener('resize', fit));
+  }, [team]);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -167,7 +184,7 @@ export function G1Panel() {
   useLayoutEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [msgs]);
+  }, [msgs, bottom, team]);
   // grow the input with its text (up to ~6 lines)
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -184,7 +201,7 @@ export function G1Panel() {
   const stateLabel = none ? 'Sem nenhum motor' : running ? 'A trabalhar' : phase !== 'off' ? PHASE_LABEL[phase] : 'Pronta';
 
   return (
-    <aside className={`claude-panel g1-panel${open ? ' open' : ''}`} aria-label="Conversa com a G1" aria-hidden={!open} inert={!open}>
+    <aside className={`claude-panel g1-panel${open ? ' open' : ''}`} aria-label="Conversa com a G1" aria-hidden={!open} inert={!open} style={bottom === undefined ? undefined : { bottom }}>
       <header className="cl-head" title={model ? `Modelo: ${modelName(model)}` : undefined}>
         {open && <G1Ball size={64} />}
         <div className="cl-title">
@@ -225,7 +242,7 @@ export function G1Panel() {
       </div>
 
       {(micError || (phase !== 'off' && !running)) && <div className={`g1-voice${micError ? ' err' : ''}`} role="status">{micError ?? (line || 'Diz o que queres fazer neste vídeo.')}</div>}
-      <Engine />
+      {!team && <Engine />}
       <form
         className="cl-input"
         onSubmit={(e) => {
@@ -237,7 +254,7 @@ export function G1Panel() {
           ref={inputRef}
           rows={1}
           value={draft}
-          placeholder="Pede uma edição à G1"
+          placeholder={changing ? 'O que mudo no plano?' : 'Pede uma edição à G1'}
           title="Enter envia · Shift+Enter nova linha"
           aria-label="Mensagem para a G1"
           onChange={(e) => setDraft(e.target.value)}

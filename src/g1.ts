@@ -8,7 +8,9 @@ import { createCutter, isSleep, parseWake, spoken } from './lib/g1/ear.js';
 import { CLICK_TOOLS } from './lib/g1/engines.js';
 import { mediaUrl } from './lib/project';
 import { handleMcp } from './mcpHandler';
+import type { AgentId } from './lib/g1/team.js';
 import { useEditor } from './store';
+import { agentTool } from './team';
 
 /** off: not talking. listening / hearing (turning speech into text) / thinking / speaking: the capsule is on screen. */
 export type Phase = 'off' | 'listening' | 'hearing' | 'thinking' | 'speaking';
@@ -243,7 +245,8 @@ async function play(url: string) {
 
 // ------------------------------------------------------------------ tools that need a click
 /** Tool calls from the AIs. During a spoken request, the ones that write files, cost money or lose work wait for a click. */
-export async function runTool(name: string, args: Record<string, unknown>) {
+export async function runTool(name: string, args: Record<string, unknown>, agent?: string) {
+  if (agent) return agentTool(agent as AgentId, name, args);
   const label = Object.hasOwn(CLICK_TOOLS, name) ? CLICK_TOOLS[name] : null;
   if (label && useChat.getState().runVoice) {
     const ok = await new Promise<boolean>((resolve) => {

@@ -237,3 +237,29 @@ body.glass .topbar .btn.primary { background: var(--accent) !important; }
 .g1-panel .cl-send.mic:hover:not(:disabled) { color: var(--text); background: #202023; }
 .g1-panel .cl-send.mic.on { color: #fff; background: #1a7bd6; }
 @media (prefers-reduced-motion: reduce) { .g1-cap { animation: none; } }
+
+/* ------------------------------------------------------------------------------ G1's team
+   Mice drawn over the app (src/teamCursors.ts moves them frame by frame, also with Windows animations off:
+   their movement is the information). They never take a click from the user. */
+.tm-layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.tm-mouse { position: absolute; left: 0; top: 0; will-change: transform; }
+.tm-mouse svg { display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7)); }
+.tm-tag { position: absolute; left: 19px; top: 21px; padding: 5px 11px 6px; border-radius: 4px 13px 13px 13px; color: #08080a; font-size: 13.5px; font-weight: 650; line-height: 1.25; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); }
+.tm-tag small { display: block; font-size: 12.5px; font-weight: 450; }
+.tm-mouse.left .tm-tag { left: auto; right: 22px; border-radius: 13px 4px 13px 13px; }
+.tm-mouse.up .tm-tag { top: auto; bottom: 24px; }
+.tm-rip { position: absolute; left: -16px; top: -16px; width: 36px; height: 36px; border: 2px solid; border-radius: 50%; opacity: 0; }
+.tm-flash { position: absolute; border-top: 4px solid #ff453a; border-radius: 6px; background: rgba(255, 69, 58, 0.5); opacity: 0; }
+.tm-note { position: absolute; left: 0; top: 0; padding: 6px 11px; border-radius: 12px 12px 12px 3px; background: #f2785c; color: #08080a; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.tm-note.ok { background: #30d158; }
+.tm-acts { display: flex; gap: 10px; margin-top: 4px; }
+.tm-acts .btn { height: 40px; padding: 0 18px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.tm-team { margin: 0; padding: 0; list-style: none; }
+.tm-team li { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 15px; }
+.tm-team li + li { border-top: 1px solid #1b1b1e; }
+.tm-team svg { flex: none; }
+.tm-team div { flex: 1; min-width: 0; }
+.tm-team b { font-weight: 600; }
+.tm-team small { display: block; margin-top: 1px; color: var(--text-2); font-size: 13px; }
+.tm-team .ok { color: var(--live); font-size: 17px; font-weight: 700; }
+.tm-team .bad { color: var(--danger); font-size: 17px; font-weight: 700; }

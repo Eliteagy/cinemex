@@ -242,10 +242,17 @@ contextBridge.exposeInMainWorld('ec', {
     ipcRenderer.on('claude:event', f);
     return () => ipcRenderer.removeListener('claude:event', f);
   },
+  teamRun: (id, task) => ipcRenderer.invoke('team:run', id, task),
+  teamStop: () => ipcRenderer.invoke('team:stop'),
+  onTeamEvent: (cb) => {
+    const f = (_e, ev) => cb(ev);
+    ipcRenderer.on('team:event', f);
+    return () => ipcRenderer.removeListener('team:event', f);
+  },
   onMcpCall: (handler) => {
-    const f = async (_e, { id, name, args }) => {
+    const f = async (_e, { id, name, args, agent }) => {
       try {
-        ipcRenderer.send('mcp:result', { id, ok: true, result: await handler(name, args) });
+        ipcRenderer.send('mcp:result', { id, ok: true, result: await handler(name, args, agent) });
       } catch (err) {
         ipcRenderer.send('mcp:result', { id, ok: false, error: String(err && err.message ? err.message : err) });
       }

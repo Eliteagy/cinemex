@@ -998,7 +998,11 @@ export interface EcBridge {
   soundEarshot(project: Project, len: number): Promise<EarshotReport>;
   earshotOk(): Promise<boolean>;
   soundRecord(bytes: Uint8Array): Promise<string>;
-  onMcpCall(handler: (name: string, args: Record<string, unknown>) => Promise<unknown>): () => void;
+  onMcpCall(handler: (name: string, args: Record<string, unknown>, agent?: string) => Promise<unknown>): () => void;
+  /** G1's editing team: one job of one agent. Rejects with "Parado." after teamStop. */
+  teamRun(id: 'corte' | 'legendas' | 'som' | 'revisor', task: string): Promise<{ text: string; costUsd?: number }>;
+  teamStop(): Promise<boolean>;
+  onTeamEvent(cb: (ev: { agent: string; type: 'tool' | 'tool_result'; id: string; tool?: string; ok?: boolean }) => void): () => void;
   /** Ligação: live link with the other computer (see electron/collab.cjs). */
   collabGet(): Promise<CollabView>;
   collabSet(patch: { name?: string; relayUrl?: string; autoConnect?: boolean; sharedRoot?: null }): Promise<CollabView>;

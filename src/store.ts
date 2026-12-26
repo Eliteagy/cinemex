@@ -81,6 +81,9 @@ export interface EditorState {
   /** The "+" of the tabs: always a new tab, also when the open one is still empty. */
   newTimeline(name?: string): void;
   switchTimeline(id: string): void;
+  /** Why the open tab cannot be left now (G1's team is editing it); null = free. */
+  tabLock: string | null;
+  lockTab(why: string | null): void;
   closeTimeline(id: string): void;
   setName(name: string): void;
   setCanvas(preset: CanvasPreset): void;
@@ -507,7 +510,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ project: next, future: future.slice(1), past: [...past, project].slice(-MAX_HISTORY), dirty: true });
   },
 
+  tabLock: null,
+  lockTab(why) {
+    set({ tabLock: why });
+  },
   load(p, path = null) {
+    if (get().tabLock) return get().setStatus(get().tabLock);
     const mine = migrateCaptionStyle(p);
     // Older projects: captions tracks become video tracks, and the sound of each video clip goes to an audio track.
     textToVideo(p);
@@ -541,6 +549,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   newTimeline(name) {
     const s = get();
+    if (s.tabLock) return s.setStatus(s.tabLock);
     const tabs = s.timelines.map((t) => (t.id === s.activeTimeline ? snapshot(s, t.id) : t));
     // A name of its own: the tabs can be told apart, and G1 keeps one conversation per project.
     const names = new Set(tabs.map((t) => t.project.name));
@@ -554,6 +563,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   switchTimeline(id) {
     const s = get();
     if (id === s.activeTimeline) return;
+    if (s.tabLock) return s.setStatus(s.tabLock);
     const target = s.timelines.find((t) => t.id === id);
     if (!target) return;
     const tabs = s.timelines.map((t) => (t.id === s.activeTimeline ? snapshot(s, t.id) : t));
@@ -561,6 +571,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   closeTimeline(id) {
     const s = get();
+    if (s.tabLock) return s.setStatus(s.tabLock);
     const at = s.timelines.findIndex((t) => t.id === id);
     if (at < 0) return;
     const rest = s.timelines.filter((t) => t.id !== id);

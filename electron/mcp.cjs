@@ -10,6 +10,7 @@ const PROTOCOL = '2025-06-18';
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { toolsOf } = require('./team.cjs');
 const { ANIMS } = require('../src/lib/capstyle.js');
 
 // Caption style ids for the tool descriptions, read from the styles file (grouped by category).
@@ -176,6 +177,17 @@ const TOOLS = [
   { name: 'save_project', description: 'Guarda o projeto (.ecproj, JSON legível).', inputSchema: { type: 'object', properties: { path: str('Caminho do .ecproj (opcional)') } } },
 ];
 
+/** The contact sheet of review_draft as a picture: G1's agents have no way to open files. */
+function sheetImage(result) {
+  try {
+    const file = result?.sheet?.file;
+    if (!file || fs.statSync(file).size > 4 * 1024 * 1024) return [];
+    return [{ type: 'image', data: fs.readFileSync(file).toString('base64'), mimeType: 'image/jpeg' }];
+  } catch {
+    return [];
+  }
+}
+
 function createMcpServer({ token, call, log = () => {}, version = '0.1.0' }) {
   const reply = (res, status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -184,7 +196,10 @@ function createMcpServer({ token, call, log = () => {}, version = '0.1.0' }) {
   const rpc = (id, result) => ({ jsonrpc: '2.0', id, result });
   const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
-  async function handle(msg) {
+  /** agent: role of G1's team (?agente=), limited to its own tools; '' = no limit. */
+  async function handle(msg, agent) {
+    const only = toolsOf(agent);
+    const tools = only ? TOOLS.filter((t) => only.includes(t.name)) : TOOLS;
     const { id, method, params } = msg || {};
     if (method === 'initialize') {
       return rpc(id, {
@@ -195,13 +210,14 @@ function createMcpServer({ token, call, log = () => {}, version = '0.1.0' }) {
       });
     }
     if (method === 'ping') return rpc(id, {});
-    if (method === 'tools/list') return rpc(id, { tools: TOOLS });
+    if (method === 'tools/list') return rpc(id, { tools });
     if (method === 'tools/call') {
       const name = params?.name;
-      if (!TOOLS.some((t) => t.name === name)) return rpcError(id, -32602, `Ferramenta desconhecida: ${name}`);
+      if (!tools.some((t) => t.name === name)) return rpcError(id, -32602, `Ferramenta desconhecida: ${name}`);
       try {
-        const result = await call(name, params?.arguments || {});
-        return rpc(id, { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result, null, 1) }] });
+        const result = await (only ? call(name, params?.arguments || {}, agent) : call(name, params?.arguments || {}));
+        const text = { type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result, null, 1) };
+        return rpc(id, { content: only ? [text, ...sheetImage(result)] : [text] });
       } catch (err) {
         return rpc(id, { content: [{ type: 'text', text: `Erro: ${err.message}` }], isError: true });
       }
@@ -216,7 +232,10 @@ function createMcpServer({ token, call, log = () => {}, version = '0.1.0' }) {
     const auth = String(req.headers.authorization || '');
     const given = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     if (!given || given.length !== token.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token))) return reply(res, 401, { error: 'token' });
-    if (new URL(req.url, 'http://x').pathname !== '/mcp') return reply(res, 404, { error: 'not found' });
+    const at = new URL(req.url, 'http://x');
+    if (at.pathname !== '/mcp') return reply(res, 404, { error: 'not found' });
+    const agent = at.searchParams.get('agente') || '';
+    if (agent && !toolsOf(agent)) return reply(res, 404, { error: 'agente' });
     if (req.method === 'GET') return reply(res, 405, { error: 'SSE não suportado; usa POST' });
     if (req.method === 'DELETE') return reply(res, 200, {});
     if (req.method !== 'POST') return reply(res, 405, { error: 'method' });
@@ -232,10 +251,10 @@ function createMcpServer({ token, call, log = () => {}, version = '0.1.0' }) {
       return reply(res, 400, rpcError(null, -32700, 'JSON inválido'));
     }
     if (Array.isArray(msg)) {
-      const out = (await Promise.all(msg.map(handle))).filter(Boolean);
+      const out = (await Promise.all(msg.map((m) => handle(m, agent)))).filter(Boolean);
       return out.length ? reply(res, 200, out) : reply(res, 202);
     }
-    const out = await handle(msg);
+    const out = await handle(msg, agent);
     if (!out) return reply(res, 202);
     log(`MCP ${msg.method}${msg.params?.name ? ' ' + msg.params.name : ''}`);
     return reply(res, 200, out);

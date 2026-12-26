@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { DoneExport } from './components/Deliver';
 import { DeliverContext, Dock, resetDock } from './components/Dock';
 import { G1Capsule } from './components/G1';
+import { TeamCursors } from './components/TeamCursors';
 import { G1Panel } from './components/G1Panel';
 import { LigacaoPanel } from './components/Ligacao';
 import { initCollab } from './collab';
@@ -131,6 +132,7 @@ export function App() {
       </DeliverContext.Provider>
       <G1Panel />
       <G1Capsule />
+      <TeamCursors />
       <LigacaoPanel />
       <Shortcuts />
       <nav className="pagebar" aria-label="Páginas">

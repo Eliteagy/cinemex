@@ -373,7 +373,7 @@ function TimelineTabs() {
           </div>
         );
       })}
-      <button className="tl-tab-add" onClick={() => useEditor.getState().reset()} title="Timeline nova" aria-label="Timeline nova">
+      <button className="tl-tab-add" onClick={() => useEditor.getState().newTimeline()} title="Projeto novo" aria-label="Projeto novo">
         +
       </button>
     </div>

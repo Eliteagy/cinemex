@@ -1106,7 +1106,7 @@ function createWindow() {
     ...(process.env.ELITE_HIDDEN ? { x: -5000, y: 0, skipTaskbar: true, focusable: false } : {}),
     backgroundColor: '#08080a',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#08080a', symbolColor: '#a8a8b3', height: 44 },
+    titleBarOverlay: { color: '#000000', symbolColor: '#a8a8b3', height: 44 },
     ...(process.platform === 'win32' ? { backgroundMaterial: 'mica' } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: !process.env.ELITE_HIDDEN },
   });

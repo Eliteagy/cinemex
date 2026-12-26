@@ -11,6 +11,7 @@ export const toggleSettings = () => window.dispatchEvent(new CustomEvent('cineme
 
 const EXTRA_KEYS: [string, string][] = [
   ['Ctrl + ,', 'Abrir as Definições'],
+  ['Alt + 4', 'Editar: Estúdio (média, visor e ajustes)'],
   ['Alt + 1', 'Editar: visor grande à esquerda'],
   ['Alt + 2', 'Editar: visor grande à direita'],
   ['Alt + 3', 'Editar: visor em cima'],
@@ -77,6 +78,7 @@ export function SettingsButton() {
     <div className="settings" ref={box}>
       <button className={`pill settings-btn${open ? ' open' : ''}`} onClick={() => setOpen((o) => !o)} title="Definições: cor, atalhos e reparações (Ctrl+,)" aria-label="Definições" aria-expanded={open}>
         <GearIcon />
+        <span className="settings-label">Definições</span>
       </button>
       {open && (
         <div className="settings-pop" role="dialog" aria-label="Definições">
@@ -93,7 +95,7 @@ export function SettingsButton() {
                 <span>+</span>
               </label>
             </div>
-            <p className="settings-note">Muda os botões, as barras, a cabeça de leitura e tudo o que hoje é azul.</p>
+            <p className="settings-note">Muda os botões, as barras e as seleções em toda a app. O + abre todas as cores.</p>
             <label className="check settings-glass">
               <input type="checkbox" checked={glass} onChange={(e) => (setG(e.target.checked), setGlass(e.target.checked))} />
               <span>Vidro (estilo cristal da Apple). Desliga se o PC ficar lento.</span>
@@ -159,8 +161,8 @@ export function SettingsButton() {
               <button className="btn sm" title="Posição do visor, barras de divisão e altura das pistas" onClick={() => (removeKeys((k) => k.startsWith('cinemex.edit.split.') || k === 'cinemex.tl.rows' || k === 'cinemex.tab.edit.layout'), reload('Repor o Editar'))}>
                 Repor o Editar e a timeline
               </button>
-              <button className="btn sm" onClick={() => (pick(DEFAULT_ACCENT), say('Cor reposta: azul'))}>
-                Repor a cor (azul)
+              <button className="btn sm" onClick={() => (pick(DEFAULT_ACCENT), say('Cor reposta: amarelo'))}>
+                Repor a cor (amarelo)
               </button>
               <button className="btn sm" title="Abre as separadores e escolhas guardadas como vieram" onClick={() => (removeKeys((k) => k.startsWith('cinemex.tab.')), reload('Repor os separadores'))}>
                 Repor os separadores escolhidos

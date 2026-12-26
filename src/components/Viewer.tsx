@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditor } from '../store';
 import { Player } from '../engine/player';
 import { fmtTime, projectDuration } from '../lib/project';
@@ -9,8 +9,9 @@ import { CompareOverlay } from './Color';
 import { SafeZoneOverlay } from './SafeZoneOverlay';
 import { onCompare } from '../engine/glcolor';
 
-/** bare: only the picture (no transport, no empty state): the small monitor of the Sound page. */
-export function Viewer({ bare = false }: { bare?: boolean } = {}) {
+/** tools: the full transport (frame steps, stop) with these extra controls on its right.
+ *  bare: only the picture (no transport, no empty state): the small monitor of the Sound page. */
+export function Viewer({ bare = false, tools }: { bare?: boolean; tools?: ReactNode } = {}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -66,22 +67,33 @@ export function Viewer({ bare = false }: { bare?: boolean } = {}) {
         )}
       </div>
       {!bare && (
-      <div className="transport">
+      <div className={`transport${tools ? ' full' : ''}`}>
         <div className="timecode now" aria-label="Posição">
           {fmtTime(playhead, fps)}
         </div>
         <button className="btn ghost icon" onClick={() => s().seek(0)} title="Início (Home)" aria-label="Início">
           <Icon name="start" />
         </button>
+        {tools && (
+          <button className="btn ghost icon" onClick={() => s().seek(Math.max(0, playhead - 1 / fps))} title="Frame anterior (←)" aria-label="Frame anterior">
+            <Icon name="stepBack" />
+          </button>
+        )}
         <button className="play" onClick={() => s().setPlaying(!playing)} title="Reproduzir / pausa (Espaço)" aria-label={playing ? 'Pausa' : 'Reproduzir'}>
           <Icon name={playing ? 'pause' : 'play'} />
         </button>
+        {tools && (
+          <button className="btn ghost icon" onClick={() => s().seek(Math.min(total, playhead + 1 / fps))} title="Frame seguinte (→)" aria-label="Frame seguinte">
+            <Icon name="stepForward" />
+          </button>
+        )}
         <button className="btn ghost icon" onClick={() => s().seek(total)} title="Fim (End)" aria-label="Fim">
           <Icon name="end" />
         </button>
         <div className="timecode total" aria-label="Duração">
           {fmtTime(total, fps)}
         </div>
+        {tools && <div className="tp-tools">{tools}</div>}
       </div>
       )}
     </section>

@@ -53,6 +53,9 @@ type Drag = { kind: 'move' | 'left' | 'right'; id: string; x0: number; start: nu
 /** Trim tool drag: the edit is applied bit by bit (each op returns how far it really went). */
 type TrimDrag = { op: 'ripple' | 'roll' | 'slip' | 'slide'; id: string; edge: 'left' | 'right'; x0: number; applied: number };
 
+/** Icon of each track role in the Estúdio timeline. */
+const ROLE_ICON: Record<string, string> = { text: 'text', video: 'video', voice: 'mic', music: 'note', fx: 'wave' };
+
 const FLAGS = ['#f2c14e', '#ff6b6b', '#4f8ef7', '#2fcb8a', '#b48cff'];
 const EDITS: [EditMode, string, string, string][] = [
   ['insert', 'insert', 'Insert: empurra o resto para a frente (F9)', 'Insert'],
@@ -377,7 +380,7 @@ function TimelineTabs() {
   );
 }
 
-export function Timeline() {
+export function Timeline({ roomy: wide = false }: { roomy?: boolean } = {}) {
   const project = useEditor((s) => s.project);
   const zoom = useEditor((s) => s.zoom);
   const playhead = useEditor((s) => s.playhead);
@@ -402,6 +405,7 @@ export function Timeline() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [WAVE, setWave] = useState(waveColors);
   // Tracks centred like DaVinci: video tracks stack up from the middle, audio tracks down from it.
+  const tlStyle = useTl((s) => s.style);
   const [tlBox, setTlBox] = useState({ h: 0, ruler: 30 });
   useEffect(() => {
     const el = scroll.current;
@@ -465,7 +469,17 @@ export function Timeline() {
       /* private mode */
     }
   };
-  const midPad = Math.max(0, Math.round(tlBox.h / 2 - tlBox.ruler - 24 - nVideo * rowH.v - 4));
+  // Estúdio (wide timeline): named tracks with a coloured icon, a tall main video row and slim text
+  // rows, starting at the top. Only for the DaVinci style: the others keep their own app's look.
+  const roomy = wide && tlStyle === 'davinci';
+  const mainId = useMemo(() => (roomy ? project.tracks.find((t) => t.kind === 'video' && t.clips.some((c) => !isText(c) && !isGen(c)))?.id : undefined), [roomy, project.tracks]);
+  const laneH = (t: Track) => {
+    const base = t.kind === 'audio' ? rowH.a : rowH.v;
+    if (!roomy) return base;
+    if (t.id === mainId) return Math.round(base * 1.4);
+    return Math.max(26, Math.round(base * (t.clips.length ? 0.68 : 0.54)));
+  };
+  const midPad = roomy ? 0 : Math.max(0, Math.round(tlBox.h / 2 - tlBox.ruler - 24 - nVideo * rowH.v - 4));
   const sep = <div className="tl-vasep" onPointerDown={startRows} onDoubleClick={resetRows} title="Arrasta: mais altura ao vídeo ou ao áudio (duplo clique: repor)" role="separator" aria-orientation="horizontal" />;
   const [clipMenu, setClipMenu] = useState<{ x: number; y: number; clipId: string } | null>(null);
   const linked = useEditor((s) => s.linked);
@@ -477,7 +491,6 @@ export function Timeline() {
   const trim = useRef<TrimDrag | null>(null);
   const st = useEditor.getState;
   const page = useEditor((s) => s.page);
-  const tlStyle = useTl((s) => s.style);
   const trimMode = useTl((s) => s.trimMode);
   const extraTool = useTl((s) => s.extraTool);
   const untargeted = useTl((s) => s.untargeted);
@@ -763,7 +776,7 @@ export function Timeline() {
   };
   const videoTracks = tracks.filter((x) => x.kind === 'video').length;
   return (
-    <section className={`timeline tool-${tool} tls-${tlStyle}${extraTool ? ` xtool-${extraTool}` : ''}`} aria-label="Timeline">
+    <section className={`timeline tool-${tool} tls-${tlStyle}${roomy ? ' roomy' : ''}${extraTool ? ` xtool-${extraTool}` : ''}`} aria-label="Timeline">
       <TimelineTabs />
       <div className="tl-tools">
         <StyleSwitch />
@@ -784,6 +797,7 @@ export function Timeline() {
           ).map(([t, icon, label]) => (
             <button key={t} role="radio" aria-checked={tool === t} className={`btn icon round${tool === t ? ' on' : ''}`} onClick={() => st().setTool(t)} title={label} aria-label={label}>
               <Icon name={icon} />
+              {roomy && <span className="tl-lab">{t === 'select' ? 'Selecionar' : t === 'trim' ? 'Aparar' : 'Lâmina'}</span>}
             </button>
           ))}
         </div>
@@ -813,6 +827,7 @@ export function Timeline() {
         <div className="tl-group" role="group" aria-label="Ajudas">
           <button className={`btn icon round${snap ? ' on' : ''}`} onClick={() => st().setSnap(!snap)} title="Íman: colar às pontas dos clips (N)" aria-pressed={snap} aria-label="Íman">
             <Icon name="magnet" />
+            {roomy && <span className="tl-lab">Íman</span>}
           </button>
           <button className={`btn icon round${linked ? ' on' : ''}`} onClick={() => st().setLinked(!linked)} title={linked ? 'Imagem e som ligados: movem-se, cortam-se e apagam-se juntos (clica para mexer em cada um à parte)' : 'Imagem e som soltos: cada um mexe-se à parte (clica para voltar a ligar)'} aria-pressed={linked} aria-label="Ligar imagem e som">
             <Icon name="link" />
@@ -905,7 +920,7 @@ export function Timeline() {
             const [ccIcon, ccName] = capcutRow(t, role, isMain);
             const cover = isMain ? media.get(t.clips[0]?.mediaId ?? '')?.thumb : undefined;
             return (
-            <div key={t.id} className={`tl-head r-${role}${menu?.trackId === t.id ? ' menu-open' : ''}${isMain ? ' main' : ''}${t.id === firstAudio ? ' first-audio' : ''}`} onContextMenu={(e) => openMenu(e, t.id)} title="Botão direito: opções da pista">
+            <div key={t.id} className={`tl-head r-${role}${menu?.trackId === t.id ? ' menu-open' : ''}${isMain ? ' main' : ''}${t.id === firstAudio ? ' first-audio' : ''}`} style={roomy ? { height: laneH(t) } : undefined} onContextMenu={(e) => openMenu(e, t.id)} title="Botão direito: opções da pista">
               {t.id === firstAudio && sep}
               {tlStyle === 'premiere' && (
                 <>
@@ -917,7 +932,8 @@ export function Timeline() {
                   </button>
                 </>
               )}
-              {tlStyle === 'davinci' && <b className={`tcode${codes[t.id] === 'V1' || codes[t.id] === 'A1' ? ' on' : ''}`} title={t.name}>{codes[t.id]}</b>}
+              {roomy && <span className="tk-ico"><Icon name={ROLE_ICON[role] ?? 'sound'} /></span>}
+              {tlStyle === 'davinci' && !(roomy && codes[t.id] === t.name) && <b className={`tcode${codes[t.id] === 'V1' || codes[t.id] === 'A1' ? ' on' : ''}`} title={t.name}>{codes[t.id]}</b>}
               {tlStyle === 'capcut' && (isMain ? <span className="cc-cover" style={cover ? { backgroundImage: `url(${cover})` } : undefined} title="Capa">Capa</span> : <Icon name={ccIcon} className="icon cc-ico" />)}
               <span className="tname" onDoubleClick={() => setRenaming(t.id)}>
                 <i />
@@ -1006,6 +1022,7 @@ export function Timeline() {
               <div
                 key={t.id}
                 className={`lane r-${roleOf(t, tracks)}${dropLane === t.id ? ' drop' : ''}${t.locked ? ' locked' : ''}${main?.id === t.id ? ' main' : ''}${t.id === firstAudio ? ' first-audio' : ''}`}
+                style={roomy ? { height: laneH(t) } : undefined}
                 data-lane={t.id}
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget && e.button === 0 && extraTool === 'hand') return startPan(e);
@@ -1048,10 +1065,10 @@ export function Timeline() {
                       onDoubleClick={() => st().seek(c.start)}
                       title={c.text ?? m?.name ?? (gen ? GENERATORS[gen].hint : undefined)}
                     >
-                      {m?.thumb && kind === 'video' && <Tiles thumb={m.thumb} orient={c.orient} h={tlStyle === 'capcut' && main?.id === t.id ? 62 : Math.max(16, rowH.v - 10)} w={w} />}
+                      {m?.thumb && kind === 'video' && <Tiles thumb={m.thumb} orient={c.orient} h={tlStyle === 'capcut' && main?.id === t.id ? 62 : Math.max(16, laneH(t) - 10)} w={w} />}
                       {m?.peaks && kind !== 'text' && !(kind === 'video' && c.silent) && (
                         <div className={`wavebox ${t.kind}`}>
-                          <Wave peaks={m.peaks} clip={c} width={w} height={t.kind === 'audio' ? Math.max(16, rowH.a - 10) : 18} color={t.kind !== 'audio' ? 'rgba(255,255,255,0.55)' : (WAVE[roleOf(t, tracks)] ?? WAVE.music!)} />
+                          <Wave peaks={m.peaks} clip={c} width={w} height={t.kind === 'audio' ? Math.max(16, laneH(t) - 10) : 18} color={t.kind !== 'audio' ? 'rgba(255,255,255,0.55)' : (WAVE[roleOf(t, tracks)] ?? WAVE.music!)} />
                         </div>
                       )}
                       {t.kind === 'audio' && !m?.peaks && <div className="wave" />}
@@ -1065,6 +1082,8 @@ export function Timeline() {
                           <i key={kt} className="kf" style={{ left: kt * zoom }} title={`Keyframe ${kt.toFixed(2)} s`} />
                         ))}
                       <span className="label">
+                        {roomy && kind === 'text' && <Icon name="text" className="icon clip-ico" />}
+                        {roomy && kind === 'gen' && <Icon name="spark" className="icon clip-ico" />}
                         {c.flag && <i className="flag-dot" style={{ background: c.flag }} aria-label="Flag" />}
                         {(c.speed ?? 1) !== 1 && <b className="spd">{c.speed}×</b>}
                         {gen === 'solid' && <i className="gen-chip" style={{ background: c.genColor ?? '#000' }} />}
@@ -1087,7 +1106,7 @@ export function Timeline() {
             )}
             {markIn !== null && <div className="tl-mark in" style={{ left: markIn * zoom }} />}
             {markOut !== null && <div className="tl-mark out" style={{ left: markOut * zoom }} />}
-            <div className="playhead" style={{ left: playhead * zoom }}>
+            <div className="playhead" style={{ left: playhead * zoom, ['--px' as string]: `${Math.round(playhead * zoom)}px` }}>
               <span>{fmtTime(playhead, project.canvas.fps)}</span>
             </div>
           </div>

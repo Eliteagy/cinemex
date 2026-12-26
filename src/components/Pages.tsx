@@ -26,6 +26,8 @@ import { ImageTools } from './ImageTools';
 import { ViralCheck } from './ViralCheck';
 import { DeliverContext } from './Dock';
 import { Icon } from './Icon';
+import { Meter } from './SoundPage';
+import { cleanMaster } from '../lib/audiofx.js';
 import type { Media } from '../types';
 
 const st = useEditor.getState;
@@ -358,24 +360,26 @@ export function MediaPage() {
 
 // ------------------------------------------------------------------ Editar
 /** Where the big viewer sits on the Editar page (the Gui's choice, remembered). */
-type EditLayout = 'esquerda' | 'direita' | 'cima';
+type EditLayout = 'estudio' | 'esquerda' | 'direita' | 'cima';
 const LAYOUTS: [EditLayout, string, string][] = [
+  ['estudio', '▦', 'Estúdio: média, visor e ajustes, timeline em baixo'],
   ['esquerda', '◧', 'Visor grande à esquerda'],
   ['direita', '◨', 'Visor grande à direita'],
   ['cima', '⬒', 'Visor em cima (vertical)'],
 ];
 
 /** Sizes of the Editar page's regions (fractions), per layout: col = the viewer's width (the
- * timeline's width when the viewer is on top), row = the panel's height (the viewer's when on top). */
-const SPLIT_DEFAULT: Record<EditLayout, { col: number; row: number }> = { esquerda: { col: 0.425, row: 0.5 }, direita: { col: 0.425, row: 0.5 }, cima: { col: 0.72, row: 0.56 } };
+ * timeline's width when the viewer is on top; the media panel's in Estúdio), row = the panel's height
+ * (the viewer's when on top), right = the inspector's width (Estúdio only). */
+const SPLIT_DEFAULT: Record<EditLayout, Split> = { estudio: { col: 0.255, row: 0.535, right: 0.23 }, esquerda: { col: 0.425, row: 0.5 }, direita: { col: 0.425, row: 0.5 }, cima: { col: 0.72, row: 0.56 } };
 const clampF = (v: number) => Math.max(0.15, Math.min(0.85, v));
-type Split = { col: number; row: number };
+type Split = { col: number; row: number; right?: number };
 function useSplit(layout: EditLayout): [Split, (p: Partial<Split>) => void, () => void] {
   const key = `cinemex.edit.split.${layout}`;
   const read = (): Split => {
     try {
       const j = JSON.parse(localStorage.getItem(key) || 'null');
-      if (j && Number.isFinite(j.col) && Number.isFinite(j.row)) return { col: clampF(j.col), row: clampF(j.row) };
+      if (j && Number.isFinite(j.col) && Number.isFinite(j.row)) return { col: clampF(j.col), row: clampF(j.row), right: Number.isFinite(j.right) ? clampF(j.right) : SPLIT_DEFAULT[layout].right };
     } catch {
       /* private mode */
     }
@@ -392,7 +396,9 @@ function useSplit(layout: EditLayout): [Split, (p: Partial<Split>) => void, () =
   };
   const set = (p: Partial<Split>) =>
     setV((o) => {
-      const n = { col: clampF(p.col ?? o.col), row: clampF(p.row ?? o.row) };
+      const n: Split = { col: clampF(p.col ?? o.col), row: clampF(p.row ?? o.row), right: clampF(p.right ?? o.right ?? 0.23) };
+      // Estúdio: the two side panels never squeeze the viewer below a third of the page.
+      if (layout === 'estudio' && n.col + n.right! > 0.66) return o;
       save(n);
       return n;
     });
@@ -404,18 +410,19 @@ function useSplit(layout: EditLayout): [Split, (p: Partial<Split>) => void, () =
 }
 
 /** Drag bars between the regions (like DaVinci): drag to resize, double-click to reset. */
-function Splitters({ layout, split, set, reset, root }: { layout: EditLayout; split: { col: number; row: number }; set: (p: Partial<{ col: number; row: number }>) => void; reset: () => void; root: React.RefObject<HTMLDivElement | null> }) {
-  const start = (axis: 'col' | 'row') => (e: React.PointerEvent) => {
+function Splitters({ layout, split, set, reset, root }: { layout: EditLayout; split: Split; set: (p: Partial<Split>) => void; reset: () => void; root: React.RefObject<HTMLDivElement | null> }) {
+  const start = (axis: 'col' | 'row' | 'right') => (e: React.PointerEvent) => {
     e.preventDefault();
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    document.body.classList.add(axis === 'col' ? 'resizing-col' : 'resizing-row');
+    document.body.classList.add(axis === 'row' ? 'resizing-row' : 'resizing-col');
     const move = (ev: PointerEvent) => {
       const r = root.current?.getBoundingClientRect();
       if (!r) return;
       const fx = (ev.clientX - r.left) / r.width;
       const fy = (ev.clientY - r.top) / r.height;
-      if (axis === 'col') set({ col: layout === 'direita' ? 1 - fx : fx });
+      if (axis === 'right') set({ right: 1 - fx });
+      else if (axis === 'col') set({ col: layout === 'direita' ? 1 - fx : fx });
       else set({ row: fy });
     };
     const up = () => {
@@ -430,19 +437,93 @@ function Splitters({ layout, split, set, reset, root }: { layout: EditLayout; sp
   const { col, row } = split;
   // Vertical bar (between the side columns) and horizontal bar (inside the side that is split).
   const vx = layout === 'direita' ? 1 - col : col;
-  const v = layout === 'cima' ? { left: pc(col), top: pc(row), bottom: 0 } : { left: pc(vx), top: 0, bottom: 0 };
+  const v = layout === 'estudio' ? { left: pc(col), top: 0, height: pc(row) } : layout === 'cima' ? { left: pc(col), top: pc(row), bottom: 0 } : { left: pc(vx), top: 0, bottom: 0 };
   const h = layout === 'esquerda' ? { left: pc(col), right: 0, top: pc(row) } : layout === 'direita' ? { left: 0, right: pc(col), top: pc(row) } : { left: 0, right: 0, top: pc(row) };
   return (
     <>
       <div className="pk-split v" style={v} onPointerDown={start('col')} onDoubleClick={reset} title="Arrasta para mudar a largura (duplo clique: repor)" role="separator" aria-orientation="vertical" />
+      {layout === 'estudio' && <div className="pk-split v" style={{ left: pc(1 - (split.right ?? 0.23)), top: 0, height: pc(row) }} onPointerDown={start('right')} onDoubleClick={reset} title="Arrasta para mudar a largura (duplo clique: repor)" role="separator" aria-orientation="vertical" />}
       <div className="pk-split h" style={h} onPointerDown={start('row')} onDoubleClick={reset} title="Arrasta para mudar a altura (duplo clique: repor)" role="separator" aria-orientation="horizontal" />
     </>
   );
 }
 
+type EditPanel = 'inspector' | 'media' | 'fonte' | 'notes' | 'ia' | 'effects' | 'packs' | 'voice';
+const EDIT_PANELS: [EditPanel, string][] = [
+  ['inspector', 'Inspetor'],
+  ['media', 'Média'],
+  ['fonte', 'Fonte'],
+  ['notes', 'Notas'],
+  ['effects', 'Efeitos'],
+  ['ia', 'IA'],
+  ['packs', 'Pacotes'],
+  ['voice', 'Voz'],
+];
+function EditPanelBody({ tab }: { tab: EditPanel }) {
+  if (tab === 'media') return <MediaBin />;
+  if (tab === 'fonte') return <SourceViewer />;
+  if (tab === 'notes') return <NotesPanel />;
+  if (tab === 'effects') return <EffectGenPanel />;
+  if (tab === 'ia') return <AiPanel />;
+  if (tab === 'packs') return <EditPacksPanel />;
+  if (tab === 'voice') return <VoiceGenPanel />;
+  return <Inspector />;
+}
+
+function LayoutSwitch({ layout, set }: { layout: EditLayout; set: (l: EditLayout) => void }) {
+  return (
+    <div className="pk-layout" role="radiogroup" aria-label="Posição do visor">
+      {LAYOUTS.map(([k, icon, label]) => (
+        <button key={k} role="radio" aria-checked={layout === k} className={layout === k ? 'on' : ''} title={label} aria-label={label} onClick={() => set(k)}>
+          {icon}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Master level beside the viewer, with its dB scale (Estúdio layout). */
+function LevelColumn() {
+  return (
+    <section className="pk-box pk-level" title="Nível do som" aria-label="Nível do som">
+      <div className="lv-lr" aria-hidden="true">
+        <span>L</span>
+        <span>R</span>
+      </div>
+      <div className="lv-body">
+        <Meter master big />
+        <div className="lv-scale" aria-hidden="true">
+          {[0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60].map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StopButton() {
+  return (
+    <button className="btn ghost icon" onClick={() => (st().setPlaying(false), st().seek(0))} title="Parar" aria-label="Parar">
+      <Icon name="stop" />
+    </button>
+  );
+}
+
+function MasterVolume() {
+  const gain = useEditor((s) => cleanMaster(s.project.master).gain);
+  return (
+    <div className="tb-vol" title="Volume do master (duplo clique: 0 dB)">
+      <Icon name="sound" />
+      <input type="range" min={-24} max={12} step={0.5} value={gain} onPointerDown={() => st().startSlide()} onChange={(e) => st().setMaster({ gain: Number(e.target.value) })} onDoubleClick={() => st().setMaster({ gain: 0 })} aria-label="Volume master" />
+    </div>
+  );
+}
+
 export function EditPage() {
-  const [tab, setTab] = useTab<'inspector' | 'media' | 'fonte' | 'notes' | 'ia' | 'effects' | 'packs' | 'voice'>('edit.right', 'inspector');
-  const [layout, setLayout] = useTab<EditLayout>('edit.layout', 'esquerda');
+  const [tab, setTab] = useTab<EditPanel>('edit.right', 'inspector');
+  const [left, setLeft] = useTab<EditPanel>('edit.left', 'media');
+  const [layout, setLayout] = useTab<EditLayout>('edit.layout', 'estudio');
   const [split, setSplit, resetSplit] = useSplit(layout);
   useEffect(() => {
     const on = (e: Event) => setLayout((e as CustomEvent<EditLayout>).detail);
@@ -451,6 +532,35 @@ export function EditPage() {
   }, [setLayout]);
   const root = useRef<HTMLDivElement>(null);
   const fr = (a: number) => `minmax(0, ${a}fr) minmax(0, ${1 - a}fr)`;
+  if (layout === 'estudio') {
+    const right = split.right ?? 0.23;
+    return (
+      <div ref={root} className="pk-page pk-edit lay-estudio" style={{ gridTemplateColumns: `minmax(0, ${split.col}fr) 62px minmax(0, ${1 - split.col - right}fr) minmax(0, ${right}fr)`, gridTemplateRows: fr(split.row) }}>
+        <Splitters layout={layout} split={split} set={setSplit} reset={resetSplit} root={root} />
+        <Box className="pk-left" tabs={EDIT_PANELS.slice(1)} tab={left} onTab={(t) => setLeft(t as EditPanel)}>
+          <EditPanelBody tab={left === 'inspector' ? 'media' : left} />
+        </Box>
+        <LevelColumn />
+        <Box className="pk-viewer">
+          <Viewer
+            tools={
+              <>
+                <StopButton />
+                <MasterVolume />
+                <LayoutSwitch layout={layout} set={setLayout} />
+              </>
+            }
+          />
+        </Box>
+        <Box className="pk-right">
+          <Inspector />
+        </Box>
+        <div className="pk-bottom">
+          <Timeline roomy />
+        </div>
+      </div>
+    );
+  }
   const grid =
     layout === 'cima'
       ? { gridTemplateColumns: fr(split.col), gridTemplateRows: fr(split.row) }
@@ -464,41 +574,27 @@ export function EditPage() {
         extra={
           <>
             <TimelineName />
-            <div className="pk-layout" role="radiogroup" aria-label="Posição do visor">
-              {LAYOUTS.map(([k, icon, label]) => (
-                <button key={k} role="radio" aria-checked={layout === k} className={layout === k ? 'on' : ''} title={label} aria-label={label} onClick={() => setLayout(k)}>
-                  {icon}
-                </button>
-              ))}
-            </div>
+            <LayoutSwitch layout={layout} set={setLayout} />
           </>
         }
       >
-        <Viewer />
+        <Viewer
+          tools={
+            <>
+              <Meter master horizontal />
+              <StopButton />
+                <MasterVolume />
+            </>
+          }
+        />
       </Box>
       <Box
         className="pk-right"
-        tabs={[
-          ['inspector', 'Inspetor'],
-          ['media', 'Média'],
-          ['fonte', 'Fonte'],
-          ['notes', 'Notas'],
-          ['effects', 'Efeitos'],
-          ['ia', 'IA'],
-          ['packs', 'Pacotes'],
-          ['voice', 'Voz'],
-        ]}
+        tabs={EDIT_PANELS}
         tab={tab}
-        onTab={(t) => setTab(t as typeof tab)}
+        onTab={(t) => setTab(t as EditPanel)}
       >
-        {tab === 'inspector' && <Inspector />}
-        {tab === 'media' && <MediaBin />}
-        {tab === 'fonte' && <SourceViewer />}
-        {tab === 'notes' && <NotesPanel />}
-        {tab === 'effects' && <EffectGenPanel />}
-        {tab === 'ia' && <AiPanel />}
-        {tab === 'packs' && <EditPacksPanel />}
-        {tab === 'voice' && <VoiceGenPanel />}
+        <EditPanelBody tab={tab} />
       </Box>
       <div className="pk-bottom">
         <Timeline />

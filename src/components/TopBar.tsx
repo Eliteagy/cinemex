@@ -41,7 +41,7 @@ export function TopBar() {
   const step = 1 / fps;
 
   return (
-    <header className="topbar">
+    <header className="topbar v3">
       <div className="brand">
         <img className="logo" src="logo.png" alt="" />
         <span>Cinemex</span>

@@ -117,7 +117,21 @@ export function NumField({ value, onChange, step = 0.01, dec = 3, min = -Infinit
 }
 
 export function RowSlider({ value, min, max, step, onChange, label, disabled }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string; disabled?: boolean }) {
-  return <input className="range ri-range" type="range" min={min} max={max} step={step} value={value} disabled={disabled} aria-label={label} onPointerDown={() => st().startSlide()} onChange={(e) => onChange(Number(e.target.value))} />;
+  // The filled part of the ruler goes from zero (or the low end) to the value; the CSS draws it.
+  const at = (v: number) => Math.max(0, Math.min(1, (v - min) / (max - min || 1)));
+  const zero = at(min < 0 && max > 0 ? 0 : min);
+  const fill = { ['--a' as string]: Math.min(zero, at(value)), ['--b' as string]: Math.max(zero, at(value)) };
+  const dec = max - min < 10 ? (Number.isInteger((max - min) * 2) ? 1 : 2) : 0;
+  return (
+    <>
+      <input className="range ri-range" style={fill} type="range" min={min} max={max} step={step} value={value} disabled={disabled} aria-label={label} onPointerDown={() => st().startSlide()} onChange={(e) => onChange(Number(e.target.value))} />
+      <span className="ri-scale" aria-hidden="true">
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <i key={f}>{Number((min + (max - min) * f).toFixed(f % 0.5 ? Math.max(dec, max - min < 10 ? 2 : 0) : dec))}</i>
+        ))}
+      </span>
+    </>
+  );
 }
 
 /** Keyframe diamond: lit when there is a keyframe under the playhead. */

@@ -1,12 +1,11 @@
-// The app's accent colour (the Gui's choice in Definições): every blue of the interface reads the
-// --accent tokens, so changing them here recolours buttons, sliders, selections, the playhead and
-// the timeline bars at once. Kept in localStorage on this computer.
+// The app's accent colour (the Gui's choice in Definições, yellow by default): the interface reads
+// the --accent tokens, so changing them here recolours buttons, sliders and selections at once. Kept in localStorage on this computer.
 
 export const ACCENTS: { name: string; hex: string }[] = [
+  { name: 'Amarelo', hex: '#ffd21f' },
   { name: 'Azul', hex: '#2b72e6' },
   { name: 'Ciano', hex: '#0fb5d4' },
   { name: 'Verde', hex: '#22b35e' },
-  { name: 'Amarelo', hex: '#e0b020' },
   { name: 'Laranja', hex: '#f07a1a' },
   { name: 'Vermelho', hex: '#e5383b' },
   { name: 'Rosa', hex: '#ec4899' },
@@ -37,7 +36,20 @@ export function applyAccent(hex: string) {
   s.setProperty('--accent-ink', lum > 0.62 ? '#111114' : '#ffffff');
   s.setProperty('--accent-soft', `rgba(${c.join(', ')}, 0.14)`);
   s.setProperty('--accent-glow', `rgba(${c.join(', ')}, 0.42)`);
-  s.setProperty('--playhead', hex);
+}
+
+/** The v3 look (docs/design/editor-v3-PLAN.md) starts once with its own choices: yellow, flat black
+ *  and the Estúdio layout. After that, whatever is picked in Definições stays. */
+export function startV3Look() {
+  try {
+    if (localStorage.getItem('cinemex.look') === 'v3') return;
+    localStorage.removeItem(KEY);
+    localStorage.removeItem('cinemex.tab.edit.layout');
+    localStorage.setItem('cinemex.glass', 'off');
+    localStorage.setItem('cinemex.look', 'v3');
+  } catch {
+    /* private mode: the defaults apply anyway */
+  }
 }
 
 export function savedAccent(): string {
@@ -57,12 +69,12 @@ export function setAccent(hex: string) {
   }
 }
 
-/** Cristal look (Apple Liquid Glass): on by default, switched off in Definições when the PC is slow. */
+/** Cristal look (Apple Liquid Glass): off by default since v3, switched on in Definições. */
 export function savedGlass(): boolean {
   try {
-    return localStorage.getItem('cinemex.glass') !== 'off';
+    return localStorage.getItem('cinemex.glass') === 'on';
   } catch {
-    return true;
+    return false;
   }
 }
 

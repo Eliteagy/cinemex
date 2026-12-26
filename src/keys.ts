@@ -186,6 +186,7 @@ export const ACTIONS: KeyAction[] = [
   { id: 'layoutLeft', label: 'Editar: visor grande à esquerda', group: 'Vista', keys: ['alt+1'], pages: ['edit'], run: () => window.dispatchEvent(new CustomEvent('cinemex:layout', { detail: 'esquerda' })) },
   { id: 'layoutRight', label: 'Editar: visor grande à direita', group: 'Vista', keys: ['alt+2'], pages: ['edit'], run: () => window.dispatchEvent(new CustomEvent('cinemex:layout', { detail: 'direita' })) },
   { id: 'layoutTop', label: 'Editar: visor em cima', group: 'Vista', keys: ['alt+3'], pages: ['edit'], run: () => window.dispatchEvent(new CustomEvent('cinemex:layout', { detail: 'cima' })) },
+  { id: 'layoutStudio', label: 'Editar: Estúdio (média, visor e ajustes)', group: 'Vista', keys: ['alt+4'], pages: ['edit'], run: () => window.dispatchEvent(new CustomEvent('cinemex:layout', { detail: 'estudio' })) },
   { id: 'addVideoTrack', label: 'Nova pista de vídeo', group: 'Timeline', keys: ['mod+shift+v'], run: (s) => void s.addTrack('video') },
   { id: 'addAudioTrack', label: 'Nova pista de áudio', group: 'Timeline', keys: ['mod+shift+a'], run: (s) => void s.addTrack('audio') },
   { id: 'undo', label: 'Desfazer', group: 'Projeto', keys: ['mod+z'], run: (s) => s.undo() },

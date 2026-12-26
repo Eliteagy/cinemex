@@ -67,7 +67,7 @@ export function MediaBin() {
                   {m.kind !== 'image' && <span className="badge">{fmtShort(m.duration)}</span>}
                   {m.kind === 'video' && <ProxyBadge path={m.path} />}
                 </div>
-                {m.kind === 'audio' && <div className="media-name">{m.name}</div>}
+                <div className={`media-name${m.kind === 'audio' ? '' : ' pic'}`}>{m.name}</div>
               </div>
             ))}
           </div>

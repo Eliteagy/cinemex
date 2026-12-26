@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useProxies } from '../proxies';
 import type { CostConfig, CostSummary } from '../types';
 import { ACCENTS, DEFAULT_ACCENT, TL_KINDS, savedAccent, savedGlass, savedTlColors, setAccent, setGlass, setTlColor } from '../lib/accent';
+import { useG1 } from '../g1';
 import { useKeys } from '../keys';
 import { useEditor } from '../store';
 
@@ -44,6 +45,8 @@ const GearIcon = () => (
 export function SettingsButton() {
   const [open, setOpen] = useState(false);
   const [accent, setA] = useState(savedAccent);
+  const g1Wake = useG1((s) => s.wake);
+  const g1Aloud = useG1((s) => s.aloud);
   const [glass, setG] = useState(savedGlass);
   const [tlc, setTlc] = useState(savedTlColors);
   const [done, setDone] = useState<string | null>(null);
@@ -100,6 +103,19 @@ export function SettingsButton() {
               <input type="checkbox" checked={glass} onChange={(e) => (setG(e.target.checked), setGlass(e.target.checked))} />
               <span>Vidro (estilo cristal da Apple). Desliga se o PC ficar lento.</span>
             </label>
+          </section>
+
+          <section>
+            <h5>G1</h5>
+            <label className="check settings-glass">
+              <input type="checkbox" checked={g1Wake} onChange={(e) => useG1.getState().setWake(e.target.checked)} />
+              <span>Ouvir "Cinemex, ativar G1". O microfone fica ligado; o som é percebido neste PC e não é gravado.</span>
+            </label>
+            <label className="check settings-glass">
+              <input type="checkbox" checked={g1Aloud} onChange={(e) => useG1.getState().setAloud(e.target.checked)} />
+              <span>Responder em voz alta. O texto da resposta vai ao serviço de voz da Microsoft (grátis).</span>
+            </label>
+            <p className="settings-note">Para a mandar embora: "G1, desligar". Por voz, exportar, guardar e apagar pistas pedem sempre um clique.</p>
           </section>
 
           <section>

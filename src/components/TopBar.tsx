@@ -1,6 +1,6 @@
 // Page header, like the approved mock (docs/design/app-toda-mock.png): "Cinemex | <page>", a big
 // timecode, the transport, master volume and meter on the left; the project actions on the right
-// (name, format, open, CapCut, Ligação, Claude / Gemini / GPT, undo, Guardar, Exportar, shortcuts).
+// (name, format, open, CapCut, Ligação, G1, undo, Guardar, Exportar, shortcuts).
 import { useEffect, useState } from 'react';
 import { useEditor } from '../store';
 import type { Page } from '../store';
@@ -9,7 +9,7 @@ import type { CanvasPreset } from '../types';
 import { exportVideo, importCapcut, openProject, saveProject } from '../actions';
 import { cleanMaster } from '../lib/audiofx.js';
 import { Icon } from './Icon';
-import { AI_NAMES, useChat } from '../chat';
+import { G1Button } from './G1';
 import { LigacaoButton } from './Ligacao';
 import { Meter } from './SoundPage';
 import { useKeys } from '../keys';
@@ -31,10 +31,6 @@ export function TopBar() {
   const exporting = useEditor((s) => s.exportProgress !== null);
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
-  const chatOpen = useChat((s) => s.open);
-  const chatRunning = useChat((s) => s.running);
-  const provider = useChat((s) => s.provider);
-  const runProvider = useChat((s) => s.runProvider);
   const [draft, setDraft] = useState(name);
   useEffect(() => setDraft(name), [name]);
   const ms = cleanMaster(master);
@@ -103,19 +99,7 @@ export function TopBar() {
         <Icon name="import" />
       </button>
       <LigacaoButton />
-      <div className="ai-switch" role="group" aria-label="Assistente de IA">
-        {(['claude', 'gemini', 'gpt'] as const).map((p) => (
-          <button
-            key={p}
-            className={`btn claude-btn${chatOpen && provider === p ? ' on' : ''}${chatRunning && runProvider === p ? ' busy' : ''}`}
-            aria-pressed={chatOpen && provider === p}
-            onClick={() => useChat.getState().openWith(p)}
-            title={`Chat com ${AI_NAMES[p]}: pede edições em português${p === 'claude' ? ' (Ctrl+K)' : ''}`}
-          >
-            {p === 'claude' && <Icon name="spark" />} {AI_NAMES[p]}
-          </button>
-        ))}
-      </div>
+      <G1Button />
       <div className="tb-undo" role="group" aria-label="Desfazer e refazer">
         <button className="btn ghost icon" disabled={!canUndo} onClick={() => st().undo()} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">
           <Icon name="undo" />

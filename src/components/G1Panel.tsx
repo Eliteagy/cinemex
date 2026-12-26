@@ -1,6 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AI_NAMES, threadKey, useChat, type ChatMsg } from '../chat';
+import { AI_NAMES, projectKey, useChat, type ChatMsg } from '../chat';
+import { useG1 } from '../g1';
+import { ORDER, doneLines } from '../lib/g1/engines.js';
 import { useEditor } from '../store';
+import { G1Ball, G1Mic, PHASE_LABEL } from './G1';
 import { Icon } from './Icon';
 
 const SUGGESTIONS = ['Põe legendas no estilo Felipe', 'Mete música emotiva baixinha', 'Corta as pausas', 'Exporta em 9:16'];
@@ -78,23 +81,25 @@ function Markdown({ text }: { text: string }) {
 
 // ------------------------------------------------------------------ pieces
 function Bubble({ m }: { m: ChatMsg }) {
+  const project = useEditor((s) => s.project);
   if (m.role === 'user') return <div className="cl-msg user"><div className="cl-bubble">{m.text}</div></div>;
   const cancelled = m.code === 'cancelled';
+  const lines = doneLines(m.tools);
+  const canUndo = !m.pending && m.before && m.after === project && m.before !== project;
   return (
     <div className="cl-msg bot">
-      {m.tools.length > 0 && (
-        <div className="cl-tools" aria-label="Ferramentas usadas">
-          {m.tools.map((t) => (
-            <span key={t.id} className={`cl-chip${t.ok === undefined ? ' run' : t.ok ? ' ok' : ' bad'}`} title={t.ok === false ? 'A ferramenta devolveu um erro' : t.ok ? 'Feito' : 'A correr…'}>
-              <span className="d" aria-hidden="true" />
-              {t.area} <span className="sep">·</span> <span className="t">{t.tool}</span>
-            </span>
+      {lines.length > 0 && (
+        <ul className="g1-done" aria-label="O que a G1 fez">
+          {lines.map((l) => (
+            <li key={l.id} className={l.ok === undefined ? 'run' : l.ok ? 'ok' : 'bad'}>{l.text}</li>
           ))}
-        </div>
+        </ul>
       )}
       {m.text && <div className="cl-text"><Markdown text={m.text} /></div>}
       {m.pending && !m.text && <div className="cl-typing" role="status" aria-label="A escrever"><i /><i /><i /></div>}
       {m.error && <div className={`cl-note${cancelled ? '' : ' err'}`} role={cancelled ? undefined : 'alert'}>{m.error}</div>}
+      {m.note && <div className="g1-note">{m.note}</div>}
+      {canUndo && <button className="btn sm g1-undo" onClick={() => useChat.getState().undoAnswer(m.id)}>Desfazer tudo</button>}
     </div>
   );
 }
@@ -109,22 +114,48 @@ function Elapsed({ since }: { since: number }) {
   return <span className="cl-elapsed">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>;
 }
 
+/** Which AI works behind G1. */
+function Engine() {
+  const engine = useChat((s) => s.engine);
+  const installed = useChat((s) => s.installed);
+  const down = useChat((s) => s.down);
+  const running = useChat((s) => s.running);
+  const [open, setOpen] = useState(() => localStorage.getItem('cinemex.g1.engines') !== '0');
+  const pick = (e: typeof engine) => !running && useChat.getState().setEngine(e);
+  return (
+    <details className="g1-eng" open={open} onToggle={(e) => (setOpen(e.currentTarget.open), localStorage.setItem('cinemex.g1.engines', e.currentTarget.open ? '1' : '0'))}>
+      <summary>Motor da G1{!open && <em>{engine === 'auto' ? 'Automático' : AI_NAMES[engine]}</em>}</summary>
+      <div role="radiogroup" aria-label="Motor da G1">
+        <button role="radio" aria-checked={engine === 'auto'} disabled={running} onClick={() => pick('auto')}>
+          Automático <em>usa o que estiver disponível</em>
+        </button>
+        {ORDER.map((p) => (
+          <button key={p} role="radio" aria-checked={engine === p} disabled={running} onClick={() => pick(p)}>
+            {AI_NAMES[p]} <em>{installed[p] === false ? 'não instalado' : down[p] ? 'sem resposta há pouco' : installed[p] ? 'instalado' : ''}</em>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 // ------------------------------------------------------------------ panel
-export function ClaudePanel() {
+export function G1Panel() {
   const open = useChat((s) => s.open);
   const running = useChat((s) => s.running);
   const startedAt = useChat((s) => s.startedAt);
   const model = useChat((s) => s.model);
-  const mcp = useChat((s) => s.mcp);
   const installed = useChat((s) => s.installed);
-  const provider = useChat((s) => s.provider);
-  const name = AI_NAMES[provider];
+  const phase = useG1((s) => s.phase);
+  const line = useG1((s) => s.line);
+  const micError = useG1((s) => s.error);
   const threads = useChat((s) => s.threads);
   const filePath = useEditor((s) => s.filePath);
   const projName = useEditor((s) => s.project.name);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const key = useMemo(() => threadKey(provider), [filePath, projName, provider]);
+  const key = useMemo(() => projectKey(), [filePath, projName]);
   const msgs = threads[key] ?? EMPTY;
+  const none = ORDER.every((p) => installed[p] === false);
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -150,23 +181,17 @@ export function ClaudePanel() {
     void useChat.getState().send(text);
     setDraft('');
   };
-  const lastErr = [...msgs].reverse().find((m) => m.role === 'assistant')?.code;
-  const state = installed === false || lastErr === 'missing' || lastErr === 'auth' ? 'err' : running ? 'run' : 'ok';
-  const stateLabel = state === 'err' ? (installed === false || lastErr === 'missing' ? `${name} não está disponível` : 'Sem sessão iniciada') : running ? 'A trabalhar' : mcp && mcp !== 'connected' ? 'Editor desligado' : 'Pronto';
+  const stateLabel = none ? 'Sem nenhum motor' : running ? 'A trabalhar' : phase !== 'off' ? PHASE_LABEL[phase] : 'Pronta';
 
   return (
-    <aside className={`claude-panel${open ? ' open' : ''}`} aria-label={`Chat do ${name}`} aria-hidden={!open} inert={!open}>
+    <aside className={`claude-panel g1-panel${open ? ' open' : ''}`} aria-label="Conversa com a G1" aria-hidden={!open} inert={!open}>
       <header className="cl-head" title={model ? `Modelo: ${modelName(model)}` : undefined}>
-        <span className="cl-mark" aria-hidden="true"><Icon name="spark" /></span>
+        {open && <G1Ball size={64} />}
         <div className="cl-title">
-          <b>{name}</b>
-          <span className={`cl-status ${state}`}>
-            <span className="dot" aria-hidden="true" />
-            <span className="txt">
-              {model && !running ? `${modelName(model)} · ` : ''}
-              {stateLabel}
-              {running && <> · <Elapsed since={startedAt} /></>}
-            </span>
+          <b>G1</b>
+          <span className="cl-status">
+            {stateLabel}
+            {running && <> · <Elapsed since={startedAt} /></>}
           </span>
         </div>
         <button className="btn ghost sm" onClick={() => useChat.getState().reset()} disabled={!msgs.length && !running} title="Começar uma conversa nova (esquece o contexto)">
@@ -180,11 +205,10 @@ export function ClaudePanel() {
       <div className="cl-list" ref={listRef} aria-live="polite">
         {msgs.length === 0 ? (
           <div className="cl-empty">
-            <span className="orb" aria-hidden="true"><Icon name="spark" /></span>
             <strong>O que queres fazer neste vídeo?</strong>
-            <span>O {name} edita o projeto aberto: cortes, legendas, música, cor, efeitos e exportação. Tudo se desfaz com Ctrl+Z.</span>
-            {installed === false ? (
-              <div className="cl-note err">{provider === 'claude' ? <>Não encontrei o Claude Code neste PC. Instala-o e corre <code>claude</code> uma vez num terminal para fazer login.</> : provider === 'gpt' ? <>Não encontrei o Codex (GPT). Instala com <code>npm i -g @openai/codex</code> e faz <code>codex login</code> uma vez.</> : <>O Gemini usa o OmniRoute (127.0.0.1:20128) com a chave em <code>~/.claude-omniroute/omniroute.key</code>. Liga o OmniRoute.</>}</div>
+            <span>A G1 edita o projeto aberto: cortes, legendas, música, cor, efeitos e exportação. Tudo se desfaz com Ctrl+Z.</span>
+            {none ? (
+              <div className="cl-note err">Não encontrei nenhum motor neste PC. Instala o Claude Code e corre <code>claude</code> uma vez num terminal para fazer login, ou o Codex com <code>npm i -g @openai/codex</code> e <code>codex login</code>.</div>
             ) : (
               <div className="cl-sugs">
                 {SUGGESTIONS.map((s) => (
@@ -200,6 +224,8 @@ export function ClaudePanel() {
         )}
       </div>
 
+      {(micError || (phase !== 'off' && !running)) && <div className={`g1-voice${micError ? ' err' : ''}`} role="status">{micError ?? (line || 'Diz o que queres fazer neste vídeo.')}</div>}
+      <Engine />
       <form
         className="cl-input"
         onSubmit={(e) => {
@@ -211,9 +237,9 @@ export function ClaudePanel() {
           ref={inputRef}
           rows={1}
           value={draft}
-          placeholder={`Pede uma edição ao ${name}…`}
+          placeholder="Pede uma edição à G1"
           title="Enter envia · Shift+Enter nova linha"
-          aria-label={`Mensagem para o ${name}`}
+          aria-label="Mensagem para a G1"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -225,8 +251,9 @@ export function ClaudePanel() {
             }
           }}
         />
+        <G1Mic />
         {running ? (
-          <button type="button" className="cl-send stop" onClick={() => useChat.getState().cancel()} title="Parar" aria-label={`Parar o ${name}`}>
+          <button type="button" className="cl-send stop" onClick={() => useChat.getState().cancel()} title="Parar" aria-label="Parar a G1">
             <Icon name="stop" />
           </button>
         ) : (

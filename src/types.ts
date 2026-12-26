@@ -827,7 +827,7 @@ export type OmEvent =
 
 export type AiProvider = 'claude' | 'gemini' | 'gpt';
 
-export type ClaudeEvent = { runId: number } & (
+export type ClaudeEvent = { runId: number; who?: AiProvider } & (
   | { type: 'init'; sessionId: string; model: string; mcp: string; tools: number }
   | { type: 'text'; delta: string; messageId: string | null }
   | { type: 'tool'; id: string; name: string; tool: string; area: string; input: Record<string, unknown> }
@@ -976,6 +976,9 @@ export interface EcBridge {
   reveal(file: string): Promise<void>;
   mcpInfo(): Promise<{ url: string }>;
   /** Claude chat (local Claude Code CLI driving the editor's own MCP). */
+  /** Opens or closes G1's ear (speech to text on this PC). */
+  g1Ear(on: boolean): Promise<void>;
+  g1Hear(pcm16k: Uint8Array, mode: 'wake' | 'command'): Promise<{ text: string; sure: boolean }>;
   claudeStatus(who?: AiProvider): Promise<{ installed: boolean; running: boolean }>;
   claudeSend(projectKey: string, text: string, who?: AiProvider): Promise<{ runId: number }>;
   claudeCancel(who?: AiProvider): Promise<boolean>;

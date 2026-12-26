@@ -231,6 +231,8 @@ contextBridge.exposeInMainWorld('ec', {
     return () => ipcRenderer.removeListener('update:step', f);
   },
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
+  g1Ear: (on) => ipcRenderer.invoke('g1:ear', Boolean(on)),
+  g1Hear: (bytes, mode) => ipcRenderer.invoke('g1:hear', bytes, mode),
   claudeStatus: (who) => ipcRenderer.invoke('claude:status', who),
   claudeSend: (projectKey, text, who) => ipcRenderer.invoke('claude:send', projectKey, text, who),
   claudeCancel: (who) => ipcRenderer.invoke('claude:cancel', who),

@@ -612,10 +612,6 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 /* ------------------------------------------------------------------------------ Claude chat (v0.10)
    A floating side sheet over the right column (inspector + timeline end), opaque card material,
    slides in from the right. Gold stays the tally (running dot, send); green = ready. */
-.topbar .claude-btn .icon { color: var(--text-2); transition: color 140ms ease, filter 140ms ease; }
-.topbar .claude-btn.on { color: var(--text); background: var(--bg-4); border-color: var(--stroke-2); }
-.topbar .claude-btn.on .icon, .topbar .claude-btn.busy .icon { color: var(--accent); filter: drop-shadow(0 0 5px var(--accent-glow)); }
-.topbar .claude-btn.busy .icon { animation: cl-pulse 1.4s ease-in-out infinite; }
 
 .claude-panel {
   position: fixed; z-index: 40; top: 52px; right: var(--gutter); bottom: 68px; width: 360px;
@@ -717,7 +713,7 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 @keyframes cl-dot { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-3px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .claude-panel { transition: opacity 120ms ease; }
-  .cl-typing i, .cl-status.run .dot, .cl-chip.run .d, .topbar .claude-btn.busy .icon { animation: none; }
+  .cl-typing i, .cl-status.run .dot, .cl-chip.run .d { animation: none; }
 }
 
 /* Caption line places (Felipe/Marta: top words and keyword move apart) */
@@ -756,10 +752,6 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .seg.grid { border-radius: var(--r-md); }
 .seg.grid button { border-radius: var(--r-sm); white-space: normal; line-height: 1.15; min-height: 28px; }
 
-/* AI switch: Claude | Gemini | GPT in the top bar */
-.ai-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-pill); background: var(--well); border: 1px solid var(--stroke-1); }
-.ai-switch .btn { height: 28px; border: 0; border-radius: var(--r-pill); background: transparent; }
-.ai-switch .btn.on { background: var(--bg-4); }
 
 /* v1.0 glass: floating capsules blur what is behind them; reduced transparency gets solid fills. */
 .pagebar .pages { -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur); border-color: var(--stroke-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px -14px rgba(0, 0, 0, 0.9); }
@@ -1638,7 +1630,6 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .topbar .snd-meter.h { width: 90px; height: 16px; }
 .topbar .name-input { max-width: 190px; font-size: 13px; }
 .topbar select.tb-format { max-width: 150px; }
-.topbar .ai-switch .btn { padding: 0 10px; }
 
 /* page bar: plain words with separators, the current page in a blue pill */
 .pagebar .pages { gap: 2px; padding: 4px 10px; border-radius: var(--r-pill); background: var(--bg-1); border: 1px solid var(--stroke-2); }
@@ -1648,14 +1639,12 @@ input[type="range"].range.grade-temperature::-webkit-slider-thumb { width: 4px; 
 .pagebar button.on, .pagebar button.on:hover { color: var(--accent-ink); background: var(--accent); }
 @media (max-width: 1500px) {
   .tb-vol input, .topbar .snd-meter.h { display: none; }
-  .topbar .ai-switch .btn { padding: 0 8px; }
 }
 .topbar { min-width: 0; overflow: hidden; }
 .topbar > * { flex-shrink: 0; }
 .topbar .name-input { flex-shrink: 1; min-width: 60px; }
 .tb-vol span { white-space: nowrap; }
 @media (max-width: 1750px) {
-  .topbar .ai-switch .btn .icon { display: none; }
   .tb-vol input { width: 70px; }
   .topbar .snd-meter.h { width: 60px; }
 }

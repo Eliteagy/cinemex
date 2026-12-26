@@ -15,7 +15,7 @@ const path = require('node:path');
 const { toolLabel, redact, SYSTEM_PROMPT } = require('./claude-chat.cjs');
 const { TOOLS } = require('./mcp.cjs');
 
-const PROMPT_FOR = (who) => SYSTEM_PROMPT.replace(/mcp__cinemex__\*/g, 'do editor (servidor cinemex)').replace('És o assistente do Cinemex', `És o assistente do Cinemex (${who})`);
+const PROMPT = SYSTEM_PROMPT.replace(/mcp__cinemex__\*/g, 'do editor (servidor cinemex)');
 
 // ------------------------------------------------------------------ GPT (Codex CLI)
 /** codex.exe of the npm package (spawned directly: no cmd.exe quoting), or null. */
@@ -38,11 +38,12 @@ function buildCodexArgs({ url, threadId }) {
   if (u.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(u.hostname)) throw new Error('O MCP do editor tem de ser local (127.0.0.1)');
   if (threadId && !/^[0-9a-f-]{8,64}$/i.test(threadId)) throw new Error('Sessão inválida');
   const cfg = [
+    '-c', 'sandbox_mode="read-only"', // not -s: `exec resume` refuses that flag
     '-c', `mcp_servers.elite.url="${u.toString()}"`,
     '-c', 'mcp_servers.elite.bearer_token_env_var="ELITE_MCP_TOKEN"',
     '-c', 'mcp_servers.elite.default_tools_approval_mode="approve"',
   ];
-  const base = ['--json', '--skip-git-repo-check', '-s', 'read-only', ...cfg];
+  const base = ['--json', '--skip-git-repo-check', ...cfg];
   return threadId ? ['exec', 'resume', ...base, threadId, '-'] : ['exec', ...base, '-'];
 }
 
@@ -174,7 +175,7 @@ function createGptChat(o) {
       emit({ type: 'exit' });
     });
     p.stdin.on('error', () => {});
-    p.stdin.end(threadId ? prompt : `${PROMPT_FOR('GPT')}\n\nPedido do Gui:\n${prompt}`, 'utf8');
+    p.stdin.end(threadId ? prompt : `${PROMPT}\n\nPedido do Gui:\n${prompt}`, 'utf8');
     return { runId: id };
   }
   function cancel() {
@@ -243,7 +244,7 @@ function createGeminiChat(o) {
       emit({ type: 'done', ok: false, code: 'missing', error: GEMINI_MISSING });
       return;
     }
-    const msgs = threads.get(key) || [{ role: 'system', content: PROMPT_FOR('Gemini') }];
+    const msgs = threads.get(key) || [{ role: 'system', content: PROMPT }];
     msgs.push({ role: 'user', content: prompt });
     threads.set(key, msgs);
     emit({ type: 'init', sessionId: key, model: 'Gemini 3 Flash', mcp: 'connected', tools: TOOLS.length });

@@ -17,6 +17,7 @@ test('codex args: only the local editor MCP, token by env var, resume by thread 
   assert.equal(a[a.length - 1], '-', 'prompt from stdin');
   const r = buildCodexArgs({ url: 'http://127.0.0.1:4545/mcp', threadId: '01a1c0d8-22fd-72f3-a75e-a954042de1a2' });
   assert.deepEqual(r.slice(0, 2), ['exec', 'resume']);
+  assert.ok(!r.includes('-s') && r.includes('sandbox_mode="read-only"'), 'exec resume has no -s flag');
   assert.throws(() => buildCodexArgs({ url: 'http://evil.example/mcp' }));
   assert.throws(() => buildCodexArgs({ url: 'http://127.0.0.1:4545/mcp', threadId: 'x; rm -rf' }));
 });

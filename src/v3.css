@@ -194,3 +194,46 @@ body:not(.glass) .pagebar .pages button.on::after { content: ''; position: absol
 
 /* Glass on: the export button stays in the accent colour (dark text on glass is unreadable). */
 body.glass .topbar .btn.primary { background: var(--accent) !important; }
+
+/* ------------------------------------------------------------------------------ G1
+   The sphere brings its own light: the parts around it stay black and quiet. */
+.g1-ball { display: block; flex: none; pointer-events: none; }
+.topbar.v3 .g1-btn { position: relative; gap: 4px; height: 38px; padding: 0 14px 0 0; border: 0; border-radius: 19px; background: #141416; font-weight: 600; overflow: visible; }
+.topbar.v3 .g1-btn .g1-ball { margin: -3px 0; }
+.topbar.v3 .g1-btn:hover { background: #1c1c1f; }
+.topbar.v3 .g1-btn.on { color: var(--text); background: #141416; box-shadow: inset 0 0 0 1px #3a3a40; }
+.g1-mic { width: 6px; height: 6px; border-radius: 50%; background: #ff453a; margin-left: 2px; }
+
+.g1-cap { position: fixed; z-index: 45; top: 58px; left: 50%; translate: -50% 0; width: min(540px, calc(100vw - 32px)); display: flex; align-items: center; gap: 8px; padding: 6px 26px 6px 4px; border-radius: 58px; background: rgba(9, 9, 10, 0.97); border: 1px solid #323236; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65); animation: g1-in 200ms var(--ease); }
+.g1-cap-body { min-width: 0; flex: 1; padding: 6px 0; }
+.g1-cap b { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.g1-cap p { margin: 2px 0 8px; font-size: 16px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.g1-cap-acts { display: flex; gap: 8px; }
+@keyframes g1-in { from { opacity: 0; transform: translateY(-8px); } }
+
+.g1-panel { width: 380px; background: #0b0b0c; border-color: #232327; }
+.g1-panel .cl-head { height: 76px; padding: 0 8px 0 6px; border-bottom: 0; }
+.g1-panel .cl-title b { font-size: 18px; }
+.g1-panel .cl-status { font-size: 12.5px; color: var(--text-2); }
+.g1-panel .cl-bubble { background: #202023; border: 0; box-shadow: none; font-size: 14px; }
+.g1-panel .cl-text { font-size: 14px; }
+.g1-done { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: 13.5px; }
+.g1-done li { display: flex; gap: 9px; }
+.g1-done li::before { content: '✓'; width: 12px; font-weight: 700; color: var(--accent); }
+.g1-done li.run::before { content: '…'; }
+.g1-done li.bad::before { content: '!'; color: var(--danger); }
+.g1-note { font-size: 12px; color: var(--text-3); }
+.g1-undo { align-self: flex-start; }
+.g1-voice { flex: none; padding: 8px 16px; font-size: 13px; color: var(--text-2); }
+.g1-voice.err { color: #ffb4ae; }
+.g1-eng { flex: none; margin: 0 14px; padding: 10px 0 2px; border-top: 1px solid #202023; }
+.g1-eng summary { display: flex; justify-content: space-between; padding: 2px 0 6px; color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; list-style: none; }
+.g1-eng em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--text-3); }
+.g1-eng button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 13.5px; text-align: left; cursor: pointer; }
+.g1-eng button:hover:not(:disabled) { background: #161618; }
+.g1-eng button[aria-checked='true'] { background: #202023; }
+.g1-eng button:focus-visible, .g1-eng summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.g1-panel .cl-send.mic { color: var(--text-2); background: transparent; box-shadow: none; }
+.g1-panel .cl-send.mic:hover:not(:disabled) { color: var(--text); background: #202023; }
+.g1-panel .cl-send.mic.on { color: #fff; background: #1a7bd6; }
+@media (prefers-reduced-motion: reduce) { .g1-cap { animation: none; } }

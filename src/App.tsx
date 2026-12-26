@@ -2,15 +2,16 @@ import { useEffect } from 'react';
 import { TopBar } from './components/TopBar';
 import { useEditor } from './store';
 import { importPaths } from './actions';
-import { handleMcp } from './mcpHandler';
 import { useState } from 'react';
 import type { DoneExport } from './components/Deliver';
 import { DeliverContext, Dock, resetDock } from './components/Dock';
-import { ClaudePanel } from './components/ClaudePanel';
+import { G1Capsule } from './components/G1';
+import { G1Panel } from './components/G1Panel';
 import { LigacaoPanel } from './components/Ligacao';
 import { initCollab } from './collab';
 import { initProxies } from './proxies';
 import { useChat } from './chat';
+import { initG1, runTool } from './g1';
 import { handleKey, useKeys } from './keys';
 import { Shortcuts } from './components/Shortcuts';
 import { SettingsButton } from './components/Settings';
@@ -45,7 +46,8 @@ export function App() {
   useEffect(() => {
     void window.ec.mcpInfo().then((i) => setMcp(i.url));
   }, []);
-  useEffect(() => window.ec.onMcpCall(handleMcp), []);
+  useEffect(() => window.ec.onMcpCall(runTool), []);
+  useEffect(() => initG1(), []);
   useEffect(() => initCollab(), []);
   useEffect(() => initProxies(), []);
   useEffect(() => initOpenMontage(), []);
@@ -54,7 +56,7 @@ export function App() {
   useEffect(() => void window.ec.costsSetProject(projectName || ''), [projectName]);
   useEffect(() => void useEditor.getState().loadUserStyles(), []);
   useEffect(() => window.ec.onClaudeEvent((ev) => useChat.getState().onEvent(ev)), []);
-  // Ctrl+K opens/closes the Claude chat, also while typing in it.
+  // Ctrl+K opens/closes the G1 conversation, also while typing in it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
@@ -127,7 +129,8 @@ export function App() {
           <Dock key={`${page}:${dockRev}`} page={page} />
         )}
       </DeliverContext.Provider>
-      <ClaudePanel />
+      <G1Panel />
+      <G1Capsule />
       <LigacaoPanel />
       <Shortcuts />
       <nav className="pagebar" aria-label="Páginas">
@@ -157,7 +160,7 @@ export function App() {
         </button>
         <span className={`pill mcp${mcp ? ' on' : ''}`} title={mcp ? `Servidor MCP: ${mcp}` : 'Servidor MCP desligado'}>
           <span className="dot" />
-          {mcp ? 'Claude pode editar' : 'MCP desligado'}
+          {mcp ? 'G1 pode editar' : 'MCP desligado'}
         </span>
       </nav>
     </div>

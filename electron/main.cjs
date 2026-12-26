@@ -40,6 +40,7 @@ const audiomix = require('./audiomix.cjs');
 const { askJson } = require('./llm.cjs');
 const { createClaudeChat } = require('./claude-chat.cjs');
 const { createGptChat, createGeminiChat } = require('./ai-providers.cjs');
+const ear = require('./ear.cjs').createEar();
 const collab = require('./collab.cjs');
 const updater = require('./update.cjs');
 const { mapPaths, toShared, fromShared } = require('../src/lib/collab.js');
@@ -461,7 +462,11 @@ function handlers() {
   ipcMain.handle('ai:cancel', () => aiAbort?.abort());
   ipcMain.handle('dub:voices', () => dubber.listVoices());
   ipcMain.handle('tts:voices', () => tts.voices());
-  ipcMain.handle('tts:speak', (e, req) => tts.speak(req, path.join(app.getPath('userData'), 'voices'), cst()));
+  ipcMain.handle('tts:speak', async (e, req) => {
+    const r = await tts.speak(req, path.join(app.getPath('userData'), 'voices'), cst());
+    allow(r.file); // G1 plays its answer straight away
+    return r;
+  });
   ipcMain.handle('dub:run', async (e, cues, opts = {}) => {
     const dir = path.join(app.getPath('userData'), 'dubs');
     fs.mkdirSync(dir, { recursive: true });
@@ -1039,21 +1044,25 @@ function handlers() {
     return r.canceled ? null : r.filePaths[0];
   });
   // Claude chat panel: narrow handlers, the renderer never sees the CLI, its args or the token.
+  // G1 talks to one of three engines; every event says which one it came from.
+  const aiSend = (who) => (ev) => win && !win.isDestroyed() && win.webContents.send('claude:event', { ...ev, who });
   chat = createClaudeChat({
     userData: app.getPath('userData'),
     getMcp: () => (mcpUrl ? { url: mcpUrl, token: mcpToken } : null),
-    send: (ev) => win && !win.isDestroyed() && win.webContents.send('claude:event', ev),
+    send: aiSend('claude'),
   });
   // GPT (Codex CLI) and Gemini (OmniRoute) in the same panel, with the same editor tools.
-  const aiSend = (ev) => win && !win.isDestroyed() && win.webContents.send('claude:event', ev);
   const chats = (aiChats = {
     claude: chat,
-    gpt: createGptChat({ userData: app.getPath('userData'), getMcp: () => (mcpUrl ? { url: mcpUrl, token: mcpToken } : null), send: aiSend }),
-    gemini: createGeminiChat({ userData: app.getPath('userData'), callTool: (name, args) => callEditor(name, args), send: aiSend }),
+    gpt: createGptChat({ userData: app.getPath('userData'), getMcp: () => (mcpUrl ? { url: mcpUrl, token: mcpToken } : null), send: aiSend('gpt') }),
+    gemini: createGeminiChat({ userData: app.getPath('userData'), callTool: (name, args) => callEditor(name, args), send: aiSend('gemini') }),
   });
   const pick = (who) => chats[who] || chat;
   ipcMain.handle('claude:status', (_e, who) => pick(who).status());
   ipcMain.handle('claude:send', (_e, projectKey, text, who) => pick(who).sendMessage(typeof projectKey === 'string' ? projectKey : '', typeof text === 'string' ? text : ''));
+  // G1's ear (electron/ear.cjs): speech to text on this PC, open only while the microphone is on.
+  ipcMain.handle('g1:ear', (_e, on) => (on ? ear.warm() : ear.stop()));
+  ipcMain.handle('g1:hear', (_e, bytes, mode) => ear.hear(bytes, mode));
   ipcMain.handle('claude:cancel', (_e, who) => pick(who).cancel());
   ipcMain.handle('claude:reset', (_e, projectKey, who) => pick(who).reset(typeof projectKey === 'string' ? projectKey : ''));
   ipcMain.handle('app:paths', () => ({ videos: app.getPath('videos'), documents: app.getPath('documents') }));
@@ -1157,6 +1166,7 @@ app.on('second-instance', (_e, argv) => {
 });
 
 app.on('will-quit', () => {
+  ear.stop();
   cardsEngine?.close();
   proxies?.cancel();
   collabClient?.stop();

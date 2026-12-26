@@ -65,7 +65,7 @@ const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : und
 const s = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
 export async function handleMcp(name: string, a: Record<string, unknown>): Promise<unknown> {
-  S().setStatus(`Claude: ${name}`);
+  S().setStatus(`G1: ${name}`);
   switch (name) {
     case 'get_project':
       return describeProject();

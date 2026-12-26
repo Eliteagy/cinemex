@@ -5,3 +5,5 @@ dist/
 
 # Cloudflare Wrangler local state and build cache (personal paths)
 .wrangler/
+
+__pycache__/
